@@ -6,6 +6,7 @@
         ? [
             ['dashboard', 'dashboard', 'layout-dashboard', 'Tổng quan', 0],
             ['manage.rooms.index', ['manage.rooms.*', 'manage.contracts.*'], 'door-open', 'Phòng trọ', 0],
+            ['manage.meter-readings.index', 'manage.meter-readings.*', 'gauge', 'Chốt số', 0],
             ['manage.tenants.index', 'manage.tenants.*', 'contact', 'Thành viên', $pendingApprovalCount ?? 0]
         ]
         : [

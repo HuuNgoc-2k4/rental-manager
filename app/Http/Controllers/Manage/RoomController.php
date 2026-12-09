@@ -169,7 +169,7 @@ class RoomController extends Controller
      */
     public function replaceMeter(Request $request, Room $room)
     {
-        $data = $request->only(['type', 'integer_digits', 'decimal_digits', 'initial_reading', 'replaced_at']);
+        $data = $request->only(['type', 'integer_digits', 'decimal_digits', 'initial_reading', 'final_reading', 'replaced_at']);
 
         // 1. Validate dữ liệu
         $validator = $this->roomValidator->replaceMeterValidator($data);
@@ -178,7 +178,7 @@ class RoomController extends Controller
         }
 
         // 2. Gọi Service xử lý
-        $result = $this->roomService->replaceMeter($room, $data);
+        $result = $this->roomService->replaceMeter($room, $data, $request->user());
 
         // 3. Phản hồi
         return back()->with($result['status'] ? 'success' : 'error', $result['message']);

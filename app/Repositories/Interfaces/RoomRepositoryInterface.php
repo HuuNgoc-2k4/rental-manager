@@ -15,6 +15,14 @@ interface RoomRepositoryInterface extends BaseRepositoryInterface
     public function getOverview(): Collection;
 
     /**
+     * Phòng có hợp đồng chạm vào kỳ chốt số, kèm đồng hồ dùng trong kỳ và chủ hộ.
+     *
+     * @param string $period YYYY-MM
+     * @return Collection
+     */
+    public function getForReadingSheet(string $period): Collection;
+
+    /**
      * Nạp đủ dữ liệu cho trang chi tiết phòng.
      *
      * @param Room $room

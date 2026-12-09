@@ -7,6 +7,7 @@ use App\Enums\Property\RoomStatus;
 use App\Exceptions\BusinessException;
 use App\Models\Property;
 use App\Models\Room;
+use App\Models\User;
 use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Services\BaseService;
@@ -20,16 +21,20 @@ class RoomService extends BaseService
 
     protected RoomMeterRepositoryInterface $meterRepository;
 
+    protected MeterReadingService $readingService;
+
     /**
      * @param Room $model
      * @param RoomRepositoryInterface $roomRepository
      * @param RoomMeterRepositoryInterface $meterRepository
+     * @param MeterReadingService $readingService
      */
-    public function __construct(Room $model, RoomRepositoryInterface $roomRepository, RoomMeterRepositoryInterface $meterRepository)
+    public function __construct(Room $model, RoomRepositoryInterface $roomRepository, RoomMeterRepositoryInterface $meterRepository, MeterReadingService $readingService)
     {
         parent::__construct($model);
         $this->roomRepository = $roomRepository;
         $this->meterRepository = $meterRepository;
+        $this->readingService = $readingService;
     }
 
     /**
@@ -181,19 +186,22 @@ class RoomService extends BaseService
     }
 
     /**
-     * Thay đồng hồ: đóng đồng hồ cũ (replaced_at) và mở đồng hồ mới để chỉ số quay về 0 không phá luật chốt số.
+     * Thay đồng hồ: chốt số cuối của đồng hồ cũ (để không mất phần tiêu thụ tới ngày thay), đóng đồng hồ cũ (replaced_at)
+     * và mở đồng hồ mới để chỉ số quay về 0 không phá luật chốt số.
      *
      * @param Room $room
      * @param array $data
+     * @param User $actor
      * @return array{status: bool, message: string}
      */
-    public function replaceMeter(Room $room, array $data): array
+    public function replaceMeter(Room $room, array $data, User $actor): array
     {
         try {
             DB::beginTransaction();
 
             $current = $this->meterRepository->findCurrent($room->id, $data['type']);
             if ($current) {
+                $this->readingService->saveReading($current, substr($data['replaced_at'], 0, 7), (string) $data['final_reading'], null, $actor);
                 $this->meterRepository->update($current, ['replaced_at' => $data['replaced_at']]);
             }
 
@@ -209,6 +217,10 @@ class RoomService extends BaseService
             DB::commit();
 
             return ['status' => true, 'message' => 'Đã thay đồng hồ '.MeterType::from($data['type'])->label().' của phòng '.$room->name.'.'];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
         } catch (\Exception $e) {
             DB::rollBack();
             Log::error('Replace meter error: '.$e->getMessage());

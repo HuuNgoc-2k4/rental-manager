@@ -8,11 +8,13 @@ use App\Repositories\ContractTenantRepository;
 use App\Repositories\Interfaces\ContractDocumentRepositoryInterface;
 use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\ContractTenantRepositoryInterface;
+use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
 use App\Repositories\Interfaces\PropertyRepositoryInterface;
 use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Repositories\Interfaces\TenantRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
+use App\Repositories\MeterReadingRepository;
 use App\Repositories\PropertyRepository;
 use App\Repositories\RoomMeterRepository;
 use App\Repositories\RoomRepository;
@@ -33,7 +35,8 @@ class RepositoryServiceProvider extends ServiceProvider
         TenantRepositoryInterface::class => TenantRepository::class,
         ContractRepositoryInterface::class => ContractRepository::class,
         ContractTenantRepositoryInterface::class => ContractTenantRepository::class,
-        ContractDocumentRepositoryInterface::class => ContractDocumentRepository::class
+        ContractDocumentRepositoryInterface::class => ContractDocumentRepository::class,
+        MeterReadingRepositoryInterface::class => MeterReadingRepository::class
     ];
 
     public function register(): void

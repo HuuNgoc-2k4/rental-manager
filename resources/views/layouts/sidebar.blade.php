@@ -9,10 +9,11 @@
         // Hợp đồng thao tác trong chi tiết phòng nên trang hợp đồng cũng sáng mục "Phòng trọ"
         ['manage-rental', 'manage.rooms.index', ['manage.rooms.*', 'manage.contracts.*'], 'door-open', 'Phòng trọ', 0],
         ['manage-rental', 'manage.tenants.index', 'manage.tenants.*', 'contact', 'Thành viên', $pendingApprovalCount ?? 0],
+        ['manage-rental', 'manage.meter-readings.index', 'manage.meter-readings.*', 'gauge', 'Chốt chỉ số', 0],
         ['is-admin', 'admin.users.index', 'admin.users.*', 'users', 'Người dùng', 0]
     ];
     // Phân hệ trong đề tài nhưng chưa làm — gom một nhóm mờ để chủ nhà biết lộ trình.
-    $upcomingModules = [['gauge', 'Chốt chỉ số'], ['receipt-text', 'Hóa đơn & công nợ']];
+    $upcomingModules = [['receipt-text', 'Hóa đơn & công nợ']];
 
     $itemClass = fn (bool $active) => $active ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 font-semibold hover:bg-slate-50 hover:text-slate-900';
     $subItemClass = fn (bool $active) => $active ? 'text-indigo-700 font-bold bg-indigo-50/60' : 'text-slate-500 font-medium hover:text-indigo-600 hover:bg-slate-50';

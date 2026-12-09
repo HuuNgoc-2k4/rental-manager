@@ -81,6 +81,14 @@ Mỗi kỳ, mỗi phòng: chỉ số điện và nước đầu kỳ / cuối k�
 
 Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (mấy chữ số nguyên, mấy chữ số thập phân — đồng hồ nước cơ thường 5 số đen + vòng đỏ). Đây là chốt chặn quan trọng nhất: mô hình đọc ra số chữ số không khớp khai báo thì chặn ngay, và thế là diệt được nhóm lỗi lệch bậc 10× / 100×.
 
+**Đã làm — menu "Chốt chỉ số"** (`manage.meter-readings.index`, tab "Chốt số" ở thanh dưới mobile):
+
+- Bảng theo kỳ tháng (mặc định tháng trước nếu hôm nay ≤ ngày 10): mỗi phòng có hợp đồng chạm vào kỳ (đang thuê hoặc vừa trả phòng trong kỳ) một thẻ, mỗi đồng hồ một ô nhập + ảnh bằng chứng (mở camera trên điện thoại), tiêu thụ hiện ngay khi gõ. Lưu theo từng phòng (đi tới đâu chốt tới đó, lỗi một phòng không ảnh hưởng phòng khác).
+- Bảng `meter_readings`: một dòng / đồng hồ / kỳ (`unique(room_meter_id, period)`), lưu bản chụp `previous_reading`, `reading`, `consumption`, `image_path`.
+- Chốt chặn: chỉ số không nhỏ hơn kỳ trước (kỳ đầu so với `initial_reading`), không vượt số chữ số nguyên / thập phân đã khai báo, không chốt kỳ tương lai, chỉ nhập / sửa được **kỳ mới nhất** của đồng hồ (để bản chụp kỳ trước của kỳ sau không lệch). So sánh bằng số nguyên phần nghìn, không dùng float.
+- Thay đồng hồ giữa kỳ: form "Thay đồng hồ" bắt buộc nhập chỉ số cuối của đồng hồ cũ, lưu như chỉ số của tháng thay; tiêu thụ của kỳ = tổng đoạn đồng hồ cũ + đoạn đồng hồ mới. Đồng hồ cũ vẫn hiện trong bảng chốt số của tháng thay.
+- Ảnh lưu ở disk private, chỉ admin xem qua `manage.meter-readings.image`.
+
 ### 05. Hoá đơn kỳ
 Sinh tự động từ hợp đồng + chỉ số: tiền phòng, điện, nước, phí cố định, phát sinh, giảm trừ. Tính theo ngày cho tháng ở lẻ (vào giữa tháng, trả phòng giữa tháng). Xuất PDF, xuất Excel cả khu.
 

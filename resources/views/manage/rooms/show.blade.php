@@ -165,7 +165,8 @@
         <div class="lg:col-span-2 card p-4 sm:p-5 space-y-3">
             <div class="flex items-center gap-2">
                 <i data-lucide="gauge" class="w-4 h-4 text-indigo-500"></i>
-                <p class="section-label">Đồng hồ đang dùng</p>
+                <p class="section-label flex-1">Đồng hồ đang dùng</p>
+                <a href="{{ route('manage.meter-readings.index') }}#room-{{ $room->id }}" class="btn btn-soft min-h-[40px] px-4"><i data-lucide="clipboard-pen-line" class="w-4 h-4"></i> Chốt chỉ số</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 @foreach($room->currentMeters as $meter)
@@ -174,10 +175,14 @@
                         <span class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 {{ $meterTone }}"><i data-lucide="{{ $meterIcon }}" class="w-5 h-5"></i></span>
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-bold text-slate-800">{{ \App\Enums\Meter\MeterType::tryFrom($meter->type)?->label() }}</p>
-                            <p class="text-[11px] text-slate-500 font-semibold break-words mt-0.5">Đầu kỳ <b class="text-slate-700">{{ (float) $meter->initial_reading }}</b> · {{ $meter->integer_digits }}+{{ $meter->decimal_digits }} chữ số</p>
+                            @if($meter->latestReading)
+                                <p class="text-[11px] text-slate-500 font-semibold break-words mt-0.5">Chốt kỳ {{ \App\Models\MeterReading::periodStart($meter->latestReading->period)->format('m/Y') }}: <b class="text-slate-700">{{ $meter->latestReading->reading }}</b> · {{ $meter->integer_digits }}+{{ $meter->decimal_digits }} chữ số</p>
+                            @else
+                                <p class="text-[11px] text-slate-500 font-semibold break-words mt-0.5">Chỉ số đầu <b class="text-slate-700">{{ (float) $meter->initial_reading }}</b> · chưa chốt kỳ nào · {{ $meter->integer_digits }}+{{ $meter->decimal_digits }} chữ số</p>
+                            @endif
                             <p class="text-[11px] text-slate-400 font-semibold">Lắp từ {{ $meter->installed_at?->format('d/m/Y') }}</p>
                         </div>
-                        <button type="button" onclick="window.openMeterModal(@js($meter->type), @js(\App\Enums\Meter\MeterType::tryFrom($meter->type)?->label()), {{ $meter->integer_digits }}, {{ $meter->decimal_digits }})"
+                        <button type="button" onclick="window.openMeterModal(@js($meter->type), @js(\App\Enums\Meter\MeterType::tryFrom($meter->type)?->label()), {{ $meter->integer_digits }}, {{ $meter->decimal_digits }}, {{ (float) ($meter->latestReading?->reading ?? $meter->initial_reading) }})"
                                 class="btn-icon text-indigo-600 hover:bg-indigo-50" aria-label="Thay đồng hồ"><i data-lucide="refresh-cw" class="w-4 h-4"></i></button>
                     </div>
                 @endforeach
@@ -393,9 +398,13 @@
             <div class="p-5 sm:p-6 space-y-4">
                 <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3 flex gap-2">
                     <i data-lucide="info" class="w-4 h-4 shrink-0 text-slate-400"></i>
-                    Đồng hồ cũ được đóng lại theo ngày thay; đồng hồ mới bắt đầu từ chỉ số đầu bạn nhập.
+                    Nhập chỉ số cuối của đồng hồ cũ để tính nốt tiêu thụ tới ngày thay; đồng hồ mới bắt đầu từ chỉ số đầu bạn nhập.
                 </p>
                 <div class="grid grid-cols-2 gap-3">
+                    <div class="col-span-2">
+                        <label for="meter-final" class="form-label">Chỉ số cuối đồng hồ cũ</label>
+                        <input type="number" step="any" id="meter-final" name="final_reading" required min="0" class="form-input">
+                    </div>
                     <div>
                         <label for="meter-int" class="form-label">Chữ số nguyên</label>
                         <input type="number" id="meter-int" name="integer_digits" required min="1" max="10" class="form-input">
@@ -454,12 +463,13 @@
         window.confirmSubmit('room-delete-form', { title: 'Xóa phòng?', html: '<p class="text-sm text-slate-600 break-words">Phòng ' + roomName + ' chỉ xóa được khi chưa từng có hợp đồng.</p>', confirmText: 'Xóa phòng', danger: true });
     };
 
-    window.openMeterModal = function (type, label, integerDigits, decimalDigits) {
+    window.openMeterModal = function (type, label, integerDigits, decimalDigits, lastReading) {
         document.getElementById('meter-type').value = type;
         document.getElementById('meter-modal-title').textContent = 'Thay đồng hồ ' + String(label).toLowerCase();
         document.getElementById('meter-int').value = integerDigits;
         document.getElementById('meter-dec').value = decimalDigits;
         document.getElementById('meter-init').value = 0;
+        document.getElementById('meter-final').value = lastReading;
         window.openOverlay('meter-modal');
     };
 

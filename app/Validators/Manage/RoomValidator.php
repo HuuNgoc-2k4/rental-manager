@@ -100,8 +100,13 @@ class RoomValidator
             'integer_digits' => ['required', 'integer', 'between:1,10'],
             'decimal_digits' => ['required', 'integer', 'between:0,3'],
             'initial_reading' => ['required', 'numeric', 'min:0', 'max:9999999999'],
-            'replaced_at' => ['required', 'date', 'before_or_equal:today']
+            'final_reading' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'replaced_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today']
         ], [
+            'final_reading.required' => 'Vui lòng nhập chỉ số cuối của đồng hồ cũ.',
+            'final_reading.numeric' => 'Chỉ số cuối phải là số.',
+            'final_reading.min' => 'Chỉ số cuối không được âm.',
+            'replaced_at.date_format' => 'Ngày thay không hợp lệ.',
             'type.required' => 'Vui lòng chọn loại đồng hồ.',
             'type.in' => 'Loại đồng hồ không hợp lệ.',
             'integer_digits.required' => 'Vui lòng nhập số chữ số phần nguyên.',

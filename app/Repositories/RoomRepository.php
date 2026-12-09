@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Models\MeterReading;
 use App\Models\Room;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,12 +31,43 @@ class RoomRepository extends BaseRepository implements RoomRepositoryInterface
     }
 
     /**
+     * Phòng có hợp đồng chạm vào kỳ (đang thuê hoặc vừa trả phòng trong kỳ) kèm đồng hồ dùng trong kỳ.
+     *
+     * @param string $period YYYY-MM
+     * @return Collection
+     */
+    public function getForReadingSheet(string $period): Collection
+    {
+        $start = MeterReading::periodStart($period)->toDateString();
+        $end = MeterReading::periodEnd($period)->toDateString();
+        $overlapsPeriod = fn ($query) => $query->where('start_date', '<=', $end)
+            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>=', $start));
+
+        return $this->newQuery()
+            ->whereHas('contracts', $overlapsPeriod)
+            ->with([
+                'property',
+                // Đồng hồ cũ thay giữa kỳ vẫn cần chốt số cuối nên lấy cả đồng hồ đã thay trong kỳ.
+                'meters' => fn ($q) => $q->where('installed_at', '<=', $end)
+                    ->where(fn ($w) => $w->whereNull('replaced_at')->orWhere('replaced_at', '>=', $start))
+                    ->orderBy('type')->orderBy('installed_at'),
+                'contracts' => $overlapsPeriod,
+                'contracts.contractTenants' => fn ($q) => $q->where('is_primary', true),
+                'contracts.contractTenants.tenant'
+            ])
+            ->orderBy('property_id')
+            ->orderByRaw('LENGTH(name)')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
      * @param Room $room
      * @return Room
      */
     public function loadDetail(Room $room): Room
     {
-        return $room->load(['property', 'currentMeters', 'activeContract.liveLinks.tenant', 'activeContract.document']);
+        return $room->load(['property', 'currentMeters.latestReading', 'activeContract.liveLinks.tenant', 'activeContract.document']);
     }
 
     /**

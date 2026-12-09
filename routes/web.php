@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Manage\ApprovalController;
 use App\Http\Controllers\Manage\ContractController;
 use App\Http\Controllers\Manage\ContractDocumentController;
+use App\Http\Controllers\Manage\MeterReadingController;
 use App\Http\Controllers\Manage\PropertyController;
 use App\Http\Controllers\Manage\RoomController;
 use App\Http\Controllers\Manage\TenantController;
@@ -79,6 +80,12 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::post('/members/{link}/reject', [ApprovalController::class, 'rejectMember'])->name('members.reject');
             Route::post('/declarations/{tenant}/verify', [ApprovalController::class, 'verifyDeclaration'])->name('declarations.verify');
             Route::post('/declarations/{tenant}/return', [ApprovalController::class, 'returnDeclaration'])->name('declarations.return');
+        });
+
+        Route::prefix('meter-readings')->name('meter-readings.')->group(function () {
+            Route::get('/', [MeterReadingController::class, 'index'])->name('index');
+            Route::post('/rooms/{room}', [MeterReadingController::class, 'store'])->name('store');
+            Route::get('/{reading}/image', [MeterReadingController::class, 'image'])->name('image');
         });
 
         Route::delete('members/{link}', [ContractController::class, 'leave'])->name('members.leave');

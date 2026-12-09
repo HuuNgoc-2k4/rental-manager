@@ -5,7 +5,7 @@
 @endphp
 
 @section('title', 'Nhắc tự động')
-@section('subtitle', 'Email nhắc chủ hộ khi hóa đơn sắp đến hạn, quá hạn hoặc hợp đồng sắp hết hạn.')
+@section('subtitle', 'Email nhắc chủ hộ khi phiếu thu sắp đến hạn, quá hạn hoặc hợp đồng sắp hết hạn.')
 
 @section('page_actions')
     <form id="reminder-run-form" method="POST" action="{{ route('manage.reminders.run') }}" class="flex-1 sm:flex-none">
@@ -22,7 +22,7 @@
             <div class="flex items-center gap-2"><i data-lucide="calendar-clock" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Quy tắc</p></div>
             <ul class="text-sm font-medium text-slate-600 space-y-1 list-disc pl-5">
                 <li>Mỗi ngày 8h sáng (giờ Việt Nam) hệ thống tự quét và gửi email cho <b>chủ hộ</b>.</li>
-                <li>Hóa đơn: nhắc 1 lần khi còn {{ \App\Services\Manage\ReminderService::DUE_SOON_DAYS }} ngày đến hạn; quá hạn thì nhắc lại mỗi {{ \App\Services\Manage\ReminderService::OVERDUE_REPEAT_DAYS }} ngày đến khi thu đủ.</li>
+                <li>Phiếu thu: nhắc 1 lần khi còn {{ \App\Services\Manage\ReminderService::DUE_SOON_DAYS }} ngày đến hạn; quá hạn thì nhắc lại mỗi {{ \App\Services\Manage\ReminderService::OVERDUE_REPEAT_DAYS }} ngày đến khi thu đủ.</li>
                 <li>Hợp đồng: nhắc khi còn {{ implode(' và ', \App\Services\Manage\ReminderService::EXPIRING_DAYS) }} ngày là hết hạn.</li>
                 <li>Chủ hộ chưa có email thì bị bỏ qua — bổ sung email ở mục Thành viên.</li>
             </ul>

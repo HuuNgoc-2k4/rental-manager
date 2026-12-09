@@ -20,7 +20,7 @@ class ContractRepository extends BaseRepository implements ContractRepositoryInt
     }
 
     /**
-     * Khóa dòng hợp đồng trong transaction để hai lần bấm "lập hóa đơn" không tạo trùng.
+     * Khóa dòng hợp đồng trong transaction để hai lần bấm "lập phiếu thu" không tạo trùng.
      *
      * @param int $id
      * @return Contract
@@ -31,7 +31,7 @@ class ContractRepository extends BaseRepository implements ContractRepositoryInt
     }
 
     /**
-     * Hợp đồng chạm vào kỳ (đang thuê hoặc trả phòng trong kỳ) chưa có hóa đơn hiệu lực của kỳ đó.
+     * Hợp đồng chạm vào kỳ (đang thuê hoặc trả phòng trong kỳ) chưa có phiếu thu hiệu lực của kỳ đó.
      *
      * @param string $period YYYY-MM
      * @param int|null $propertyId

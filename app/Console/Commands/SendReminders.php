@@ -9,7 +9,7 @@ class SendReminders extends Command
 {
     protected $signature = 'reminders:send';
 
-    protected $description = 'Gửi email nhắc hóa đơn sắp đến hạn / quá hạn và hợp đồng sắp hết hạn';
+    protected $description = 'Gửi email nhắc phiếu thu sắp đến hạn / quá hạn và hợp đồng sắp hết hạn';
 
     /**
      * @param ReminderService $reminderService

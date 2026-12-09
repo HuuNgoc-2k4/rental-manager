@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 interface ContractRepositoryInterface extends BaseRepositoryInterface
 {
     /**
-     * Khóa dòng hợp đồng trong transaction (chống lập hóa đơn trùng).
+     * Khóa dòng hợp đồng trong transaction (chống lập phiếu thu trùng).
      *
      * @param int $id
      * @return Contract
@@ -16,7 +16,7 @@ interface ContractRepositoryInterface extends BaseRepositoryInterface
     public function findForUpdate(int $id): Contract;
 
     /**
-     * Hợp đồng chạm vào kỳ chưa có hóa đơn hiệu lực của kỳ đó.
+     * Hợp đồng chạm vào kỳ chưa có phiếu thu hiệu lực của kỳ đó.
      *
      * @param string $period YYYY-MM
      * @param int|null $propertyId

@@ -216,6 +216,22 @@
         });
     };
 
+    /** Sao chép chuỗi vào clipboard (số tài khoản, nội dung chuyển khoản...) rồi báo bằng toast. */
+    window.copyText = function (text, label = 'Đã sao chép') {
+        const done = () => typeof Swal !== 'undefined' && Swal.fire({ toast: true, position: 'top', icon: 'success', title: label, showConfirmButton: false, timer: 1400 });
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText(text).then(done);
+            return;
+        }
+        const input = document.createElement('textarea');
+        input.value = text;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        input.remove();
+        done();
+    };
+
     // Chặn wheel + phím ↑↓ làm đổi giá trị input số (gõ chỉ số điện nước rất dễ lệch vì cuộn trang)
     document.addEventListener('wheel', function () {
         if (document.activeElement.type === 'number') document.activeElement.blur();

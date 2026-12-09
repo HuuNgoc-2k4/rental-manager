@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('reminders', function (Blueprint $table) {
             $table->id();
-            // Khóa chống gửi trùng, ví dụ "overdue:12:0" (hóa đơn 12, đợt nhắc đầu). Chỉ dòng status=sent mới chặn gửi lại.
+            // Khóa chống gửi trùng, ví dụ "overdue:12:0" (phiếu thu 12, đợt nhắc đầu). Chỉ dòng status=sent mới chặn gửi lại.
             $table->string('dedupe_key', 80)->index();
             $table->string('type', 30);
             $table->unsignedBigInteger('invoice_id')->nullable()->index();

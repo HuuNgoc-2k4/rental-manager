@@ -221,7 +221,7 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
-     * Tổng tiền đã phát hành theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
+     * Tổng tiền đã chốt theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
      *
      * @param int $year
      * @param int|null $propertyId

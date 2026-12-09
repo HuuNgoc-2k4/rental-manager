@@ -15,7 +15,7 @@ class InvoiceValidator
     const MAX_AMOUNT = 10000000000;
 
     /**
-     * Kỳ lập hóa đơn (+ khu tùy chọn khi lập hàng loạt).
+     * Kỳ lập phiếu thu (+ khu tùy chọn khi lập hàng loạt).
      *
      * @param array $input
      * @return \Illuminate\Validation\Validator
@@ -23,16 +23,16 @@ class InvoiceValidator
     public function generateValidator(array $input)
     {
         return Validator::make($input, [
-            'period' => ['required', 'string', fn ($attribute, $value, $fail) => MeterReading::isValidPeriod($value) ?: $fail('Kỳ hóa đơn không hợp lệ.')],
+            'period' => ['required', 'string', fn ($attribute, $value, $fail) => MeterReading::isValidPeriod($value) ?: $fail('Kỳ phiếu thu không hợp lệ.')],
             'property_id' => ['nullable', 'integer', 'exists:properties,id']
         ], [
-            'period.required' => 'Vui lòng chọn kỳ hóa đơn.',
+            'period.required' => 'Vui lòng chọn kỳ phiếu thu.',
             'property_id.exists' => 'Khu trọ không tồn tại.'
         ]);
     }
 
     /**
-     * Bộ lọc danh sách hóa đơn.
+     * Bộ lọc danh sách phiếu thu.
      *
      * @param array $input
      * @return \Illuminate\Validation\Validator
@@ -68,8 +68,8 @@ class InvoiceValidator
             'due_date.required' => 'Vui lòng chọn hạn thu.',
             'due_date.date_format' => 'Hạn thu không hợp lệ.',
             'note.max' => 'Ghi chú tối đa 1000 ký tự.',
-            'items.required' => 'Hóa đơn cần ít nhất một dòng.',
-            'items.min' => 'Hóa đơn cần ít nhất một dòng.',
+            'items.required' => 'Phiếu thu cần ít nhất một dòng.',
+            'items.min' => 'Phiếu thu cần ít nhất một dòng.',
             'items.max' => 'Tối đa '.self::MAX_ITEMS.' dòng.',
             'items.*.description.required' => 'Vui lòng nhập nội dung từng dòng.',
             'items.*.description.max' => 'Nội dung dòng tối đa 255 ký tự.',
@@ -91,7 +91,7 @@ class InvoiceValidator
         return Validator::make($input, [
             'void_reason' => ['required', 'string', 'max:500']
         ], [
-            'void_reason.required' => 'Vui lòng nhập lý do hủy hóa đơn.',
+            'void_reason.required' => 'Vui lòng nhập lý do hủy phiếu thu.',
             'void_reason.max' => 'Lý do tối đa 500 ký tự.'
         ]);
     }

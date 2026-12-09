@@ -3,7 +3,7 @@
 namespace App\Enums\Invoice;
 
 /**
- * Trạng thái hóa đơn kỳ: nháp (còn sửa) → đã phát hành → đã thu đủ; hủy khi lập sai. "Thu một phần" suy từ paid_amount.
+ * Trạng thái phiếu thu kỳ: nháp (còn sửa) → đã chốt → đã thu đủ; hủy khi lập sai. "Thu một phần" suy từ paid_amount.
  */
 enum InvoiceStatus: string
 {
@@ -77,7 +77,7 @@ enum InvoiceStatus: string
     }
 
     /**
-     * Hóa đơn đã phát hành và còn hiệu lực (khóa chỉ số, tính công nợ).
+     * Phiếu thu đã chốt và còn hiệu lực (khóa chỉ số, tính công nợ).
      *
      * @return array<int, string>
      */

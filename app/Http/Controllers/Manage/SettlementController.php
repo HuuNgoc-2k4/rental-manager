@@ -22,7 +22,7 @@ class SettlementController extends Controller
     ) {}
 
     /**
-     * Trang tất toán hợp đồng đã kết thúc: chốt số cuối → hóa đơn cuối → thu nợ / trừ cọc.
+     * Trang tất toán hợp đồng đã kết thúc: chốt số cuối → phiếu thu cuối → thu nợ / trừ cọc.
      *
      * @param Contract $contract
      * @return View|RedirectResponse

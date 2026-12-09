@@ -24,12 +24,12 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Hóa đơn kỳ (tháng) của một hợp đồng. Quy ước:
+ * Phiếu thu kỳ (tháng) của một hợp đồng. Quy ước:
  * - Kỳ M gồm tiền phòng M + điện nước M (theo chỉ số chốt kỳ M) + phí cố định; hạn thu là ngày `payment_day` của tháng M+1.
  * - Đơn giá, phí cố định lấy từ văn bản hợp đồng ĐÃ DUYỆT; chưa duyệt thì chưa lập được.
  * - Tháng ở lẻ (vào giữa tháng / trả phòng giữa tháng): tiền phòng chia theo số ngày thực ở / số ngày của tháng, làm tròn đồng;
  *   điện nước theo tiêu thụ thực nên không chia; phí cố định tính đủ (admin sửa tay ở bản nháp nếu muốn).
- * - Bản nháp sửa tự do; phát hành rồi thì khóa, sai thì hủy và lập lại. Hóa đơn không bao giờ bị xóa.
+ * - Bản nháp sửa tự do; chốt rồi thì khóa, sai thì hủy và lập lại. Phiếu thu không bao giờ bị xóa.
  */
 class InvoiceService extends BaseService
 {
@@ -49,6 +49,7 @@ class InvoiceService extends BaseService
      * @param RoomMeterRepositoryInterface $meterRepository
      * @param MeterReadingRepositoryInterface $readingRepository
      * @param PdfService $pdfService
+     * @param PaymentQrService $qrService
      */
     public function __construct(
         Invoice $model,
@@ -57,7 +58,8 @@ class InvoiceService extends BaseService
         protected ContractTenantRepositoryInterface $linkRepository,
         protected RoomMeterRepositoryInterface $meterRepository,
         protected MeterReadingRepositoryInterface $readingRepository,
-        protected PdfService $pdfService
+        protected PdfService $pdfService,
+        protected PaymentQrService $qrService
     ) {
         parent::__construct($model);
     }
@@ -83,6 +85,17 @@ class InvoiceService extends BaseService
     }
 
     /**
+     * Mã QR thanh toán của phiếu (null nếu chưa chốt / đã thu đủ / chưa cài tài khoản nhận tiền).
+     *
+     * @param Invoice $invoice cần nạp sẵn room
+     * @return array|null xem PaymentQrService::forInvoice
+     */
+    public function getPaymentQr(Invoice $invoice): ?array
+    {
+        return $this->qrService->forInvoice($invoice);
+    }
+
+    /**
      * @param int $contractId
      * @return Collection
      */
@@ -92,7 +105,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Lập hóa đơn nháp cho một hợp đồng trong kỳ.
+     * Lập phiếu thu nháp cho một hợp đồng trong kỳ.
      *
      * @param Contract $contract
      * @param string $period YYYY-MM
@@ -104,10 +117,10 @@ class InvoiceService extends BaseService
         try {
             DB::beginTransaction();
 
-            // Khóa hợp đồng để hai request song song không cùng thấy "chưa có hóa đơn".
+            // Khóa hợp đồng để hai request song song không cùng thấy "chưa có phiếu thu".
             $contract = $this->contractRepository->findForUpdate($contract->id);
             if ($this->invoiceRepository->findActiveForPeriod($contract->id, $period)) {
-                throw new BusinessException('Hợp đồng này đã có hóa đơn kỳ '.$this->periodLabel($period).'.', 'invoice_exists');
+                throw new BusinessException('Hợp đồng này đã có phiếu thu kỳ '.$this->periodLabel($period).'.', 'invoice_exists');
             }
 
             $built = $this->build($contract, $period);
@@ -127,7 +140,7 @@ class InvoiceService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã lập hóa đơn nháp kỳ '.$this->periodLabel($period).'. Kiểm tra rồi phát hành.', 'invoice' => $invoice];
+            return ['status' => true, 'message' => 'Đã lập phiếu thu nháp kỳ '.$this->periodLabel($period).'. Kiểm tra rồi chốt.', 'invoice' => $invoice];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -136,12 +149,12 @@ class InvoiceService extends BaseService
             DB::rollBack();
             Log::error('Generate invoice error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập hóa đơn.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập phiếu thu.'];
         }
     }
 
     /**
-     * Lập nháp hàng loạt cho mọi hợp đồng chưa có hóa đơn trong kỳ; hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
+     * Lập nháp hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ; hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
      *
      * @param string $period YYYY-MM
      * @param User $actor
@@ -164,7 +177,7 @@ class InvoiceService extends BaseService
 
         return [
             'status' => true,
-            'message' => "Đã lập {$created} hóa đơn nháp kỳ ".$this->periodLabel($period).($skipped ? ', bỏ qua '.count($skipped).' phòng (xem lý do bên dưới).' : '.'),
+            'message' => "Đã lập {$created} phiếu thu nháp kỳ ".$this->periodLabel($period).($skipped ? ', bỏ qua '.count($skipped).' phòng (xem lý do bên dưới).' : '.'),
             'skipped' => array_slice($skipped, 0, self::MAX_SKIPPED_LISTED)
         ];
     }
@@ -195,7 +208,7 @@ class InvoiceService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã tính lại hóa đơn theo chỉ số và hợp đồng mới nhất.'];
+            return ['status' => true, 'message' => 'Đã tính lại phiếu thu theo chỉ số và hợp đồng mới nhất.'];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -204,7 +217,7 @@ class InvoiceService extends BaseService
             DB::rollBack();
             Log::error('Recalculate invoice error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi tính lại hóa đơn.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi tính lại phiếu thu.'];
         }
     }
 
@@ -232,7 +245,7 @@ class InvoiceService extends BaseService
 
             $total = $this->sumItems($items);
             if ($total < 0) {
-                throw new BusinessException('Tổng hóa đơn không được âm.', 'negative_total');
+                throw new BusinessException('Tổng phiếu thu không được âm.', 'negative_total');
             }
 
             $this->invoiceRepository->replaceItems($invoice, $items);
@@ -244,7 +257,7 @@ class InvoiceService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã lưu hóa đơn nháp.'];
+            return ['status' => true, 'message' => 'Đã lưu phiếu thu nháp.'];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -253,12 +266,12 @@ class InvoiceService extends BaseService
             DB::rollBack();
             Log::error('Update draft invoice error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lưu hóa đơn.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lưu phiếu thu.'];
         }
     }
 
     /**
-     * Phát hành: khóa hóa đơn và khóa chỉ số của kỳ.
+     * Chốt: khóa phiếu thu và khóa chỉ số của kỳ.
      *
      * @param Invoice $invoice
      * @return array{status: bool, message: string}
@@ -270,13 +283,13 @@ class InvoiceService extends BaseService
 
             $invoice = $this->lockDraft($invoice);
             if ($invoice->total <= 0) {
-                throw new BusinessException('Hóa đơn phải có tổng lớn hơn 0 mới phát hành được.', 'empty_invoice');
+                throw new BusinessException('Phiếu thu phải có tổng lớn hơn 0 mới chốt được.', 'empty_invoice');
             }
 
             $this->invoiceRepository->update($invoice, ['status' => InvoiceStatus::Issued->value, 'issued_at' => now()]);
             DB::commit();
 
-            return ['status' => true, 'message' => "Đã phát hành hóa đơn {$invoice->code}."];
+            return ['status' => true, 'message' => "Đã chốt phiếu thu {$invoice->code}."];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -285,12 +298,12 @@ class InvoiceService extends BaseService
             DB::rollBack();
             Log::error('Issue invoice error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi phát hành hóa đơn.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi chốt phiếu thu.'];
         }
     }
 
     /**
-     * Hủy hóa đơn lập sai (giữ lại để đối soát). Đã có tiền thu thì phải hủy phiếu thu trước.
+     * Hủy phiếu thu lập sai (giữ lại để đối soát). Đã có tiền thu thì phải hủy biên lai trước.
      *
      * @param Invoice $invoice
      * @param string $reason
@@ -303,10 +316,10 @@ class InvoiceService extends BaseService
 
             $invoice = $this->invoiceRepository->findForUpdate($invoice->id);
             if (InvoiceStatus::isVoid($invoice->status)) {
-                throw new BusinessException('Hóa đơn này đã hủy.', 'already_void');
+                throw new BusinessException('Phiếu thu này đã hủy.', 'already_void');
             }
             if ($invoice->paid_amount > 0) {
-                throw new BusinessException('Hóa đơn đã có tiền thu. Hãy hủy các phiếu thu trước khi hủy hóa đơn.', 'has_payments');
+                throw new BusinessException('Phiếu thu đã có tiền thu. Hãy hủy các biên lai trước khi hủy phiếu thu.', 'has_payments');
             }
 
             $this->invoiceRepository->update($invoice, [
@@ -316,7 +329,7 @@ class InvoiceService extends BaseService
             ]);
             DB::commit();
 
-            return ['status' => true, 'message' => "Đã hủy hóa đơn {$invoice->code}."];
+            return ['status' => true, 'message' => "Đã hủy phiếu thu {$invoice->code}."];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -325,7 +338,7 @@ class InvoiceService extends BaseService
             DB::rollBack();
             Log::error('Void invoice error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi hủy hóa đơn.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi hủy phiếu thu.'];
         }
     }
 
@@ -338,20 +351,24 @@ class InvoiceService extends BaseService
     public function exportPdf(Invoice $invoice): array
     {
         if (InvoiceStatus::isVoid($invoice->status)) {
-            throw new BusinessException('Hóa đơn đã hủy, không xuất PDF.', 'invoice_void');
+            throw new BusinessException('Phiếu thu đã hủy, không xuất PDF.', 'invoice_void');
         }
 
         $invoice = $this->invoiceRepository->loadDetail($invoice);
-        $html = view('invoices.print', ['invoice' => $invoice, 'fontFamily' => PdfService::FONT])->render();
+        $html = view('invoices.print', [
+            'invoice' => $invoice,
+            'qr' => $this->getPaymentQr($invoice),
+            'fontFamily' => PdfService::FONT
+        ])->render();
 
         return [
-            'content' => $this->pdfService->render($html, 'Hóa đơn '.$invoice->code),
+            'content' => $this->pdfService->render($html, 'Phiếu thu '.$invoice->code),
             'file_name' => 'hoa-don-'.$invoice->code.'.pdf'
         ];
     }
 
     /**
-     * Bảng hóa đơn của kỳ cho file Excel: tiêu đề + các dòng.
+     * Bảng phiếu thu của kỳ cho file Excel: tiêu đề + các dòng.
      *
      * @param string $period YYYY-MM
      * @param int|null $propertyId
@@ -359,7 +376,7 @@ class InvoiceService extends BaseService
      */
     public function exportRows(string $period, ?int $propertyId = null): array
     {
-        $rows = [['Mã hóa đơn', 'Khu', 'Phòng', 'Chủ hộ', 'Kỳ', 'Tiền phòng', 'Điện', 'Nước', 'Phí dịch vụ', 'Phát sinh', 'Tổng', 'Đã thu', 'Còn nợ', 'Hạn thu', 'Trạng thái']];
+        $rows = [['Mã phiếu thu', 'Khu', 'Phòng', 'Chủ hộ', 'Kỳ', 'Tiền phòng', 'Điện', 'Nước', 'Phí dịch vụ', 'Phát sinh', 'Tổng', 'Đã thu', 'Còn nợ', 'Hạn thu', 'Trạng thái']];
 
         foreach ($this->invoiceRepository->getByPeriod($period, $propertyId) as $invoice) {
             $byType = fn (InvoiceItemType $type) => $invoice->items->where('type', $type->value)->sum('amount');
@@ -407,10 +424,10 @@ class InvoiceService extends BaseService
     {
         $document = $contract->document;
         if (!$document || $document->status !== ContractDocumentStatus::Approved->value) {
-            throw new BusinessException('Hợp đồng chưa có văn bản được chủ hộ duyệt nên chưa lập được hóa đơn.', 'no_approved_document');
+            throw new BusinessException('Hợp đồng chưa có văn bản được chủ hộ duyệt nên chưa lập được phiếu thu.', 'no_approved_document');
         }
         if ($period > now()->format(MeterReading::PERIOD_FORMAT)) {
-            throw new BusinessException('Không lập hóa đơn cho kỳ ở tương lai.', 'future_period');
+            throw new BusinessException('Không lập phiếu thu cho kỳ ở tương lai.', 'future_period');
         }
 
         $periodStart = MeterReading::periodStart($period);
@@ -569,7 +586,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Khóa dòng hóa đơn và bảo đảm còn là bản nháp.
+     * Khóa dòng phiếu thu và bảo đảm còn là bản nháp.
      *
      * @param Invoice $invoice
      * @return Invoice
@@ -580,7 +597,7 @@ class InvoiceService extends BaseService
     {
         $locked = $this->invoiceRepository->findForUpdate($invoice->id);
         if (!InvoiceStatus::isDraft($locked->status)) {
-            throw new BusinessException('Hóa đơn đã phát hành hoặc đã hủy, không sửa được.', 'not_draft');
+            throw new BusinessException('Phiếu thu đã chốt hoặc đã hủy, không sửa được.', 'not_draft');
         }
 
         return $locked;

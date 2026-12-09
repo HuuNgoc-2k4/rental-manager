@@ -88,7 +88,7 @@ class MeterReadingService extends BaseService
                         'type' => MeterType::from($meter->type),
                         'previous' => $previous ? $previous->reading : (float) $meter->initial_reading,
                         'reading' => $current,
-                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch; đã phát hành hóa đơn kỳ này cũng khóa.
+                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch; đã chốt phiếu thu kỳ này cũng khóa.
                         'locked' => ($latestPeriods->get($meter->id) ?? $period) > $period || in_array($room->id, $billedRoomIds, true)
                     ];
                 })->all()
@@ -170,7 +170,7 @@ class MeterReadingService extends BaseService
             throw new BusinessException("Đồng hồ {$label} mới lắp từ ".$meter->installed_at->format('m/Y').', không chốt số cho kỳ trước đó.', 'before_installed');
         }
         if ($this->invoiceRepository->existsBilledForRoom($meter->room_id, $period)) {
-            throw new BusinessException('Kỳ '.$this->periodLabel($period).' đã phát hành hóa đơn, không sửa chỉ số nữa. Hủy hóa đơn trước nếu cần sửa.', 'period_billed');
+            throw new BusinessException('Kỳ '.$this->periodLabel($period).' đã chốt phiếu thu, không sửa chỉ số nữa. Hủy phiếu thu trước nếu cần sửa.', 'period_billed');
         }
         if ($this->readingRepository->existsAfter($meter->id, $period)) {
             throw new BusinessException("Đồng hồ {$label} đã có chỉ số của kỳ sau, chỉ sửa được kỳ mới nhất.", 'not_latest_period');

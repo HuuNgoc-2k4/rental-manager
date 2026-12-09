@@ -12,7 +12,7 @@
 | Dùng được từ | Tuần 4 (chưa cần AI) |
 | Thời lượng | 8 tuần / 1 người |
 
-Nghiệp vụ bình thường, ai cũng hiểu ngay: phòng, khách thuê, hợp đồng, chốt số hàng tháng, hoá đơn, thu tiền, công nợ. Phần AI nằm đúng một chỗ — chụp ảnh đồng hồ điện nước, mô hình đọc dãy số rồi điền sẵn vào phiếu chốt.
+Nghiệp vụ bình thường, ai cũng hiểu ngay: phòng, khách thuê, hợp đồng, chốt số hàng tháng, phiếu thu, thu tiền, công nợ. Phần AI nằm đúng một chỗ — chụp ảnh đồng hồ điện nước, mô hình đọc dãy số rồi điền sẵn vào phiếu chốt.
 
 ---
 
@@ -29,7 +29,7 @@ Chủ nhà trọ ở Việt Nam vẫn đang làm việc này bằng sổ tay và
 Toàn bộ hệ thống chạy quanh vòng này. Làm xong vòng này là đã có sản phẩm dùng được, phần còn lại là bổ trợ.
 
 ```
-Hợp đồng  →  Chốt chỉ số  →  Hoá đơn kỳ  →  Phiếu thu  →  Công nợ
+Hợp đồng  →  Chốt chỉ số  →  Phiếu thu kỳ  →  Thu tiền  →  Công nợ
 (đầu kỳ)     (cuối tháng)     (tự sinh)      (thu dần)    (theo dõi)
 ```
 
@@ -37,7 +37,7 @@ Hợp đồng  →  Chốt chỉ số  →  Hoá đơn kỳ  →  Phiếu thu  �
 |---|---|
 | **Hợp đồng** — đầu kỳ | Giá thuê, đơn giá điện nước, phí cố định, cọc |
 | **Chốt chỉ số** — cuối tháng | Số điện, số nước từng phòng |
-| **Hoá đơn kỳ** — tự sinh | Tiền phòng + điện + nước + phí + phát sinh |
+| **Phiếu thu kỳ** — tự sinh | Tiền phòng + điện + nước + phí + phát sinh |
 | **Phiếu thu** — thu dần | Thu từng phần, còn nợ bao nhiêu |
 | **Công nợ** — theo dõi | Quá hạn, nhắc tự động |
 
@@ -74,7 +74,7 @@ Ngày bắt đầu / kết thúc, tiền cọc, giá thuê chốt riêng cho h�
 | Duyệt | Chủ hộ | Thấy văn bản từ khi được gửi (chờ duyệt). Đồng ý → **đã duyệt**, khóa sửa; hoặc yêu cầu sửa kèm lý do → admin sửa và gửi lại. Duyệt kèm phiên bản (`updated_at`) đã xem: admin sửa trong lúc đó thì bị chặn. |
 | In / xem | Admin / thành viên | Chỉ bản đã duyệt mới tải PDF (mPDF, font FreeSerif) và Word (HTML đuôi `.doc`, cùng template `contracts/document`). Thành viên chỉ xem bản đã duyệt. |
 
-Văn bản là **bản chụp**: đổi hồ sơ khách hay giá phòng về sau không đổi văn bản đã lập. Không xóa văn bản; sai thì sửa (khi chưa duyệt). Đơn giá điện nước, phí cố định trên văn bản đã duyệt là nguồn tính hóa đơn kỳ (module 05).
+Văn bản là **bản chụp**: đổi hồ sơ khách hay giá phòng về sau không đổi văn bản đã lập. Không xóa văn bản; sai thì sửa (khi chưa duyệt). Đơn giá điện nước, phí cố định trên văn bản đã duyệt là nguồn tính phiếu thu kỳ (module 05).
 
 ### 04. Chốt chỉ số
 Mỗi kỳ, mỗi phòng: chỉ số điện và nước đầu kỳ / cuối kỳ, tiêu thụ tự tính. Kèm ảnh đồng hồ làm bằng chứng.
@@ -89,33 +89,36 @@ Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (m
 - Thay đồng hồ giữa kỳ: form "Thay đồng hồ" bắt buộc nhập chỉ số cuối của đồng hồ cũ, lưu như chỉ số của tháng thay; tiêu thụ của kỳ = tổng đoạn đồng hồ cũ + đoạn đồng hồ mới. Đồng hồ cũ vẫn hiện trong bảng chốt số của tháng thay.
 - Ảnh lưu ở disk private, chỉ admin xem qua `manage.meter-readings.image`.
 
-### 05. Hoá đơn kỳ
+### 05. Phiếu thu kỳ
 Sinh tự động từ hợp đồng + chỉ số: tiền phòng, điện, nước, phí cố định, phát sinh, giảm trừ. Tính theo ngày cho tháng ở lẻ (vào giữa tháng, trả phòng giữa tháng). Xuất PDF, xuất Excel cả khu.
 
-**Đã làm — menu "Hóa đơn"** (`manage.invoices.*`; thẻ "Hóa đơn" ở chi tiết phòng):
+**Đã làm — menu "Phiếu thu"** (`manage.invoices.*`; thẻ "Phiếu thu" ở chi tiết phòng):
 
-- Bảng `invoices` (gắn `contract_id`, kèm `room_id` để lọc) + `invoice_items` (từng dòng: loại, diễn giải, số lượng, đơn giá, thành tiền; đơn giá có thể âm = giảm trừ). Hóa đơn không bao giờ bị xóa, lập sai thì **hủy** (giữ để đối soát) rồi lập lại.
+- Bảng `invoices` (gắn `contract_id`, kèm `room_id` để lọc) + `invoice_items` (từng dòng: loại, diễn giải, số lượng, đơn giá, thành tiền; đơn giá có thể âm = giảm trừ). Phiếu thu không bao giờ bị xóa, lập sai thì **hủy** (giữ để đối soát) rồi lập lại.
 - Quy ước kỳ: kỳ M = tiền phòng M + điện nước M (theo chỉ số chốt kỳ M, đồng hồ thay giữa kỳ cộng hai đoạn) + phí cố định; **hạn thu là ngày `payment_day` của tháng M+1**; hợp đồng đã trả phòng thì hạn thu là ngày trả phòng. Chỉ lập được từ văn bản hợp đồng **đã duyệt** và khi đã chốt đủ chỉ số của kỳ.
 - Tháng ở lẻ: tiền phòng = tiền thuê × số ngày thực ở / số ngày của tháng, làm tròn đồng; điện nước theo tiêu thụ thực; phí cố định tính đủ (phí theo "người" nhân số người ở, phí khác nhân 1 — sửa số lượng ở bản nháp, ví dụ nhiều xe).
-- Vòng đời: **Nháp** (sửa tự do: số lượng, đơn giá, thêm dòng phát sinh / giảm trừ, hạn thu, ghi chú; "Tính lại từ chỉ số" giữ dòng thêm tay) → **Phát hành** (khóa hóa đơn và khóa chỉ số kỳ đó) → **Đã thu đủ**; hủy được khi chưa có tiền thu.
-- Lập một hợp đồng (thẻ ở chi tiết phòng) hoặc **hàng loạt cả kỳ** (trang Hóa đơn): phòng thiếu văn bản đã duyệt / thiếu chỉ số được bỏ qua và liệt kê lý do. Lập trùng bị chặn (khóa dòng hợp đồng).
-- Xuất **PDF** từng hóa đơn (mPDF) và **Excel** cả kỳ / cả khu (file CSV UTF-8 có BOM, Excel mở trực tiếp — không thêm thư viện).
+- Vòng đời: **Nháp** (sửa tự do: số lượng, đơn giá, thêm dòng phát sinh / giảm trừ, hạn thu, ghi chú; "Tính lại từ chỉ số" giữ dòng thêm tay) → **Chốt** (khóa phiếu thu và khóa chỉ số kỳ đó) → **Đã thu đủ**; hủy được khi chưa có tiền thu.
+- Lập một hợp đồng (thẻ ở chi tiết phòng) hoặc **hàng loạt cả kỳ** (trang Phiếu thu): phòng thiếu văn bản đã duyệt / thiếu chỉ số được bỏ qua và liệt kê lý do. Lập trùng bị chặn (khóa dòng hợp đồng).
+- Xuất **PDF** từng phiếu thu (mPDF) và **Excel** cả kỳ / cả khu (file CSV UTF-8 có BOM, Excel mở trực tiếp — không thêm thư viện).
+- **Phiếu thu, không phải hóa đơn doanh nghiệp**: sản phẩm cho cá nhân / hộ kinh doanh nên mỗi phòng mỗi kỳ chỉ có **một phiếu thu gộp** mọi khoản (tiền phòng, điện, nước, phí dịch vụ, phát sinh) kèm tổng tiền và **mã QR thanh toán**; PDF gọn một trang, không bảng STT / đơn giá kiểu kế toán. Chuyển cho khách qua file PDF hoặc cổng "Phiếu thu của tôi".
+- **Tài khoản nhận tiền** (menu "Tài khoản nhận tiền", bảng `payment_accounts`): chọn ngân hàng hoặc ví điện tử (MoMo, ZaloPay) + số tài khoản / SĐT + tên chủ tài khoản. Mỗi khu có thể có tài khoản riêng, khu chưa cài dùng **tài khoản dùng chung**; không có tài khoản nào thì phiếu thu không có QR (admin thấy lời nhắc cài đặt). Danh sách ngân hàng + mã BIN ở `config/vietqr.php`.
+- **QR VietQR (NAPAS 247)** sinh cục bộ, không gọi dịch vụ ngoài và không thêm thư viện (`PaymentQrService` dựng chuỗi EMVCo + CRC16, `QrEncoder` tự mã hóa QR): số tiền là **số còn phải thu**, nội dung chuyển khoản là mã phiếu + tên phòng không dấu (≤ 25 ký tự) để đối chiếu sao kê. QR chỉ hiện khi phiếu đã chốt và còn nợ; ở trang chi tiết (admin và hộ thuê, có nút sao chép số tài khoản / số tiền / nội dung) và trong PDF. Hệ thống **chưa tự biết tiền đã về** — thu xong admin vẫn ghi nhận thanh toán ở phiếu thu (đối soát tự động qua webhook ngân hàng là việc sau).
 
 ### 06. Thu tiền & công nợ
 Phiếu thu từng phần, số dư còn nợ, lịch sử thanh toán. Tất toán khi trả phòng: trừ nợ và hư hỏng vào cọc, trả lại phần còn. Bảng công nợ quá hạn theo số ngày.
 
 **Đã làm — thu tiền, công nợ, tất toán, cổng hộ thuê** (`manage.invoices.payments.*`, `manage.debts.index`, `manage.contracts.settlement.*`, `member.invoices.*`):
 
-- Bảng `payments` (phiếu thu `PT000001`, thu từng phần, hình thức tiền mặt / chuyển khoản / trừ cọc) + `deposit_settlements`. Chỉ thu được hóa đơn đã phát hành; thu vượt số còn nợ bị chặn; đủ tiền thì hóa đơn thành **Đã thu đủ**. Phiếu thu **không xóa**: hủy bằng cờ `voided_at` + lý do, hóa đơn tự mở lại. Xuất phiếu thu PDF.
+- Bảng `payments` (biên lai `PT000001`, thu từng phần, hình thức tiền mặt / chuyển khoản / trừ cọc) + `deposit_settlements`. Chỉ thu được phiếu thu đã chốt; thu vượt số còn nợ bị chặn; đủ tiền thì phiếu thu thành **Đã thu đủ**. Biên lai **không xóa**: hủy bằng cờ `voided_at` + lý do, phiếu thu tự mở lại. Xuất biên lai PDF.
 - Trang **Công nợ**: tổng nợ, nợ quá hạn, tuổi nợ (chưa đến hạn / 1-30 / 31-60 / trên 60 ngày), theo hợp đồng và lọc theo khu. Danh sách phòng gắn badge `Nợ {n}n`, chi tiết phòng có banner nợ.
-- **Tất toán** (một lần / hợp đồng, sau khi trả phòng, không còn hóa đơn nháp): tiền cọc lấy từ văn bản hợp đồng đã duyệt → trừ nợ (hóa đơn cũ nhất trước, sinh phiếu thu hình thức "trừ cọc") → trừ tiền hư hỏng → hoàn phần còn. Cọc không đủ thì ghi nhận **phần thiếu**, hóa đơn vẫn còn nợ. Tùy chọn khóa tài khoản cả hộ.
-- Cổng hộ thuê: "Hóa đơn của tôi" + thẻ công nợ ở Phòng của tôi, chỉ đọc, chỉ hóa đơn đã phát hành của hợp đồng mình đang ở (hoặc đã rời cùng ngày hợp đồng kết thúc); hóa đơn người khác / bản nháp trả 404.
+- **Tất toán** (một lần / hợp đồng, sau khi trả phòng, không còn phiếu thu nháp): tiền cọc lấy từ văn bản hợp đồng đã duyệt → trừ nợ (phiếu thu cũ nhất trước, sinh biên lai hình thức "trừ cọc") → trừ tiền hư hỏng → hoàn phần còn. Cọc không đủ thì ghi nhận **phần thiếu**, phiếu thu vẫn còn nợ. Tùy chọn khóa tài khoản cả hộ.
+- Cổng hộ thuê: "Phiếu thu của tôi" + thẻ công nợ ở Phòng của tôi, chỉ đọc, chỉ phiếu thu đã chốt của hợp đồng mình đang ở (hoặc đã rời cùng ngày hợp đồng kết thúc); phiếu thu người khác / bản nháp trả 404.
 - Giả định: cọc coi như đã thu đủ theo văn bản hợp đồng (chưa có sổ thu cọc).
 
 **Hướng gắn công nợ vào chi tiết phòng (giai đoạn sau):**
-- Hóa đơn gắn `contract_id` (không gắn `room_id`): đổi hộ thì công nợ đi theo hộ cũ, phòng sạch nợ cho hộ mới; trả phòng xong hộ vẫn đăng nhập xem nợ (tài khoản không bị khóa khi checkout).
-- Nguồn số liệu: đơn giá điện nước + phí cố định lấy từ văn bản hợp đồng **đã duyệt** (`contract_documents`), tiêu thụ lấy từ chốt chỉ số theo `room_meters` (đồng hồ thay giữa kỳ thì cộng 2 đoạn). Chưa có văn bản đã duyệt thì chưa sinh hóa đơn.
-- Chỗ chèn: trang `manage/rooms/show` có sẵn vị trí (comment "Công nợ") giữa Đồng hồ và Thao tác khác → thêm partial thẻ công nợ của hợp đồng đang hiệu lực (tổng nợ, hóa đơn chưa thu, nút lập phiếu thu). Ô phòng ở danh sách thêm chấm báo nợ quá hạn. Cổng hộ thuê thay khối "Sắp ra mắt" ở "Phòng của tôi" bằng cùng partial, ẩn nút thao tác.
+- Phiếu thu gắn `contract_id` (không gắn `room_id`): đổi hộ thì công nợ đi theo hộ cũ, phòng sạch nợ cho hộ mới; trả phòng xong hộ vẫn đăng nhập xem nợ (tài khoản không bị khóa khi checkout).
+- Nguồn số liệu: đơn giá điện nước + phí cố định lấy từ văn bản hợp đồng **đã duyệt** (`contract_documents`), tiêu thụ lấy từ chốt chỉ số theo `room_meters` (đồng hồ thay giữa kỳ thì cộng 2 đoạn). Chưa có văn bản đã duyệt thì chưa sinh phiếu thu.
+- Chỗ chèn: trang `manage/rooms/show` có sẵn vị trí (comment "Công nợ") giữa Đồng hồ và Thao tác khác → thêm partial thẻ công nợ của hợp đồng đang hiệu lực (tổng nợ, phiếu thu chưa thu, nút ghi nhận thanh toán). Ô phòng ở danh sách thêm chấm báo nợ quá hạn. Cổng hộ thuê thay khối "Sắp ra mắt" ở "Phòng của tôi" bằng cùng partial, ẩn nút thao tác.
 - Query công nợ đặt ở repository riêng (invoice / payment), nạp kèm khi `RoomRepository::loadDetail`; danh sách phòng chỉ cần một `withSum` số nợ để tránh N+1.
 
 ### 07. Nhắc tự động
@@ -124,7 +127,7 @@ Cron chạy hàng ngày: tới ngày thu thì gửi thông báo tiền phòng, q
 **Đã làm — menu "Nhắc tự động"** (`manage.reminders.*`, lệnh `php artisan reminders:send`):
 
 - Lịch chạy **8h sáng giờ Việt Nam** hằng ngày (`routes/console.php`, `->timezone('Asia/Ho_Chi_Minh')`; app timezone là UTC nên "hôm nay" cũng tính theo giờ VN). VPS cần cron `* * * * * php artisan schedule:run` — `deploy.sh` chưa cài cron này.
-- Gửi **email** cho chủ hộ (email của khách, không có thì email tài khoản), gửi đồng bộ (không cần queue worker). Loại nhắc: hóa đơn sắp đến hạn (còn ≤ 3 ngày, 1 lần), hóa đơn quá hạn (nhắc lại mỗi 7 ngày đến khi thu đủ), hợp đồng sắp hết hạn (mốc 30 và 7 ngày, mỗi mốc 1 lần).
+- Gửi **email** cho chủ hộ (email của khách, không có thì email tài khoản), gửi đồng bộ (không cần queue worker). Loại nhắc: phiếu thu sắp đến hạn (còn ≤ 3 ngày, 1 lần), phiếu thu quá hạn (nhắc lại mỗi 7 ngày đến khi thu đủ), hợp đồng sắp hết hạn (mốc 30 và 7 ngày, mỗi mốc 1 lần).
 - Bảng `reminders` là nhật ký và là khóa chống trùng (`dedupe_key` + người nhận, chỉ dòng `sent` chặn gửi lại; gửi lỗi thì lần quét sau thử lại). Trang nhật ký có lọc loại / kết quả và nút "Quét & gửi ngay" (an toàn khi bấm nhiều lần).
 - Chủ hộ chưa có email thì bỏ qua (chỉ báo số lượng, không ghi nhật ký). Chưa làm Telegram/SMS.
 
@@ -135,8 +138,8 @@ Doanh thu theo tháng và theo khu, tỉ lệ lấp phòng, tiêu thụ điện 
 
 **Đã làm — menu "Báo cáo"** (`manage.reports.*`; thẻ "Thực thu tháng này" và "Còn phải thu" ở Tổng quan):
 
-- Bộ lọc khu / năm / kỳ điện nước (giá trị sai tự về mặc định). Doanh thu 12 tháng: **phát hành theo kỳ hóa đơn** (không tính nháp, đã hủy) và **thực thu theo ngày thu** (bỏ phiếu đã hủy và phần trừ cọc) — hai số lệch nhau là bình thường vì kỳ M thu vào tháng M+1. Tỉ lệ lấp đầy hiện tại (tổng và theo khu), tiêu thụ điện / nước theo phòng của kỳ, đường dẫn sang bảng công nợ theo tuổi nợ. Biểu đồ bằng thanh CSS, không thêm thư viện. Xuất doanh thu theo tháng ra CSV.
-- **Phân quyền giữ 3 vai trò** (admin / chủ hộ / thành viên): admin quản lý toàn bộ; chủ hộ và thành viên chỉ vào cổng hộ thuê, xem hóa đơn đã phát hành của hộ mình; mọi route `manage.*` (kể cả công nợ, nhắc, báo cáo) trả 403 cho họ. Không có vai trò quản lý theo khu.
+- Bộ lọc khu / năm / kỳ điện nước (giá trị sai tự về mặc định). Doanh thu 12 tháng: **phải thu theo kỳ phiếu thu** (không tính nháp, đã hủy) và **thực thu theo ngày thu** (bỏ biên lai đã hủy và phần trừ cọc) — hai số lệch nhau là bình thường vì kỳ M thu vào tháng M+1. Tỉ lệ lấp đầy hiện tại (tổng và theo khu), tiêu thụ điện / nước theo phòng của kỳ, đường dẫn sang bảng công nợ theo tuổi nợ. Biểu đồ bằng thanh CSS, không thêm thư viện. Xuất doanh thu theo tháng ra CSV.
+- **Phân quyền giữ 3 vai trò** (admin / chủ hộ / thành viên): admin quản lý toàn bộ; chủ hộ và thành viên chỉ vào cổng hộ thuê, xem phiếu thu đã chốt của hộ mình; mọi route `manage.*` (kể cả công nợ, nhắc, báo cáo) trả 403 cho họ. Không có vai trò quản lý theo khu.
 
 ## 4. Phần AI — mô hình YOLO tự huấn luyện, hai tầng
 

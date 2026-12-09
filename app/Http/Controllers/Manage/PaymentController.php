@@ -24,7 +24,7 @@ class PaymentController extends Controller
     ) {}
 
     /**
-     * Lập phiếu thu cho hóa đơn.
+     * Lập biên lai cho phiếu thu.
      *
      * @param Request $request
      * @param Invoice $invoice

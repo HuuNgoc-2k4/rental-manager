@@ -55,7 +55,7 @@ class Invoice extends Model
     }
 
     /**
-     * Phiếu thu còn hiệu lực (không gồm phiếu đã hủy), mới nhất trước.
+     * Biên lai còn hiệu lực (không gồm phiếu đã hủy), mới nhất trước.
      *
      * @return HasMany
      */
@@ -65,7 +65,7 @@ class Invoice extends Model
     }
 
     /**
-     * Mọi phiếu thu kể cả đã hủy (lịch sử đối soát).
+     * Mọi biên lai kể cả đã hủy (lịch sử đối soát).
      *
      * @return HasMany
      */
@@ -75,7 +75,7 @@ class Invoice extends Model
     }
 
     /**
-     * Còn phải thu (0 nếu chưa phát hành / đã hủy).
+     * Còn phải thu (0 nếu chưa chốt / đã hủy).
      *
      * @return int
      */

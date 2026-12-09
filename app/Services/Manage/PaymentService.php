@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Phiếu thu từng phần cho hóa đơn đã phát hành. invoices.paid_amount là tổng các phiếu còn hiệu lực, cập nhật cùng transaction
- * với phiếu (khóa dòng hóa đơn) nên không thu quá số nợ dù bấm hai lần. Phiếu thu nhầm thì hủy (giữ lại), không xóa.
+ * Biên lai từng phần cho phiếu thu đã chốt. invoices.paid_amount là tổng các phiếu còn hiệu lực, cập nhật cùng transaction
+ * với phiếu (khóa dòng phiếu thu) nên không thu quá số nợ dù bấm hai lần. Biên lai nhầm thì hủy (giữ lại), không xóa.
  */
 class PaymentService extends BaseService
 {
@@ -40,7 +40,7 @@ class PaymentService extends BaseService
     }
 
     /**
-     * Lập phiếu thu cho hóa đơn.
+     * Lập biên lai cho phiếu thu.
      *
      * @param Invoice $invoice
      * @param array $data amount, method, paid_at, note
@@ -57,7 +57,7 @@ class PaymentService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => "Đã thu {$this->vnd($payment->amount)} cho hóa đơn {$locked->code}.", 'payment' => $payment];
+            return ['status' => true, 'message' => "Đã thu {$this->vnd($payment->amount)} cho phiếu thu {$locked->code}.", 'payment' => $payment];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -66,12 +66,12 @@ class PaymentService extends BaseService
             DB::rollBack();
             Log::error('Record payment error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập phiếu thu.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập biên lai.'];
         }
     }
 
     /**
-     * Ghi phiếu thu trên hóa đơn ĐÃ KHÓA dòng (gọi trong transaction của người gọi; tất toán cọc cũng dùng đường này).
+     * Ghi biên lai trên phiếu thu ĐÃ KHÓA dòng (gọi trong transaction của người gọi; tất toán cọc cũng dùng đường này).
      *
      * @param Invoice $locked
      * @param int $amount
@@ -86,13 +86,13 @@ class PaymentService extends BaseService
     public function applyLocked(Invoice $locked, int $amount, string $method, string $paidAt, ?string $note, User $actor): Payment
     {
         if (InvoiceStatus::isDraft($locked->status)) {
-            throw new BusinessException('Hóa đơn chưa phát hành, chưa thu tiền được.', 'invoice_draft');
+            throw new BusinessException('Phiếu thu chưa chốt, chưa thu tiền được.', 'invoice_draft');
         }
         if (InvoiceStatus::isVoid($locked->status)) {
-            throw new BusinessException('Hóa đơn đã hủy, không thu tiền được.', 'invoice_void');
+            throw new BusinessException('Phiếu thu đã hủy, không thu tiền được.', 'invoice_void');
         }
         if ($locked->remaining() <= 0) {
-            throw new BusinessException('Hóa đơn này đã thu đủ.', 'invoice_paid');
+            throw new BusinessException('Phiếu thu này đã thu đủ.', 'invoice_paid');
         }
         if ($amount <= 0) {
             throw new BusinessException('Số tiền thu phải lớn hơn 0.', 'invalid_amount');
@@ -122,7 +122,7 @@ class PaymentService extends BaseService
     }
 
     /**
-     * Hủy phiếu thu nhầm: trả lại số nợ cho hóa đơn. Khoản trừ cọc và hợp đồng đã tất toán thì không hủy lẻ.
+     * Hủy biên lai nhầm: trả lại số nợ cho phiếu thu. Khoản trừ cọc và hợp đồng đã tất toán thì không hủy lẻ.
      *
      * @param Payment $payment
      * @param string $reason
@@ -136,13 +136,13 @@ class PaymentService extends BaseService
 
             $locked = $this->paymentRepository->findForUpdate($payment->id);
             if ($locked->isVoided()) {
-                throw new BusinessException('Phiếu thu này đã hủy.', 'already_void');
+                throw new BusinessException('Biên lai này đã hủy.', 'already_void');
             }
             if (PaymentMethod::isDeposit($locked->method)) {
                 throw new BusinessException('Khoản trừ cọc sinh ra khi tất toán, không hủy lẻ được.', 'deposit_payment');
             }
             if ($this->settlementRepository->findByContract($locked->contract_id)) {
-                throw new BusinessException('Hợp đồng đã tất toán cọc nên không hủy được phiếu thu.', 'contract_settled');
+                throw new BusinessException('Hợp đồng đã tất toán cọc nên không hủy được biên lai.', 'contract_settled');
             }
 
             $invoice = $this->invoiceRepository->findForUpdate($locked->invoice_id);
@@ -155,7 +155,7 @@ class PaymentService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => "Đã hủy phiếu thu {$locked->code}, hóa đơn {$invoice->code} còn nợ lại {$this->vnd($invoice->remaining())}."];
+            return ['status' => true, 'message' => "Đã hủy biên lai {$locked->code}, phiếu thu {$invoice->code} còn nợ lại {$this->vnd($invoice->remaining())}."];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -164,7 +164,7 @@ class PaymentService extends BaseService
             DB::rollBack();
             Log::error('Void payment error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi hủy phiếu thu.'];
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi hủy biên lai.'];
         }
     }
 
@@ -177,14 +177,14 @@ class PaymentService extends BaseService
     public function exportReceipt(Payment $payment): array
     {
         if ($payment->isVoided()) {
-            throw new BusinessException('Phiếu thu đã hủy, không xuất PDF.', 'payment_void');
+            throw new BusinessException('Biên lai đã hủy, không xuất PDF.', 'payment_void');
         }
 
         $payment->load(['invoice.room.property', 'invoice.contract.document', 'invoice.contract.contractTenants' => fn ($q) => $q->where('is_primary', true), 'invoice.contract.contractTenants.tenant', 'receiver']);
         $html = view('payments.receipt', ['payment' => $payment, 'fontFamily' => PdfService::FONT])->render();
 
         return [
-            'content' => $this->pdfService->render($html, 'Phiếu thu '.$payment->code),
+            'content' => $this->pdfService->render($html, 'Biên lai '.$payment->code),
             'file_name' => 'phieu-thu-'.$payment->code.'.pdf'
         ];
     }

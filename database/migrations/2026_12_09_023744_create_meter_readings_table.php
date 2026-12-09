@@ -13,7 +13,7 @@ return new class extends Migration
             $table->unsignedBigInteger('room_meter_id')->index();
             // Kỳ chốt dạng YYYY-MM.
             $table->string('period', 7);
-            // previous_reading / consumption là bản chụp lúc chốt để hóa đơn đã phát hành không đổi theo.
+            // previous_reading / consumption là bản chụp lúc chốt để phiếu thu đã chốt không đổi theo.
             $table->decimal('previous_reading', 12, 3);
             $table->decimal('reading', 12, 3);
             $table->decimal('consumption', 12, 3);

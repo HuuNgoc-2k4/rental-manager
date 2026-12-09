@@ -5,17 +5,18 @@
     $navEntries = [
         [null, 'dashboard', 'dashboard', $isAdminUser ? 'layout-dashboard' : 'door-open', $isAdminUser ? 'Tổng quan' : 'Phòng của tôi', 0],
         ['access-member-portal', 'member.contract.show', 'member.contract.*', 'file-signature', 'Hợp đồng thuê', 0],
-        ['access-member-portal', 'member.invoices.index', 'member.invoices.*', 'receipt-text', 'Hóa đơn của tôi', 0],
+        ['access-member-portal', 'member.invoices.index', 'member.invoices.*', 'receipt-text', 'Phiếu thu của tôi', 0],
         ['access-member-portal', 'member.profile.edit', 'member.profile.*', 'id-card', 'Hồ sơ của tôi', 0],
         // Hợp đồng thao tác trong chi tiết phòng nên trang hợp đồng cũng sáng mục "Phòng trọ"
         ['manage-rental', 'manage.rooms.index', ['manage.rooms.*', 'manage.contracts.documents.*'], 'door-open', 'Phòng trọ', 0],
         ['manage-rental', 'manage.tenants.index', 'manage.tenants.*', 'contact', 'Thành viên', $pendingApprovalCount ?? 0],
         ['manage-rental', 'manage.meter-readings.index', 'manage.meter-readings.*', 'gauge', 'Chốt chỉ số', 0],
-        ['manage-rental', 'manage.invoices.index', 'manage.invoices.*', 'receipt-text', 'Hóa đơn', 0],
+        ['manage-rental', 'manage.invoices.index', 'manage.invoices.*', 'receipt-text', 'Phiếu thu', 0],
         // Trang tất toán nằm dưới manage.contracts.* nhưng thuộc luồng công nợ
         ['manage-rental', 'manage.debts.index', ['manage.debts.*', 'manage.contracts.settlement.*'], 'wallet', 'Công nợ', 0],
         ['manage-rental', 'manage.reports.index', 'manage.reports.*', 'chart-no-axes-combined', 'Báo cáo', 0],
         ['manage-rental', 'manage.reminders.index', 'manage.reminders.*', 'bell-ring', 'Nhắc tự động', 0],
+        ['manage-rental', 'manage.payment-accounts.index', 'manage.payment-accounts.*', 'landmark', 'Tài khoản nhận tiền', 0],
         ['is-admin', 'admin.users.index', 'admin.users.*', 'users', 'Người dùng', 0]
     ];
     $itemClass = fn (bool $active) => $active ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 font-semibold hover:bg-slate-50 hover:text-slate-900';

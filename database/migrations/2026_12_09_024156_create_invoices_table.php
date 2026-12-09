@@ -12,10 +12,10 @@ return new class extends Migration
         Schema::create('invoices', function (Blueprint $table) {
             $table->id();
             $table->string('code', 30)->nullable()->unique();
-            // Hóa đơn gắn hợp đồng (không gắn phòng): đổi hộ thì công nợ đi theo hộ cũ. room_id chỉ để lọc / báo cáo.
+            // Phiếu thu gắn hợp đồng (không gắn phòng): đổi hộ thì công nợ đi theo hộ cũ. room_id chỉ để lọc / báo cáo.
             $table->unsignedBigInteger('contract_id')->index();
             $table->unsignedBigInteger('room_id')->index();
-            // Kỳ YYYY-MM; không unique vì hóa đơn đã hủy phải cho lập lại, service khóa hợp đồng để chặn trùng.
+            // Kỳ YYYY-MM; không unique vì phiếu thu đã hủy phải cho lập lại, service khóa hợp đồng để chặn trùng.
             $table->string('period', 7);
             // Khoảng ngày thực tính tiền (tháng ở lẻ: vào giữa tháng, trả phòng giữa tháng).
             $table->date('period_start');

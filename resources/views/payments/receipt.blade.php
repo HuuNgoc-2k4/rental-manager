@@ -1,5 +1,5 @@
 {{--
-    Phiếu thu (mPDF).
+    Biên lai (mPDF).
 
     @param \App\Models\Payment $payment (đã nạp invoice.room.property, invoice.contract.document, chủ hộ, receiver)
     @param string $fontFamily
@@ -14,7 +14,7 @@
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Phiếu thu {{ $payment->code }}</title>
+    <title>Biên lai {{ $payment->code }}</title>
     <style>
         .rc-root { font-family: {!! $fontFamily !!}; font-size: 13pt; color: #000; }
         .rc-title { text-align: center; font-weight: bold; font-size: 20pt; margin: 0; }
@@ -26,15 +26,15 @@
 </head>
 <body>
 <div class="rc-root">
-    <p class="rc-title">PHIẾU THU</p>
+    <p class="rc-title">BIÊN LAI</p>
     <p class="rc-sub">Số {{ $payment->code }} · ngày {{ $payment->paid_at->format('d/m/Y') }}</p>
 
     <p class="rc-p"><b>Người nộp tiền:</b> {{ $owner?->full_name ?? '—' }} (phòng {{ $invoice->room->name }}, {{ $invoice->room->property->name }})</p>
-    <p class="rc-p"><b>Lý do:</b> Thanh toán hóa đơn {{ $invoice->code }} (kỳ {{ $invoice->periodLabel() }})@if($payment->note) — {{ $payment->note }}@endif</p>
+    <p class="rc-p"><b>Lý do:</b> Thanh toán phiếu thu {{ $invoice->code }} (kỳ {{ $invoice->periodLabel() }})@if($payment->note) — {{ $payment->note }}@endif</p>
     <p class="rc-p"><b>Số tiền:</b> {{ $vnd($payment->amount) }} đồng</p>
     <p class="rc-p"><i>Bằng chữ: {{ \App\Models\ContractDocument::amountInWords($payment->amount) }}.</i></p>
     <p class="rc-p"><b>Hình thức:</b> {{ \App\Enums\Payment\PaymentMethod::tryFrom($payment->method)?->label() }}</p>
-    <p class="rc-p"><b>Hóa đơn còn nợ tính đến nay:</b> {{ $vnd($invoice->remaining()) }} đồng</p>
+    <p class="rc-p"><b>Phiếu thu còn nợ tính đến nay:</b> {{ $vnd($invoice->remaining()) }} đồng</p>
 
     <table class="rc-sign">
         <tr>

@@ -1,5 +1,5 @@
 {{--
-    Một dòng hóa đơn nháp. Dòng hệ thống (tiền phòng, điện, nước, phí) sửa được số lượng / đơn giá nhưng không xóa;
+    Một dòng phiếu thu nháp. Dòng hệ thống (tiền phòng, điện, nước, phí) sửa được số lượng / đơn giá nhưng không xóa;
     chỉ dòng phát sinh (type = extra) mới có nút xóa.
 
     @param int|string $index

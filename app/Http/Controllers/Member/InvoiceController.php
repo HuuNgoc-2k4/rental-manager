@@ -17,7 +17,7 @@ class InvoiceController extends Controller
     public function __construct(protected BillingService $billingService) {}
 
     /**
-     * Hóa đơn và công nợ của hộ mình.
+     * Phiếu thu và công nợ của hộ mình.
      *
      * @return View
      */
@@ -37,8 +37,11 @@ class InvoiceController extends Controller
      */
     public function show(Invoice $invoice)
     {
+        $invoice = $this->billingService->getOwnInvoice(Auth::user(), $invoice);
+
         return view('member.invoices.show', [
-            'invoice' => $this->billingService->getOwnInvoice(Auth::user(), $invoice)
+            'invoice' => $invoice,
+            'qr' => $this->billingService->getPaymentQr($invoice)
         ]);
     }
 

@@ -10,7 +10,7 @@ use App\Services\BaseService;
 use Illuminate\Support\Collection;
 
 /**
- * Công nợ: hóa đơn đã phát hành còn nợ, gom theo hợp đồng và theo độ tuổi quá hạn.
+ * Công nợ: phiếu thu đã chốt còn nợ, gom theo hợp đồng và theo độ tuổi quá hạn.
  */
 class DebtService extends BaseService
 {

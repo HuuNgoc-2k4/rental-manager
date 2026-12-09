@@ -11,12 +11,12 @@
         'quantity' => $item->quantity, 'unit' => $item->unit, 'unit_price' => $item->unit_price
     ])->all());
     $breadcrumbs = [
-        ['name' => 'Hóa đơn', 'url' => route('manage.invoices.index', ['period' => $invoice->period])],
+        ['name' => 'Phiếu thu', 'url' => route('manage.invoices.index', ['period' => $invoice->period])],
         ['name' => $invoice->code, 'url' => '#']
     ];
 @endphp
 
-@section('title', 'Hóa đơn '.$invoice->code)
+@section('title', 'Phiếu thu '.$invoice->code)
 @section('subtitle', 'Phòng '.$invoice->room->name.' · '.$invoice->room->property->name.' · kỳ '.$invoice->periodLabel())
 
 @section('title_action')
@@ -31,11 +31,11 @@
 
 @section('content')
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
-        {{-- Các dòng hóa đơn --}}
+        {{-- Các dòng phiếu thu --}}
         <div class="lg:col-span-2 card p-4 sm:p-5 space-y-4">
             <div class="flex items-center gap-2">
                 <i data-lucide="receipt-text" class="w-4 h-4 text-indigo-500"></i>
-                <p class="section-label flex-1">Chi tiết hóa đơn</p>
+                <p class="section-label flex-1">Chi tiết phiếu thu</p>
             </div>
 
             @if($isDraft)
@@ -55,7 +55,7 @@
                         </div>
                         <div>
                             <label for="note" class="form-label">Ghi chú</label>
-                            <input type="text" id="note" name="note" maxlength="1000" value="{{ old('note', $invoice->note) }}" class="form-input" placeholder="Hiện trên hóa đơn">
+                            <input type="text" id="note" name="note" maxlength="1000" value="{{ old('note', $invoice->note) }}" class="form-input" placeholder="Hiện trên phiếu thu">
                         </div>
                     </div>
                     <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
@@ -99,6 +99,15 @@
 
             @unless($isVoid)
                 @unless($isDraft)
+                    @if($qr)
+                        @include('partials.payment-qr', ['qr' => $qr])
+                    @elseif($invoice->remaining() > 0)
+                        <a href="{{ route('manage.payment-accounts.index') }}" class="card p-4 flex items-center gap-3 hover:border-indigo-200 transition-colors">
+                            <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="qr-code" class="w-5 h-5"></i></span>
+                            <span class="min-w-0 flex-1 text-sm font-bold text-slate-800">Chưa có mã QR — cài tài khoản nhận tiền để phiếu thu có QR thanh toán.</span>
+                            <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 shrink-0"></i>
+                        </a>
+                    @endif
                     @include('manage.invoices.partials.payments', ['invoice' => $invoice])
                 @endunless
 
@@ -110,11 +119,11 @@
                     <div class="grid grid-cols-1 gap-2">
                         @if($isDraft)
                             <button type="submit" form="invoice-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu bản nháp</button>
-                            <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Phát hành hóa đơn?', html: '<p class=&quot;text-sm text-slate-600&quot;>Sau khi phát hành không sửa được hóa đơn và chỉ số kỳ này bị khóa.</p>', confirmText: 'Phát hành' })" class="btn btn-success"><i data-lucide="send" class="w-4 h-4"></i> Phát hành</button>
-                            <button type="button" onclick="window.confirmSubmit('invoice-recalc-form', { title: 'Tính lại hóa đơn?', html: '<p class=&quot;text-sm text-slate-600&quot;>Các dòng tự tính được lập lại theo chỉ số và hợp đồng mới nhất; dòng phát sinh thêm tay được giữ, các chỉnh sửa chưa lưu sẽ mất.</p>', confirmText: 'Tính lại' })" class="btn btn-soft"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Tính lại từ chỉ số</button>
+                            <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Chốt phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Sau khi chốt không sửa được phiếu thu và chỉ số kỳ này bị khóa.</p>', confirmText: 'Chốt' })" class="btn btn-success"><i data-lucide="send" class="w-4 h-4"></i> Chốt phiếu</button>
+                            <button type="button" onclick="window.confirmSubmit('invoice-recalc-form', { title: 'Tính lại phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Các dòng tự tính được lập lại theo chỉ số và hợp đồng mới nhất; dòng phát sinh thêm tay được giữ, các chỉnh sửa chưa lưu sẽ mất.</p>', confirmText: 'Tính lại' })" class="btn btn-soft"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Tính lại từ chỉ số</button>
                         @endif
                         @if($invoice->paid_amount === 0)
-                            <button type="button" onclick="window.openOverlay('void-modal')" class="btn btn-danger-soft"><i data-lucide="ban" class="w-4 h-4"></i> Hủy hóa đơn</button>
+                            <button type="button" onclick="window.openOverlay('void-modal')" class="btn btn-danger-soft"><i data-lucide="ban" class="w-4 h-4"></i> Hủy phiếu thu</button>
                         @endif
                     </div>
                 </div>
@@ -131,9 +140,9 @@
             <form method="POST" action="{{ route('manage.invoices.void', $invoice) }}" data-panel onsubmit="window.showGlobalLoading()"
                   class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
                 @csrf
-                @include('partials.modal-header', ['modalId' => 'void-modal', 'icon' => 'ban', 'title' => 'Hủy hóa đơn', 'tone' => 'bg-rose-50 text-rose-600'])
+                @include('partials.modal-header', ['modalId' => 'void-modal', 'icon' => 'ban', 'title' => 'Hủy phiếu thu', 'tone' => 'bg-rose-50 text-rose-600'])
                 <div class="p-5 sm:p-6 space-y-4">
-                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Hóa đơn hủy vẫn được lưu để đối soát; sau đó bạn có thể lập lại hóa đơn kỳ này.</p>
+                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Phiếu thu hủy vẫn được lưu để đối soát; sau đó bạn có thể lập lại phiếu thu kỳ này.</p>
                     <div>
                         <label for="void_reason" class="form-label">Lý do hủy</label>
                         <textarea id="void_reason" name="void_reason" required maxlength="500" rows="3" class="form-input"></textarea>
@@ -141,7 +150,7 @@
                 </div>
                 <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
                     <button type="button" onclick="window.closeOverlay('void-modal')" class="btn btn-secondary">Đóng</button>
-                    <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy hóa đơn</button>
+                    <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy phiếu thu</button>
                 </div>
             </form>
         </div>

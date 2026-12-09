@@ -37,7 +37,7 @@ class InvoiceController extends Controller
     ) {}
 
     /**
-     * Hóa đơn của một kỳ, lọc theo khu / trạng thái.
+     * Phiếu thu của một kỳ, lọc theo khu / trạng thái.
      *
      * @param Request $request
      * @return View
@@ -65,7 +65,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Lập nháp hàng loạt cho mọi hợp đồng chưa có hóa đơn trong kỳ.
+     * Lập nháp hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ.
      *
      * @param Request $request
      * @return RedirectResponse
@@ -91,7 +91,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Lập hóa đơn nháp một hợp đồng rồi mở luôn để kiểm tra.
+     * Lập phiếu thu nháp một hợp đồng rồi mở luôn để kiểm tra.
      *
      * @param Request $request
      * @param Contract $contract
@@ -124,8 +124,11 @@ class InvoiceController extends Controller
      */
     public function show(Invoice $invoice)
     {
+        $invoice = $this->invoiceService->getDetail($invoice);
+
         return view('manage.invoices.show', [
-            'invoice' => $this->invoiceService->getDetail($invoice)
+            'invoice' => $invoice,
+            'qr' => $this->invoiceService->getPaymentQr($invoice)
         ]);
     }
 
@@ -214,7 +217,7 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Excel (CSV UTF-8 có BOM) hóa đơn của kỳ, lọc theo khu.
+     * Excel (CSV UTF-8 có BOM) phiếu thu của kỳ, lọc theo khu.
      *
      * @param Request $request
      * @return StreamedResponse

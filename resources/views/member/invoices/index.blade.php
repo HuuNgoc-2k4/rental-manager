@@ -2,14 +2,14 @@
 
 @php $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ'; @endphp
 
-@section('title', 'Hóa đơn của tôi')
-@section('subtitle', 'Hóa đơn hằng tháng và số còn nợ của phòng bạn thuê.')
+@section('title', 'Phiếu thu của tôi')
+@section('subtitle', 'Phiếu thu hằng tháng và số còn nợ của phòng bạn thuê.')
 
 @section('content')
     <div class="space-y-5">
         <div class="grid grid-cols-2 gap-2 sm:gap-4">
             <div class="card p-4"><p class="section-label">Còn nợ</p><p class="text-xl font-bold mt-1 tabular-nums {{ $summary['remaining'] > 0 ? 'text-rose-600' : 'text-emerald-600' }}">{{ $vnd($summary['remaining']) }}</p></div>
-            <div class="card p-4"><p class="section-label">Số hóa đơn</p><p class="text-xl font-bold mt-1 tabular-nums text-slate-900">{{ $summary['count'] }}</p></div>
+            <div class="card p-4"><p class="section-label">Số phiếu thu</p><p class="text-xl font-bold mt-1 tabular-nums text-slate-900">{{ $summary['count'] }}</p></div>
         </div>
 
         <div class="space-y-2">
@@ -32,7 +32,7 @@
                     </div>
                 </a>
             @empty
-                <div class="card">@include('partials.empty-state', ['icon' => 'receipt-text', 'title' => 'Chưa có hóa đơn nào', 'text' => 'Hóa đơn hiện ở đây sau khi chủ nhà phát hành.'])</div>
+                <div class="card">@include('partials.empty-state', ['icon' => 'receipt-text', 'title' => 'Chưa có phiếu thu nào', 'text' => 'Phiếu thu hiện ở đây sau khi chủ nhà chốt.'])</div>
             @endforelse
         </div>
     </div>

@@ -1,5 +1,5 @@
 {{--
-    Các dòng hóa đơn chỉ đọc + tổng cộng (dùng chung admin và cổng hộ thuê).
+    Các dòng phiếu thu chỉ đọc + tổng cộng (dùng chung admin và cổng hộ thuê).
 
     @param \App\Models\Invoice $invoice
 --}}

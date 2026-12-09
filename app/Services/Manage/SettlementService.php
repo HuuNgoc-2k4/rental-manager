@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Tất toán khi trả phòng: tiền cọc (theo văn bản hợp đồng) trừ vào hóa đơn còn nợ (cũ nhất trước, sinh phiếu thu method=deposit),
- * rồi trừ tiền hư hỏng, phần còn lại hoàn cho khách. Cọc không đủ thì phần thiếu được ghi nhận, hóa đơn vẫn còn nợ.
+ * Tất toán khi trả phòng: tiền cọc (theo văn bản hợp đồng) trừ vào phiếu thu còn nợ (cũ nhất trước, sinh biên lai method=deposit),
+ * rồi trừ tiền hư hỏng, phần còn lại hoàn cho khách. Cọc không đủ thì phần thiếu được ghi nhận, phiếu thu vẫn còn nợ.
  * Mỗi hợp đồng tất toán đúng một lần.
  */
 class SettlementService extends BaseService
@@ -65,7 +65,7 @@ class SettlementService extends BaseService
             'hasDraft' => $invoices->contains(fn ($invoice) => $invoice->status === 'draft'),
             'settlement' => $contract->settlement,
             'owner' => $contract->contractTenants->first()?->tenant?->full_name,
-            // Kỳ cuối cần lập hóa đơn: tháng trả phòng.
+            // Kỳ cuối cần lập phiếu thu: tháng trả phòng.
             'finalPeriod' => $contract->ended_at?->format('Y-m')
         ];
     }
@@ -94,7 +94,7 @@ class SettlementService extends BaseService
             $refund = $deposit - $debtDeducted - $damageDeducted;
             $shortfall = ($debt - $debtDeducted) + ($damage - $damageDeducted);
 
-            // Trừ nợ vào hóa đơn cũ nhất trước.
+            // Trừ nợ vào phiếu thu cũ nhất trước.
             $left = $debtDeducted;
             foreach ($open as $invoice) {
                 if ($left <= 0) {
@@ -154,7 +154,7 @@ class SettlementService extends BaseService
             throw new BusinessException('Hợp đồng này đã tất toán rồi.', 'already_settled');
         }
         if ($this->invoiceRepository->hasDraftForContract($contract->id)) {
-            throw new BusinessException('Còn hóa đơn nháp chưa phát hành. Hãy phát hành hoặc hủy trước khi tất toán.', 'has_draft');
+            throw new BusinessException('Còn phiếu thu nháp chưa chốt. Hãy chốt hoặc hủy trước khi tất toán.', 'has_draft');
         }
     }
 

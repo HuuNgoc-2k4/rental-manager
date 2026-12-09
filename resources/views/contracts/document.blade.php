@@ -177,7 +177,7 @@
     <p class="cd-p">5.1. Bàn giao phòng và trang thiết bị cho Bên B đúng thời hạn, đúng hiện trạng đã thỏa thuận.</p>
     <p class="cd-p">5.2. Bảo đảm cho Bên B sử dụng ổn định phòng trong thời hạn thuê; sửa chữa kịp thời các hư hỏng về kết cấu, điện, nước không do lỗi của Bên B.</p>
     <p class="cd-p">5.3. Đăng ký hoặc hỗ trợ Bên B và những người cùng ở đăng ký tạm trú theo quy định của pháp luật về cư trú.</p>
-    <p class="cd-p">5.4. Thu tiền thuê và chi phí dịch vụ đúng thỏa thuận; mỗi kỳ có hóa đơn ghi rõ từng khoản.</p>
+    <p class="cd-p">5.4. Thu tiền thuê và chi phí dịch vụ đúng thỏa thuận; mỗi kỳ có phiếu thu ghi rõ từng khoản.</p>
     <p class="cd-p">5.5. Hoàn trả tiền đặt cọc cho Bên B theo Điều 8.</p>
     <p class="cd-p">5.6. Được đơn phương chấm dứt hợp đồng trong các trường hợp nêu tại khoản 7.3 Điều 7.</p>
 

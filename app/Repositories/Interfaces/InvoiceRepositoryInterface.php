@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Collection;
 interface InvoiceRepositoryInterface extends BaseRepositoryInterface
 {
     /**
-     * Khóa dòng hóa đơn trong transaction.
+     * Khóa dòng phiếu thu trong transaction.
      *
      * @param int $id
      * @return Invoice
@@ -16,7 +16,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function findForUpdate(int $id): Invoice;
 
     /**
-     * Hóa đơn còn hiệu lực (không phải đã hủy) của hợp đồng trong kỳ.
+     * Phiếu thu còn hiệu lực (không phải đã hủy) của hợp đồng trong kỳ.
      *
      * @param int $contractId
      * @param string $period YYYY-MM
@@ -25,7 +25,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function findActiveForPeriod(int $contractId, string $period): ?Invoice;
 
     /**
-     * Hóa đơn của một kỳ kèm phòng, khu, chủ hộ; lọc theo khu / trạng thái.
+     * Phiếu thu của một kỳ kèm phòng, khu, chủ hộ; lọc theo khu / trạng thái.
      *
      * @param string $period YYYY-MM
      * @param int|null $propertyId
@@ -35,7 +35,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getByPeriod(string $period, ?int $propertyId = null, ?string $status = null): Collection;
 
     /**
-     * Hóa đơn của một hợp đồng, kỳ mới nhất trước (không gồm hóa đơn đã hủy).
+     * Phiếu thu của một hợp đồng, kỳ mới nhất trước (không gồm phiếu thu đã hủy).
      *
      * @param int $contractId
      * @return Collection
@@ -43,7 +43,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getForContract(int $contractId): Collection;
 
     /**
-     * Id các phòng đã có hóa đơn phát hành trong kỳ (khóa chỉ số của kỳ đó).
+     * Id các phòng đã có phiếu thu chốt trong kỳ (khóa chỉ số của kỳ đó).
      *
      * @param string $period YYYY-MM
      * @return array<int, int>
@@ -58,7 +58,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function existsBilledForRoom(int $roomId, string $period): bool;
 
     /**
-     * Nạp dòng hóa đơn, phòng, khu, văn bản hợp đồng và chủ hộ.
+     * Nạp dòng phiếu thu, phòng, khu, văn bản hợp đồng và chủ hộ.
      *
      * @param Invoice $invoice
      * @return Invoice
@@ -66,7 +66,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function loadDetail(Invoice $invoice): Invoice;
 
     /**
-     * Thay toàn bộ dòng của hóa đơn (chỉ dùng cho bản nháp).
+     * Thay toàn bộ dòng của phiếu thu (chỉ dùng cho bản nháp).
      *
      * @param Invoice $invoice
      * @param array<int, array<string, mixed>> $items
@@ -90,7 +90,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function createItems(Invoice $invoice, array $items): void;
 
     /**
-     * Hóa đơn đã phát hành còn nợ, kèm phòng, khu, chủ hộ (cho bảng công nợ).
+     * Phiếu thu đã chốt còn nợ, kèm phòng, khu, chủ hộ (cho bảng công nợ).
      *
      * @param int|null $propertyId
      * @return Collection
@@ -105,7 +105,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getOverdueByRoom(): array;
 
     /**
-     * Hóa đơn còn nợ của một hợp đồng, hạn sớm nhất trước, khóa dòng (dùng khi trừ cọc).
+     * Phiếu thu còn nợ của một hợp đồng, hạn sớm nhất trước, khóa dòng (dùng khi trừ cọc).
      *
      * @param int $contractId
      * @return Collection
@@ -119,7 +119,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function hasDraftForContract(int $contractId): bool;
 
     /**
-     * Hóa đơn đã phát hành / thu đủ của các hợp đồng (cổng hộ thuê), kỳ mới nhất trước.
+     * Phiếu thu đã chốt / thu đủ của các hợp đồng (cổng hộ thuê), kỳ mới nhất trước.
      *
      * @param array<int, int> $contractIds
      * @return Collection
@@ -127,7 +127,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getBilledForContracts(array $contractIds): Collection;
 
     /**
-     * Tổng tiền đã phát hành theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
+     * Tổng tiền đã chốt theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
      *
      * @param int $year
      * @param int|null $propertyId

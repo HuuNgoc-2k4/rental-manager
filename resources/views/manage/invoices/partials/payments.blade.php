@@ -1,5 +1,5 @@
 {{--
-    Khối thu tiền của hóa đơn đã phát hành: form lập phiếu thu + lịch sử phiếu thu.
+    Khối thu tiền của phiếu thu đã chốt: form lập biên lai + lịch sử biên lai.
 
     @param \App\Models\Invoice $invoice (đã nạp allPayments)
 --}}
@@ -42,10 +42,10 @@
                 <label for="pay-note" class="form-label">Ghi chú</label>
                 <input type="text" id="pay-note" name="note" maxlength="500" value="{{ old('note') }}" class="form-input" placeholder="VD: Chuyển khoản MB, nội dung...">
             </div>
-            <button type="submit" class="btn btn-success w-full"><i data-lucide="check" class="w-4 h-4"></i> Lập phiếu thu</button>
+            <button type="submit" class="btn btn-success w-full"><i data-lucide="check" class="w-4 h-4"></i> Lập biên lai</button>
         </form>
     @else
-        <p class="text-sm font-bold text-emerald-600 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> Hóa đơn đã thu đủ</p>
+        <p class="text-sm font-bold text-emerald-600 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> Phiếu thu đã thu đủ</p>
     @endif
 
     @if($invoice->allPayments->isNotEmpty())
@@ -65,9 +65,9 @@
                         </div>
                         @unless($voided)
                             <div class="flex gap-1 shrink-0">
-                                <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-indigo-600 hover:bg-indigo-50" aria-label="Tải phiếu thu"><i data-lucide="file-down" class="w-4 h-4"></i></a>
+                                <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-indigo-600 hover:bg-indigo-50" aria-label="Tải biên lai"><i data-lucide="file-down" class="w-4 h-4"></i></a>
                                 @unless(\App\Enums\Payment\PaymentMethod::isDeposit($payment->method))
-                                    <button type="button" onclick="window.voidPayment({{ $payment->id }})" class="btn-icon text-rose-500 hover:bg-rose-50" aria-label="Hủy phiếu thu"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
+                                    <button type="button" onclick="window.voidPayment({{ $payment->id }})" class="btn-icon text-rose-500 hover:bg-rose-50" aria-label="Hủy biên lai"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
                                 @endunless
                             </div>
                         @endunless
@@ -83,9 +83,9 @@
         <form id="payment-void-form" method="POST" data-panel onsubmit="window.showGlobalLoading()"
               class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
             @csrf
-            @include('partials.modal-header', ['modalId' => 'payment-void-modal', 'icon' => 'undo-2', 'title' => 'Hủy phiếu thu', 'tone' => 'bg-rose-50 text-rose-600'])
+            @include('partials.modal-header', ['modalId' => 'payment-void-modal', 'icon' => 'undo-2', 'title' => 'Hủy biên lai', 'tone' => 'bg-rose-50 text-rose-600'])
             <div class="p-5 sm:p-6 space-y-4">
-                <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Phiếu bị hủy vẫn được lưu để đối soát; số tiền được cộng lại vào số còn nợ của hóa đơn.</p>
+                <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Phiếu bị hủy vẫn được lưu để đối soát; số tiền được cộng lại vào số còn nợ của phiếu thu.</p>
                 <div>
                     <label for="payment-void-reason" class="form-label">Lý do hủy</label>
                     <textarea id="payment-void-reason" name="void_reason" required maxlength="500" rows="3" class="form-input"></textarea>
@@ -93,7 +93,7 @@
             </div>
             <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
                 <button type="button" onclick="window.closeOverlay('payment-void-modal')" class="btn btn-secondary">Đóng</button>
-                <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy phiếu thu</button>
+                <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy biên lai</button>
             </div>
         </form>
     </div>

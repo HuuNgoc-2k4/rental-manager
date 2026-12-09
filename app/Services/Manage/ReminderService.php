@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Nhắc tự động qua email cho chủ hộ: hóa đơn sắp đến hạn, hóa đơn quá hạn (lặp mỗi tuần), hợp đồng sắp hết hạn.
+ * Nhắc tự động qua email cho chủ hộ: phiếu thu sắp đến hạn, phiếu thu quá hạn (lặp mỗi tuần), hợp đồng sắp hết hạn.
  * Mỗi nhắc có khóa chống trùng nên chạy lại cùng ngày (hoặc bấm tay) không gửi hai lần.
  */
 class ReminderService extends BaseService
@@ -26,7 +26,7 @@ class ReminderService extends BaseService
     /** Nhắc trước hạn thu bấy nhiêu ngày. */
     public const DUE_SOON_DAYS = 3;
 
-    /** Hóa đơn quá hạn được nhắc lại sau mỗi bấy nhiêu ngày. */
+    /** Phiếu thu quá hạn được nhắc lại sau mỗi bấy nhiêu ngày. */
     public const OVERDUE_REPEAT_DAYS = 7;
 
     /** Mốc nhắc hợp đồng sắp hết hạn (ngày còn lại), giảm dần. */
@@ -115,13 +115,13 @@ class ReminderService extends BaseService
                 $overdueDays = -$daysLeft;
                 $bucket = intdiv($overdueDays - 1, self::OVERDUE_REPEAT_DAYS);
                 $candidates[] = $this->candidate(ReminderType::Overdue, "overdue:{$invoice->id}:{$bucket}", $invoice->contract, $invoice,
-                    "Hóa đơn {$invoice->code} đã quá hạn {$overdueDays} ngày",
-                    "Hóa đơn {$label} còn nợ {$remaining}, hạn thu {$due->format('d/m/Y')} (đã quá hạn {$overdueDays} ngày). Vui lòng thanh toán sớm.");
+                    "Phiếu thu {$invoice->code} đã quá hạn {$overdueDays} ngày",
+                    "Phiếu thu {$label} còn nợ {$remaining}, hạn thu {$due->format('d/m/Y')} (đã quá hạn {$overdueDays} ngày). Vui lòng thanh toán sớm.");
             } elseif ($daysLeft <= self::DUE_SOON_DAYS) {
                 $when = $daysLeft === 0 ? 'hôm nay' : "sau {$daysLeft} ngày";
                 $candidates[] = $this->candidate(ReminderType::DueSoon, "due_soon:{$invoice->id}", $invoice->contract, $invoice,
-                    "Hóa đơn {$invoice->code} sắp đến hạn",
-                    "Hóa đơn {$label} còn nợ {$remaining}, hạn thu {$due->format('d/m/Y')} ({$when}).");
+                    "Phiếu thu {$invoice->code} sắp đến hạn",
+                    "Phiếu thu {$label} còn nợ {$remaining}, hạn thu {$due->format('d/m/Y')} ({$when}).");
             }
         }
 

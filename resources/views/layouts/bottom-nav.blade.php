@@ -12,7 +12,7 @@
         : [
             ['dashboard', 'dashboard', 'door-open', 'Phòng', 0],
             ['member.contract.show', 'member.contract.*', 'file-signature', 'Hợp đồng', 0],
-            ['member.invoices.index', 'member.invoices.*', 'receipt-text', 'Hóa đơn', 0],
+            ['member.invoices.index', 'member.invoices.*', 'receipt-text', 'Phiếu thu', 0],
             ['member.profile.edit', 'member.profile.*', 'id-card', 'Hồ sơ', 0],
             ['password.edit', 'password.*', 'key-round', 'Mật khẩu', 0]
         ];

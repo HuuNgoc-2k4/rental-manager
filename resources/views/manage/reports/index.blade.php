@@ -50,7 +50,7 @@
         <div class="card p-4 sm:p-5 space-y-4">
             <div class="flex items-center gap-2"><i data-lucide="banknote" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Doanh thu năm {{ $filters['year'] }}</p></div>
             <div class="grid grid-cols-2 gap-2 sm:gap-4">
-                <div class="rounded-xl bg-slate-50 p-3"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Phát hành theo kỳ</p><p class="text-lg font-bold text-slate-900 tabular-nums mt-1 break-words">{{ $vnd($revenue['totals']['billed']) }}</p></div>
+                <div class="rounded-xl bg-slate-50 p-3"><p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Phải thu theo kỳ</p><p class="text-lg font-bold text-slate-900 tabular-nums mt-1 break-words">{{ $vnd($revenue['totals']['billed']) }}</p></div>
                 <div class="rounded-xl bg-emerald-50 p-3"><p class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">Thực thu</p><p class="text-lg font-bold text-emerald-700 tabular-nums mt-1 break-words">{{ $vnd($revenue['totals']['collected']) }}</p></div>
             </div>
             <div class="space-y-3">
@@ -64,7 +64,7 @@
                     </div>
                 @endforeach
             </div>
-            <p class="text-[11px] font-semibold text-slate-400 flex flex-wrap gap-x-4 gap-y-1"><span><i class="inline-block w-2 h-2 rounded-full bg-indigo-400 mr-1"></i>Phát hành theo kỳ hóa đơn</span><span><i class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></i>Thực thu theo ngày thu (không tính trừ cọc)</span></p>
+            <p class="text-[11px] font-semibold text-slate-400 flex flex-wrap gap-x-4 gap-y-1"><span><i class="inline-block w-2 h-2 rounded-full bg-indigo-400 mr-1"></i>Phải thu theo kỳ phiếu thu</span><span><i class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1"></i>Thực thu theo ngày thu (không tính trừ cọc)</span></p>
         </div>
 
         {{-- Tiêu thụ --}}

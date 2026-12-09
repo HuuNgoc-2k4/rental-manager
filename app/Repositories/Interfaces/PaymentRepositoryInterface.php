@@ -7,7 +7,7 @@ use App\Models\Payment;
 interface PaymentRepositoryInterface extends BaseRepositoryInterface
 {
     /**
-     * Khóa dòng phiếu thu trong transaction (chống hủy hai lần).
+     * Khóa dòng biên lai trong transaction (chống hủy hai lần).
      *
      * @param int $id
      * @return Payment

@@ -11,8 +11,8 @@ use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Báo cáo cho chủ nhà: doanh thu (phát hành vs thực thu), tỉ lệ lấp đầy, tiêu thụ điện nước theo phòng.
- * Tiền "phát hành" tính theo kỳ hóa đơn; tiền "thực thu" tính theo ngày thu — hai số này lệch nhau là bình thường.
+ * Báo cáo cho chủ nhà: doanh thu (phải thu vs thực thu), tỉ lệ lấp đầy, tiêu thụ điện nước theo phòng.
+ * Tiền "phải thu" tính theo kỳ phiếu thu; tiền "thực thu" tính theo ngày thu — hai số này lệch nhau là bình thường.
  */
 class ReportService
 {
@@ -133,7 +133,7 @@ class ReportService
     public function exportRevenueRows(int $year, ?int $propertyId = null): array
     {
         $revenue = $this->getRevenue($year, $propertyId);
-        $rows = [['Tháng', 'Phát hành theo kỳ', 'Thực thu']];
+        $rows = [['Tháng', 'Phải thu theo kỳ', 'Thực thu']];
         foreach ($revenue['rows'] as $row) {
             $rows[] = [Carbon::parse($row['month'].'-01')->format('m/Y'), $row['billed'], $row['collected']];
         }

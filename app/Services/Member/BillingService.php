@@ -13,8 +13,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
- * Hóa đơn của hộ thuê (chỉ đọc). Hộ luôn suy ra từ user đăng nhập → tenants.user_id → contract_tenants, KHÔNG nhận contract_id từ request;
- * hộ đã trả phòng vẫn xem được hóa đơn / công nợ của hợp đồng cũ. Chỉ thấy hóa đơn đã phát hành, không thấy nháp / đã hủy.
+ * Phiếu thu của hộ thuê (chỉ đọc). Hộ luôn suy ra từ user đăng nhập → tenants.user_id → contract_tenants, KHÔNG nhận contract_id từ request;
+ * hộ đã trả phòng vẫn xem được phiếu thu / công nợ của hợp đồng cũ. Chỉ thấy phiếu thu đã chốt, không thấy nháp / đã hủy.
  */
 class BillingService extends BaseService
 {
@@ -64,7 +64,7 @@ class BillingService extends BaseService
     }
 
     /**
-     * Hóa đơn của hộ mình, kèm dòng và phiếu thu; hóa đơn của hộ khác / nháp / đã hủy → 404 (không lộ là có tồn tại).
+     * Phiếu thu của hộ mình, kèm dòng và biên lai; phiếu thu của hộ khác / nháp / đã hủy → 404 (không lộ là có tồn tại).
      *
      * @param User $user
      * @param Invoice $invoice
@@ -80,6 +80,17 @@ class BillingService extends BaseService
         }
 
         return $this->invoiceService->getDetail($invoice);
+    }
+
+    /**
+     * Mã QR thanh toán của phiếu đã qua kiểm tra quyền xem (getOwnInvoice).
+     *
+     * @param Invoice $invoice
+     * @return array|null
+     */
+    public function getPaymentQr(Invoice $invoice): ?array
+    {
+        return $this->invoiceService->getPaymentQr($invoice);
     }
 
     /**

@@ -8,8 +8,8 @@
     $skipped = session('skipped', []);
 @endphp
 
-@section('title', 'Hóa đơn')
-@section('subtitle', 'Hóa đơn kỳ của từng hợp đồng: sinh từ hợp đồng đã duyệt và chỉ số đã chốt.')
+@section('title', 'Phiếu thu')
+@section('subtitle', 'Phiếu thu kỳ của từng hợp đồng: sinh từ hợp đồng đã duyệt và chỉ số đã chốt.')
 
 @section('page_actions')
     <a href="{{ route('manage.invoices.export', $query()) }}" class="btn btn-outline border-2 flex-1 sm:flex-none"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Xuất Excel</a>
@@ -17,7 +17,7 @@
         @csrf
         <input type="hidden" name="period" value="{{ $period }}">
         <input type="hidden" name="property_id" value="{{ $filters['property_id'] }}">
-        <button type="submit" class="btn btn-primary w-full"><i data-lucide="wand-sparkles" class="w-4 h-4"></i> Lập hóa đơn kỳ {{ $periodLabel }}</button>
+        <button type="submit" class="btn btn-primary w-full"><i data-lucide="wand-sparkles" class="w-4 h-4"></i> Lập phiếu thu kỳ {{ $periodLabel }}</button>
     </form>
 @endsection
 
@@ -54,7 +54,7 @@
         {{-- Phòng bị bỏ qua khi lập hàng loạt --}}
         @if($skipped)
             <div class="rounded-2xl bg-amber-50 border border-amber-100 p-4 space-y-2">
-                <p class="text-sm font-bold text-amber-800 flex items-center gap-2"><i data-lucide="triangle-alert" class="w-4 h-4"></i> Chưa lập được hóa đơn cho các phòng sau</p>
+                <p class="text-sm font-bold text-amber-800 flex items-center gap-2"><i data-lucide="triangle-alert" class="w-4 h-4"></i> Chưa lập được phiếu thu cho các phòng sau</p>
                 <ul class="space-y-1 text-sm font-medium text-amber-900">
                     @foreach($skipped as $item)
                         <li class="break-words"><b>Phòng {{ $item['room'] }}:</b> {{ $item['reason'] }}</li>
@@ -64,7 +64,7 @@
         @endif
 
         <div class="grid grid-cols-3 gap-2 sm:gap-4">
-            @foreach([['Đã phát hành', $totals['total'], 'text-slate-900'], ['Đã thu', $totals['paid'], 'text-emerald-600'], ['Còn phải thu', $totals['remaining'], 'text-rose-600']] as [$label, $amount, $tone])
+            @foreach([['Đã chốt', $totals['total'], 'text-slate-900'], ['Đã thu', $totals['paid'], 'text-emerald-600'], ['Còn phải thu', $totals['remaining'], 'text-rose-600']] as [$label, $amount, $tone])
                 <div class="card p-3 sm:p-4 min-w-0">
                     <p class="section-label break-words">{{ $label }}</p>
                     <p class="text-sm sm:text-xl font-bold mt-1 tabular-nums {{ $tone }} break-words">{{ $vnd($amount) }}</p>
@@ -74,7 +74,7 @@
 
         @if($invoices->isEmpty())
             <div class="card">
-                @include('partials.empty-state', ['icon' => 'receipt-text', 'title' => 'Chưa có hóa đơn kỳ '.$periodLabel, 'text' => 'Chốt chỉ số các phòng rồi bấm "Lập hóa đơn kỳ '.$periodLabel.'" để sinh hóa đơn nháp.'])
+                @include('partials.empty-state', ['icon' => 'receipt-text', 'title' => 'Chưa có phiếu thu kỳ '.$periodLabel, 'text' => 'Chốt chỉ số các phòng rồi bấm "Lập phiếu thu kỳ '.$periodLabel.'" để sinh phiếu thu nháp.'])
             </div>
         @else
             <div class="space-y-2">
@@ -97,7 +97,7 @@
                         <div class="flex sm:block items-center justify-between gap-4 sm:text-right shrink-0">
                             <p class="text-base font-bold text-slate-900 tabular-nums">{{ $vnd($invoice->total) }}</p>
                             <p class="text-xs font-semibold {{ $invoice->remaining() > 0 ? 'text-rose-600' : 'text-slate-400' }}">
-                                @if($invoice->status === \App\Enums\Invoice\InvoiceStatus::Draft->value) Chưa phát hành
+                                @if($invoice->status === \App\Enums\Invoice\InvoiceStatus::Draft->value) Chưa chốt
                                 @elseif($invoice->remaining() > 0) Còn {{ $vnd($invoice->remaining()) }} · hạn {{ $invoice->due_date->format('d/m') }}
                                 @else Đã thu đủ @endif
                             </p>

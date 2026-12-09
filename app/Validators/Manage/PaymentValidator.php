@@ -44,7 +44,7 @@ class PaymentValidator
         return Validator::make($input, [
             'void_reason' => ['required', 'string', 'max:500']
         ], [
-            'void_reason.required' => 'Vui lòng nhập lý do hủy phiếu thu.',
+            'void_reason.required' => 'Vui lòng nhập lý do hủy biên lai.',
             'void_reason.max' => 'Lý do tối đa 500 ký tự.'
         ]);
     }

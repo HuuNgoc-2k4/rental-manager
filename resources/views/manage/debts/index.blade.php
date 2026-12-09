@@ -10,7 +10,7 @@
 @endphp
 
 @section('title', 'Công nợ')
-@section('subtitle', 'Hóa đơn đã phát hành còn nợ, theo hợp đồng và theo số ngày quá hạn.')
+@section('subtitle', 'Phiếu thu đã chốt còn nợ, theo hợp đồng và theo số ngày quá hạn.')
 
 @section('content')
     <div class="space-y-5">
@@ -59,12 +59,12 @@
                             @endif
                             @if($ended)<span class="badge bg-slate-100 text-slate-600 ring-slate-500/20">Đã trả phòng</span>@endif
                         </div>
-                        <p class="text-xs text-slate-500 font-semibold mt-1 break-words">{{ $row['room']->property->name }}@if($row['owner']) · {{ $row['owner'] }}@endif · {{ $row['invoice_count'] }} hóa đơn chưa thu đủ</p>
+                        <p class="text-xs text-slate-500 font-semibold mt-1 break-words">{{ $row['room']->property->name }}@if($row['owner']) · {{ $row['owner'] }}@endif · {{ $row['invoice_count'] }} phiếu thu chưa thu đủ</p>
                     </div>
                     <p class="text-base font-bold text-rose-600 tabular-nums sm:text-right shrink-0">{{ $vnd($row['remaining']) }}</p>
                 </a>
             @empty
-                <div class="card">@include('partials.empty-state', ['icon' => 'circle-check', 'title' => 'Không có công nợ', 'text' => 'Mọi hóa đơn đã phát hành đều đã thu đủ.'])</div>
+                <div class="card">@include('partials.empty-state', ['icon' => 'circle-check', 'title' => 'Không có công nợ', 'text' => 'Mọi phiếu thu đã chốt đều đã thu đủ.'])</div>
             @endforelse
         </div>
 

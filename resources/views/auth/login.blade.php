@@ -25,7 +25,7 @@
             </div>
             <h1 class="text-4xl font-bold leading-tight tracking-tight">Quản lý nhà cho thuê</h1>
             <p class="mt-4 text-indigo-100 text-lg leading-relaxed">
-                Phòng, khách thuê, hợp đồng, chốt chỉ số điện nước, hóa đơn và công nợ — gọn trong một chỗ.
+                Phòng, khách thuê, hợp đồng, chốt chỉ số điện nước, phiếu thu và công nợ — gọn trong một chỗ.
             </p>
 
             <div class="mt-10 space-y-3">
@@ -33,7 +33,7 @@
                     ['building-2', 'Sơ đồ phòng theo tầng, trạng thái trống / đang thuê'],
                     ['id-card', 'Khách tự khai báo CCCD, chủ nhà duyệt một chạm'],
                     ['camera', 'Chụp ảnh đồng hồ, hệ thống đọc sẵn chỉ số'],
-                    ['receipt-text', 'Hóa đơn kỳ sinh tự động từ hợp đồng']
+                    ['receipt-text', 'Phiếu thu kỳ sinh tự động từ hợp đồng']
                 ] as [$icon, $text])
                     <div class="flex items-center gap-3 rounded-2xl bg-white/10 ring-1 ring-inset ring-white/15 px-4 py-3 text-sm font-semibold">
                         <span class="w-9 h-9 rounded-xl bg-white text-indigo-600 flex items-center justify-center shrink-0">
@@ -56,7 +56,7 @@
                 </span>
                 <div class="min-w-0">
                     <p class="text-lg font-bold tracking-tight">Nhà cho thuê</p>
-                    <p class="text-xs text-indigo-100 font-medium">Quản lý phòng, khách thuê, hóa đơn</p>
+                    <p class="text-xs text-indigo-100 font-medium">Quản lý phòng, khách thuê, phiếu thu</p>
                 </div>
             </div>
         </div>

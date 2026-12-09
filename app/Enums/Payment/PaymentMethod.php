@@ -3,7 +3,7 @@
 namespace App\Enums\Payment;
 
 /**
- * Hình thức thu tiền. Deposit do hệ thống sinh khi tất toán (trừ cọc vào hóa đơn), không chọn tay.
+ * Hình thức thu tiền. Deposit do hệ thống sinh khi tất toán (trừ cọc vào phiếu thu), không chọn tay.
  */
 enum PaymentMethod: string
 {
@@ -33,7 +33,7 @@ enum PaymentMethod: string
     }
 
     /**
-     * Hình thức admin được chọn khi lập phiếu thu.
+     * Hình thức admin được chọn khi lập biên lai.
      *
      * @return array<int, string>
      */

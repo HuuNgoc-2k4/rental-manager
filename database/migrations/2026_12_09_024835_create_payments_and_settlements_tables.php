@@ -32,7 +32,7 @@ return new class extends Migration
             // Mỗi hợp đồng tất toán đúng một lần.
             $table->unsignedBigInteger('contract_id')->unique();
             $table->unsignedBigInteger('deposit_amount');
-            // Phần cọc trừ vào hóa đơn còn nợ (đã sinh phiếu thu method=deposit).
+            // Phần cọc trừ vào phiếu thu còn nợ (đã sinh biên lai method=deposit).
             $table->unsignedBigInteger('debt_deducted')->default(0);
             $table->unsignedBigInteger('damage_amount')->default(0);
             $table->unsignedBigInteger('damage_deducted')->default(0);

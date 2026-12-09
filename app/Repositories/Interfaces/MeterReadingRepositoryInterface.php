@@ -48,4 +48,13 @@ interface MeterReadingRepositoryInterface extends BaseRepositoryInterface
      * @return Collection<int, string>
      */
     public function getLatestPeriods(array $meterIds): Collection;
+
+    /**
+     * Chỉ số của kỳ cho các đồng hồ, khóa theo id đồng hồ.
+     *
+     * @param array<int, int> $meterIds
+     * @param string $period
+     * @return Collection<int, MeterReading>
+     */
+    public function getForMetersInPeriod(array $meterIds, string $period): Collection;
 }

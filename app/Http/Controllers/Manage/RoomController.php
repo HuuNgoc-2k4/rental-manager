@@ -6,6 +6,7 @@ use App\Enums\Property\RoomStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Room;
+use App\Services\Manage\InvoiceService;
 use App\Services\Manage\PropertyService;
 use App\Services\Manage\RoomService;
 use App\Services\Manage\TenantService;
@@ -24,18 +25,22 @@ class RoomController extends Controller
 
     protected TenantService $tenantService;
 
+    protected InvoiceService $invoiceService;
+
     /**
      * @param RoomService $roomService
      * @param RoomValidator $roomValidator
      * @param PropertyService $propertyService
      * @param TenantService $tenantService
+     * @param InvoiceService $invoiceService
      */
-    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService)
+    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService, InvoiceService $invoiceService)
     {
         $this->roomService = $roomService;
         $this->roomValidator = $roomValidator;
         $this->propertyService = $propertyService;
         $this->tenantService = $tenantService;
+        $this->invoiceService = $invoiceService;
     }
 
     /**
@@ -63,7 +68,9 @@ class RoomController extends Controller
         $room = $this->roomService->getDetail($room);
         $availableTenants = $this->tenantService->getAvailable();
 
-        return view('manage.rooms.show', compact('room', 'availableTenants'));
+        $invoices = $room->activeContract ? $this->invoiceService->getForContract($room->activeContract->id) : collect();
+
+        return view('manage.rooms.show', compact('room', 'availableTenants', 'invoices'));
     }
 
     /**

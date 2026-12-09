@@ -1,0 +1,606 @@
+<?php
+
+namespace App\Services\Manage;
+
+use App\Enums\Contract\ContractDocumentStatus;
+use App\Enums\Invoice\InvoiceItemType;
+use App\Enums\Invoice\InvoiceStatus;
+use App\Enums\Meter\MeterType;
+use App\Exceptions\BusinessException;
+use App\Models\Contract;
+use App\Models\Invoice;
+use App\Models\MeterReading;
+use App\Models\User;
+use App\Repositories\Interfaces\ContractRepositoryInterface;
+use App\Repositories\Interfaces\ContractTenantRepositoryInterface;
+use App\Repositories\Interfaces\InvoiceRepositoryInterface;
+use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
+use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
+use App\Services\BaseService;
+use App\Services\Pdf\PdfService;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Hóa đơn kỳ (tháng) của một hợp đồng. Quy ước:
+ * - Kỳ M gồm tiền phòng M + điện nước M (theo chỉ số chốt kỳ M) + phí cố định; hạn thu là ngày `payment_day` của tháng M+1.
+ * - Đơn giá, phí cố định lấy từ văn bản hợp đồng ĐÃ DUYỆT; chưa duyệt thì chưa lập được.
+ * - Tháng ở lẻ (vào giữa tháng / trả phòng giữa tháng): tiền phòng chia theo số ngày thực ở / số ngày của tháng, làm tròn đồng;
+ *   điện nước theo tiêu thụ thực nên không chia; phí cố định tính đủ (admin sửa tay ở bản nháp nếu muốn).
+ * - Bản nháp sửa tự do; phát hành rồi thì khóa, sai thì hủy và lập lại. Hóa đơn không bao giờ bị xóa.
+ */
+class InvoiceService extends BaseService
+{
+    /** Đơn vị phí tính theo đầu người; các đơn vị khác tính 1 đơn vị (xe, phòng...) và admin chỉnh số lượng ở bản nháp. */
+    const PER_PERSON_UNIT_KEYWORD = 'người';
+
+    /** Số phòng bị bỏ qua tối đa liệt kê trong thông báo khi lập hàng loạt. */
+    const MAX_SKIPPED_LISTED = 30;
+
+    const UNITS = [MeterType::Electric->value => 'kWh', MeterType::Water->value => 'm³'];
+
+    /**
+     * @param Invoice $model
+     * @param InvoiceRepositoryInterface $invoiceRepository
+     * @param ContractRepositoryInterface $contractRepository
+     * @param ContractTenantRepositoryInterface $linkRepository
+     * @param RoomMeterRepositoryInterface $meterRepository
+     * @param MeterReadingRepositoryInterface $readingRepository
+     * @param PdfService $pdfService
+     */
+    public function __construct(
+        Invoice $model,
+        protected InvoiceRepositoryInterface $invoiceRepository,
+        protected ContractRepositoryInterface $contractRepository,
+        protected ContractTenantRepositoryInterface $linkRepository,
+        protected RoomMeterRepositoryInterface $meterRepository,
+        protected MeterReadingRepositoryInterface $readingRepository,
+        protected PdfService $pdfService
+    ) {
+        parent::__construct($model);
+    }
+
+    /**
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @param string|null $status
+     * @return Collection
+     */
+    public function getByPeriod(string $period, ?int $propertyId = null, ?string $status = null): Collection
+    {
+        return $this->invoiceRepository->getByPeriod($period, $propertyId, $status);
+    }
+
+    /**
+     * @param Invoice $invoice
+     * @return Invoice
+     */
+    public function getDetail(Invoice $invoice): Invoice
+    {
+        return $this->invoiceRepository->loadDetail($invoice);
+    }
+
+    /**
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getForContract(int $contractId): Collection
+    {
+        return $this->invoiceRepository->getForContract($contractId);
+    }
+
+    /**
+     * Lập hóa đơn nháp cho một hợp đồng trong kỳ.
+     *
+     * @param Contract $contract
+     * @param string $period YYYY-MM
+     * @param User $actor
+     * @return array{status: bool, message: string, invoice?: Invoice}
+     */
+    public function generate(Contract $contract, string $period, User $actor): array
+    {
+        try {
+            DB::beginTransaction();
+
+            // Khóa hợp đồng để hai request song song không cùng thấy "chưa có hóa đơn".
+            $contract = $this->contractRepository->findForUpdate($contract->id);
+            if ($this->invoiceRepository->findActiveForPeriod($contract->id, $period)) {
+                throw new BusinessException('Hợp đồng này đã có hóa đơn kỳ '.$this->periodLabel($period).'.', 'invoice_exists');
+            }
+
+            $built = $this->build($contract, $period);
+            $invoice = $this->invoiceRepository->create([
+                'contract_id' => $contract->id,
+                'room_id' => $contract->room_id,
+                'period' => $period,
+                'period_start' => $built['start'],
+                'period_end' => $built['end'],
+                'due_date' => $built['due_date'],
+                'status' => InvoiceStatus::Draft->value,
+                'total' => $this->sumItems($built['items']),
+                'created_by' => $actor->id
+            ]);
+            $this->invoiceRepository->update($invoice, ['code' => $this->makeCode($invoice)]);
+            $this->invoiceRepository->createItems($invoice, $built['items']);
+
+            DB::commit();
+
+            return ['status' => true, 'message' => 'Đã lập hóa đơn nháp kỳ '.$this->periodLabel($period).'. Kiểm tra rồi phát hành.', 'invoice' => $invoice];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Generate invoice error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập hóa đơn.'];
+        }
+    }
+
+    /**
+     * Lập nháp hàng loạt cho mọi hợp đồng chưa có hóa đơn trong kỳ; hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
+     *
+     * @param string $period YYYY-MM
+     * @param User $actor
+     * @param int|null $propertyId
+     * @return array{status: bool, message: string, skipped: array<int, array{room: string, reason: string}>}
+     */
+    public function generateForPeriod(string $period, User $actor, ?int $propertyId = null): array
+    {
+        $created = 0;
+        $skipped = [];
+
+        foreach ($this->contractRepository->getWithoutInvoice($period, $propertyId) as $contract) {
+            $result = $this->generate($contract, $period, $actor);
+            if ($result['status']) {
+                $created++;
+            } else {
+                $skipped[] = ['room' => $contract->room->name, 'reason' => $result['message']];
+            }
+        }
+
+        return [
+            'status' => true,
+            'message' => "Đã lập {$created} hóa đơn nháp kỳ ".$this->periodLabel($period).($skipped ? ', bỏ qua '.count($skipped).' phòng (xem lý do bên dưới).' : '.'),
+            'skipped' => array_slice($skipped, 0, self::MAX_SKIPPED_LISTED)
+        ];
+    }
+
+    /**
+     * Tính lại các dòng hệ thống của bản nháp (sau khi sửa chỉ số / hợp đồng); dòng phát sinh thêm tay được giữ.
+     *
+     * @param Invoice $invoice
+     * @return array{status: bool, message: string}
+     */
+    public function recalculate(Invoice $invoice): array
+    {
+        try {
+            DB::beginTransaction();
+
+            $invoice = $this->lockDraft($invoice);
+            $contract = $this->contractRepository->findForUpdate($invoice->contract_id);
+            $built = $this->build($contract, $invoice->period);
+
+            $this->invoiceRepository->deleteAutoItems($invoice);
+            $this->invoiceRepository->createItems($invoice, $built['items']);
+            $this->invoiceRepository->update($invoice, [
+                'period_start' => $built['start'],
+                'period_end' => $built['end'],
+                'due_date' => $built['due_date'],
+                'total' => (int) $invoice->items()->sum('amount')
+            ]);
+
+            DB::commit();
+
+            return ['status' => true, 'message' => 'Đã tính lại hóa đơn theo chỉ số và hợp đồng mới nhất.'];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Recalculate invoice error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi tính lại hóa đơn.'];
+        }
+    }
+
+    /**
+     * Lưu chỉnh sửa bản nháp: hạn thu, ghi chú và toàn bộ dòng.
+     *
+     * @param Invoice $invoice
+     * @param array $data due_date, note, items[{type, description, detail, quantity, unit, unit_price}]
+     * @return array{status: bool, message: string}
+     */
+    public function updateDraft(Invoice $invoice, array $data): array
+    {
+        try {
+            DB::beginTransaction();
+
+            $invoice = $this->lockDraft($invoice);
+            $items = array_map(fn (array $item) => $this->makeItem(
+                $item['type'],
+                trim($item['description']),
+                filled($item['detail'] ?? null) ? trim($item['detail']) : null,
+                (float) $item['quantity'],
+                filled($item['unit'] ?? null) ? trim($item['unit']) : null,
+                (int) $item['unit_price']
+            ), array_values($data['items']));
+
+            $total = $this->sumItems($items);
+            if ($total < 0) {
+                throw new BusinessException('Tổng hóa đơn không được âm.', 'negative_total');
+            }
+
+            $this->invoiceRepository->replaceItems($invoice, $items);
+            $this->invoiceRepository->update($invoice, [
+                'due_date' => $data['due_date'],
+                'note' => filled($data['note'] ?? null) ? trim($data['note']) : null,
+                'total' => $total
+            ]);
+
+            DB::commit();
+
+            return ['status' => true, 'message' => 'Đã lưu hóa đơn nháp.'];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Update draft invoice error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi lưu hóa đơn.'];
+        }
+    }
+
+    /**
+     * Phát hành: khóa hóa đơn và khóa chỉ số của kỳ.
+     *
+     * @param Invoice $invoice
+     * @return array{status: bool, message: string}
+     */
+    public function issue(Invoice $invoice): array
+    {
+        try {
+            DB::beginTransaction();
+
+            $invoice = $this->lockDraft($invoice);
+            if ($invoice->total <= 0) {
+                throw new BusinessException('Hóa đơn phải có tổng lớn hơn 0 mới phát hành được.', 'empty_invoice');
+            }
+
+            $this->invoiceRepository->update($invoice, ['status' => InvoiceStatus::Issued->value, 'issued_at' => now()]);
+            DB::commit();
+
+            return ['status' => true, 'message' => "Đã phát hành hóa đơn {$invoice->code}."];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Issue invoice error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi phát hành hóa đơn.'];
+        }
+    }
+
+    /**
+     * Hủy hóa đơn lập sai (giữ lại để đối soát). Đã có tiền thu thì phải hủy phiếu thu trước.
+     *
+     * @param Invoice $invoice
+     * @param string $reason
+     * @return array{status: bool, message: string}
+     */
+    public function void(Invoice $invoice, string $reason): array
+    {
+        try {
+            DB::beginTransaction();
+
+            $invoice = $this->invoiceRepository->findForUpdate($invoice->id);
+            if (InvoiceStatus::isVoid($invoice->status)) {
+                throw new BusinessException('Hóa đơn này đã hủy.', 'already_void');
+            }
+            if ($invoice->paid_amount > 0) {
+                throw new BusinessException('Hóa đơn đã có tiền thu. Hãy hủy các phiếu thu trước khi hủy hóa đơn.', 'has_payments');
+            }
+
+            $this->invoiceRepository->update($invoice, [
+                'status' => InvoiceStatus::Void->value,
+                'voided_at' => now(),
+                'void_reason' => trim($reason)
+            ]);
+            DB::commit();
+
+            return ['status' => true, 'message' => "Đã hủy hóa đơn {$invoice->code}."];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Void invoice error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi hủy hóa đơn.'];
+        }
+    }
+
+    /**
+     * @param Invoice $invoice
+     * @return array{content: string, file_name: string}
+     *
+     * @throws BusinessException
+     */
+    public function exportPdf(Invoice $invoice): array
+    {
+        if (InvoiceStatus::isVoid($invoice->status)) {
+            throw new BusinessException('Hóa đơn đã hủy, không xuất PDF.', 'invoice_void');
+        }
+
+        $invoice = $this->invoiceRepository->loadDetail($invoice);
+        $html = view('invoices.print', ['invoice' => $invoice, 'fontFamily' => PdfService::FONT])->render();
+
+        return [
+            'content' => $this->pdfService->render($html, 'Hóa đơn '.$invoice->code),
+            'file_name' => 'hoa-don-'.$invoice->code.'.pdf'
+        ];
+    }
+
+    /**
+     * Bảng hóa đơn của kỳ cho file Excel: tiêu đề + các dòng.
+     *
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @return array<int, array<int, string|int>>
+     */
+    public function exportRows(string $period, ?int $propertyId = null): array
+    {
+        $rows = [['Mã hóa đơn', 'Khu', 'Phòng', 'Chủ hộ', 'Kỳ', 'Tiền phòng', 'Điện', 'Nước', 'Phí dịch vụ', 'Phát sinh', 'Tổng', 'Đã thu', 'Còn nợ', 'Hạn thu', 'Trạng thái']];
+
+        foreach ($this->invoiceRepository->getByPeriod($period, $propertyId) as $invoice) {
+            $byType = fn (InvoiceItemType $type) => $invoice->items->where('type', $type->value)->sum('amount');
+            $rows[] = [
+                $invoice->code,
+                $invoice->room->property->name,
+                $invoice->room->name,
+                $invoice->contract->contractTenants->first()?->tenant?->full_name,
+                $invoice->periodLabel(),
+                $byType(InvoiceItemType::Rent),
+                $byType(InvoiceItemType::Electric),
+                $byType(InvoiceItemType::Water),
+                $byType(InvoiceItemType::Service),
+                $byType(InvoiceItemType::Extra),
+                $invoice->total,
+                $invoice->paid_amount,
+                $invoice->remaining(),
+                $invoice->due_date->format('d/m/Y'),
+                InvoiceStatus::from($invoice->status)->label()
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param string $period YYYY-MM
+     * @return string MM/YYYY
+     */
+    public function periodLabel(string $period): string
+    {
+        return MeterReading::periodStart($period)->format('m/Y');
+    }
+
+    /**
+     * Tính khoảng ngày, hạn thu và các dòng hệ thống cho hợp đồng trong kỳ.
+     *
+     * @param Contract $contract
+     * @param string $period
+     * @return array{start: string, end: string, due_date: string, items: array<int, array<string, mixed>>}
+     *
+     * @throws BusinessException
+     */
+    private function build(Contract $contract, string $period): array
+    {
+        $document = $contract->document;
+        if (!$document || $document->status !== ContractDocumentStatus::Approved->value) {
+            throw new BusinessException('Hợp đồng chưa có văn bản được chủ hộ duyệt nên chưa lập được hóa đơn.', 'no_approved_document');
+        }
+        if ($period > now()->format(MeterReading::PERIOD_FORMAT)) {
+            throw new BusinessException('Không lập hóa đơn cho kỳ ở tương lai.', 'future_period');
+        }
+
+        $periodStart = MeterReading::periodStart($period);
+        $periodEnd = MeterReading::periodEnd($period);
+        $start = $contract->start_date->greaterThan($periodStart) ? $contract->start_date->copy() : $periodStart->copy();
+        $end = $contract->ended_at && $contract->ended_at->lessThan($periodEnd) ? $contract->ended_at->copy() : $periodEnd->copy();
+
+        if ($start->greaterThan($end)) {
+            throw new BusinessException('Hợp đồng không có ngày nào trong kỳ '.$this->periodLabel($period).'.', 'outside_period');
+        }
+
+        $items = array_merge(
+            [$this->rentItem($document->rent, $start, $end, $periodStart, $periodEnd)],
+            $this->utilityItems($contract, $period, $document->electric_price, $document->water_price),
+            $this->serviceItems($contract, $document->services ?? [], $start, $end)
+        );
+
+        return [
+            'start' => $start->toDateString(),
+            'end' => $end->toDateString(),
+            'due_date' => $this->dueDate($contract, $periodEnd, (int) $document->payment_day)->toDateString(),
+            'items' => $items
+        ];
+    }
+
+    /**
+     * Tháng đủ thì thu nguyên tiền phòng, tháng lẻ thì chia theo số ngày thực ở.
+     *
+     * @param int $rent
+     * @param Carbon $start
+     * @param Carbon $end
+     * @param Carbon $periodStart
+     * @param Carbon $periodEnd
+     * @return array
+     */
+    private function rentItem(int $rent, Carbon $start, Carbon $end, Carbon $periodStart, Carbon $periodEnd): array
+    {
+        if ($start->equalTo($periodStart) && $end->equalTo($periodEnd)) {
+            return $this->makeItem(InvoiceItemType::Rent->value, 'Tiền phòng', null, 1, 'tháng', $rent);
+        }
+
+        $days = (int) $start->diffInDays($end) + 1;
+        $daysInMonth = $periodStart->daysInMonth;
+
+        return $this->makeItem(InvoiceItemType::Rent->value, 'Tiền phòng', "{$days}/{$daysInMonth} ngày (".$start->format('d/m').' - '.$end->format('d/m').')', 1, 'tháng', (int) round($rent * $days / $daysInMonth));
+    }
+
+    /**
+     * Điện, nước = tổng tiêu thụ các đồng hồ dùng trong kỳ (đồng hồ thay giữa kỳ cộng hai đoạn) × đơn giá hợp đồng.
+     *
+     * @param Contract $contract
+     * @param string $period
+     * @param int $electricPrice
+     * @param int $waterPrice
+     * @return array<int, array>
+     *
+     * @throws BusinessException
+     */
+    private function utilityItems(Contract $contract, string $period, int $electricPrice, int $waterPrice): array
+    {
+        $meters = $this->meterRepository->getForPeriod($contract->room_id, $period);
+        $readings = $this->readingRepository->getForMetersInPeriod($meters->pluck('id')->all(), $period);
+        $prices = [MeterType::Electric->value => $electricPrice, MeterType::Water->value => $waterPrice];
+        $items = [];
+
+        foreach (MeterType::cases() as $type) {
+            $segments = [];
+            $consumption = 0.0;
+
+            foreach ($meters->where('type', $type->value) as $meter) {
+                $reading = $readings->get($meter->id);
+                if (!$reading) {
+                    throw new BusinessException("Chưa chốt chỉ số {$type->label()} kỳ ".$this->periodLabel($period).' của phòng '.$contract->room->name.'.', 'missing_reading');
+                }
+                $consumption += $reading->consumption;
+                $segments[] = $this->trimNumber($reading->previous_reading).' → '.$this->trimNumber($reading->reading);
+            }
+
+            if (!$segments) {
+                throw new BusinessException("Phòng {$contract->room->name} chưa khai báo đồng hồ {$type->label()}.", 'missing_meter');
+            }
+
+            $items[] = $this->makeItem($type->value, 'Tiền '.mb_strtolower($type->label()), 'Chỉ số '.implode(' + ', $segments), round($consumption, 3), self::UNITS[$type->value], $prices[$type->value]);
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param Contract $contract
+     * @param array<int, array{name: string, amount: int, unit: string}> $services
+     * @param Carbon $start
+     * @param Carbon $end
+     * @return array<int, array>
+     */
+    private function serviceItems(Contract $contract, array $services, Carbon $start, Carbon $end): array
+    {
+        $residents = max(1, $this->linkRepository->countResidentsBetween($contract->id, $start->toDateString(), $end->toDateString()));
+
+        return array_map(function (array $service) use ($residents) {
+            $perPerson = mb_stripos($service['unit'] ?? '', self::PER_PERSON_UNIT_KEYWORD) !== false;
+
+            return $this->makeItem(InvoiceItemType::Service->value, $service['name'], null, $perPerson ? $residents : 1, $service['unit'] ?? null, (int) $service['amount']);
+        }, array_values($services));
+    }
+
+    /**
+     * Kỳ M thu vào ngày payment_day của tháng M+1; hợp đồng đã kết thúc trong kỳ thì thu ngay ngày trả phòng.
+     *
+     * @param Contract $contract
+     * @param Carbon $periodEnd
+     * @param int $paymentDay
+     * @return Carbon
+     */
+    private function dueDate(Contract $contract, Carbon $periodEnd, int $paymentDay): Carbon
+    {
+        if ($contract->ended_at && $contract->ended_at->lessThanOrEqualTo($periodEnd)) {
+            return $contract->ended_at->copy();
+        }
+
+        $nextMonth = $periodEnd->copy()->addDay();
+
+        return $nextMonth->copy()->day(min($paymentDay, $nextMonth->daysInMonth));
+    }
+
+    /**
+     * @param string $type
+     * @param string $description
+     * @param string|null $detail
+     * @param float|int $quantity
+     * @param string|null $unit
+     * @param int $unitPrice
+     * @return array
+     */
+    private function makeItem(string $type, string $description, ?string $detail, float|int $quantity, ?string $unit, int $unitPrice): array
+    {
+        return [
+            'type' => $type,
+            'description' => $description,
+            'detail' => $detail,
+            'quantity' => $quantity,
+            'unit' => $unit,
+            'unit_price' => $unitPrice,
+            // Làm tròn tới đồng (half away from zero) một lần trên từng dòng.
+            'amount' => (int) round($quantity * $unitPrice)
+        ];
+    }
+
+    /**
+     * @param array<int, array{amount: int}> $items
+     * @return int
+     */
+    private function sumItems(array $items): int
+    {
+        return (int) array_sum(array_column($items, 'amount'));
+    }
+
+    /**
+     * Khóa dòng hóa đơn và bảo đảm còn là bản nháp.
+     *
+     * @param Invoice $invoice
+     * @return Invoice
+     *
+     * @throws BusinessException
+     */
+    private function lockDraft(Invoice $invoice): Invoice
+    {
+        $locked = $this->invoiceRepository->findForUpdate($invoice->id);
+        if (!InvoiceStatus::isDraft($locked->status)) {
+            throw new BusinessException('Hóa đơn đã phát hành hoặc đã hủy, không sửa được.', 'not_draft');
+        }
+
+        return $locked;
+    }
+
+    /**
+     * @param Invoice $invoice
+     * @return string HD202611-0007
+     */
+    private function makeCode(Invoice $invoice): string
+    {
+        return 'HD'.str_replace('-', '', $invoice->period).'-'.str_pad((string) $invoice->id, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * @param float $value
+     * @return string
+     */
+    private function trimNumber(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 3, '.', ''), '0'), '.');
+    }
+}

@@ -8,6 +8,7 @@ use App\Models\MeterReading;
 use App\Models\Room;
 use App\Models\RoomMeter;
 use App\Models\User;
+use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Services\BaseService;
@@ -34,11 +35,13 @@ class MeterReadingService extends BaseService
      * @param MeterReading $model
      * @param MeterReadingRepositoryInterface $readingRepository
      * @param RoomRepositoryInterface $roomRepository
+     * @param InvoiceRepositoryInterface $invoiceRepository
      */
     public function __construct(
         MeterReading $model,
         protected MeterReadingRepositoryInterface $readingRepository,
-        protected RoomRepositoryInterface $roomRepository
+        protected RoomRepositoryInterface $roomRepository,
+        protected InvoiceRepositoryInterface $invoiceRepository
     ) {
         parent::__construct($model);
     }
@@ -67,14 +70,15 @@ class MeterReadingService extends BaseService
         $meterIds = $rooms->flatMap(fn (Room $room) => $room->meters->pluck('id'))->all();
         $readings = $this->readingRepository->getUpToPeriod($meterIds, $period);
         $latestPeriods = $this->readingRepository->getLatestPeriods($meterIds);
+        $billedRoomIds = $this->invoiceRepository->getBilledRoomIds($period);
 
-        return $rooms->map(function (Room $room) use ($readings, $latestPeriods, $period) {
+        return $rooms->map(function (Room $room) use ($readings, $latestPeriods, $period, $billedRoomIds) {
             $contract = $room->contracts->sortByDesc('start_date')->first();
 
             return [
                 'room' => $room,
                 'owner' => $contract?->contractTenants->first()?->tenant?->full_name,
-                'meters' => $room->meters->map(function (RoomMeter $meter) use ($readings, $latestPeriods, $period) {
+                'meters' => $room->meters->map(function (RoomMeter $meter) use ($readings, $latestPeriods, $period, $billedRoomIds, $room) {
                     $history = $readings->get($meter->id, collect());
                     $current = $history->firstWhere('period', $period);
                     $previous = $history->first(fn (MeterReading $r) => $r->period < $period);
@@ -84,8 +88,8 @@ class MeterReadingService extends BaseService
                         'type' => MeterType::from($meter->type),
                         'previous' => $previous ? $previous->reading : (float) $meter->initial_reading,
                         'reading' => $current,
-                        // Đã có kỳ sau thì khóa để các dòng "chỉ số kỳ trước" của kỳ sau không bị lệch.
-                        'locked' => ($latestPeriods->get($meter->id) ?? $period) > $period
+                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch; đã phát hành hóa đơn kỳ này cũng khóa.
+                        'locked' => ($latestPeriods->get($meter->id) ?? $period) > $period || in_array($room->id, $billedRoomIds, true)
                     ];
                 })->all()
             ];
@@ -164,6 +168,9 @@ class MeterReadingService extends BaseService
         }
         if ($period < $meter->installed_at->format(MeterReading::PERIOD_FORMAT)) {
             throw new BusinessException("Đồng hồ {$label} mới lắp từ ".$meter->installed_at->format('m/Y').', không chốt số cho kỳ trước đó.', 'before_installed');
+        }
+        if ($this->invoiceRepository->existsBilledForRoom($meter->room_id, $period)) {
+            throw new BusinessException('Kỳ '.$this->periodLabel($period).' đã phát hành hóa đơn, không sửa chỉ số nữa. Hủy hóa đơn trước nếu cần sửa.', 'period_billed');
         }
         if ($this->readingRepository->existsAfter($meter->id, $period)) {
             throw new BusinessException("Đồng hồ {$label} đã có chỉ số của kỳ sau, chỉ sửa được kỳ mới nhất.", 'not_latest_period');

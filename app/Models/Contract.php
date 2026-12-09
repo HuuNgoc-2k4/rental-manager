@@ -67,4 +67,12 @@ class Contract extends Model
     {
         return $this->hasMany(ContractTenant::class)->whereNull('left_at')->orderByDesc('is_primary')->orderBy('id');
     }
+
+    /**
+     * @return HasMany
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
 }

@@ -189,7 +189,10 @@
             </div>
         </div>
 
-        {{-- Công nợ (giai đoạn sau): chèn thẻ hóa đơn / công nợ của hợp đồng đang hiệu lực vào đây — xem docs/de-tai-nha-tro.md --}}
+        {{-- Hóa đơn / công nợ của hợp đồng đang hiệu lực --}}
+        @if($contract)
+            @include('manage.rooms.partials.invoice-card', ['contract' => $contract, 'invoices' => $invoices])
+        @endif
 
         {{-- Thao tác khác --}}
         <div class="lg:col-span-2 card p-4 sm:p-5 space-y-3">

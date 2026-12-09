@@ -73,4 +73,14 @@ class MeterReadingRepository extends BaseRepository implements MeterReadingRepos
             ->groupBy('room_meter_id')
             ->pluck('latest_period', 'room_meter_id');
     }
+
+    /**
+     * @param array<int, int> $meterIds
+     * @param string $period
+     * @return Collection
+     */
+    public function getForMetersInPeriod(array $meterIds, string $period): Collection
+    {
+        return $this->newQuery()->whereIn('room_meter_id', $meterIds)->where('period', $period)->get()->keyBy('room_meter_id');
+    }
 }

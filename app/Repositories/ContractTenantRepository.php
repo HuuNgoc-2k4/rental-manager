@@ -82,4 +82,20 @@ class ContractTenantRepository extends BaseRepository implements ContractTenantR
             ->orderBy('id')
             ->get();
     }
+
+    /**
+     * @param int $contractId
+     * @param string $from
+     * @param string $to
+     * @return int
+     */
+    public function countResidentsBetween(int $contractId, string $from, string $to): int
+    {
+        return $this->newQuery()
+            ->where('contract_id', $contractId)
+            ->where('approval_status', MemberApproval::Approved->value)
+            ->where('joined_at', '<=', $to)
+            ->where(fn ($q) => $q->whereNull('left_at')->orWhere('left_at', '>=', $from))
+            ->count();
+    }
 }

@@ -2,4 +2,25 @@
 
 namespace App\Repositories\Interfaces;
 
-interface ContractRepositoryInterface extends BaseRepositoryInterface {}
+use App\Models\Contract;
+use Illuminate\Database\Eloquent\Collection;
+
+interface ContractRepositoryInterface extends BaseRepositoryInterface
+{
+    /**
+     * Khóa dòng hợp đồng trong transaction (chống lập hóa đơn trùng).
+     *
+     * @param int $id
+     * @return Contract
+     */
+    public function findForUpdate(int $id): Contract;
+
+    /**
+     * Hợp đồng chạm vào kỳ chưa có hóa đơn hiệu lực của kỳ đó.
+     *
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getWithoutInvoice(string $period, ?int $propertyId = null): Collection;
+}

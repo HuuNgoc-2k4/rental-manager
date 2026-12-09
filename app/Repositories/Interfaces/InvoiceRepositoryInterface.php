@@ -1,0 +1,91 @@
+<?php
+
+namespace App\Repositories\Interfaces;
+
+use App\Models\Invoice;
+use Illuminate\Database\Eloquent\Collection;
+
+interface InvoiceRepositoryInterface extends BaseRepositoryInterface
+{
+    /**
+     * Khóa dòng hóa đơn trong transaction.
+     *
+     * @param int $id
+     * @return Invoice
+     */
+    public function findForUpdate(int $id): Invoice;
+
+    /**
+     * Hóa đơn còn hiệu lực (không phải đã hủy) của hợp đồng trong kỳ.
+     *
+     * @param int $contractId
+     * @param string $period YYYY-MM
+     * @return Invoice|null
+     */
+    public function findActiveForPeriod(int $contractId, string $period): ?Invoice;
+
+    /**
+     * Hóa đơn của một kỳ kèm phòng, khu, chủ hộ; lọc theo khu / trạng thái.
+     *
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @param string|null $status
+     * @return Collection
+     */
+    public function getByPeriod(string $period, ?int $propertyId = null, ?string $status = null): Collection;
+
+    /**
+     * Hóa đơn của một hợp đồng, kỳ mới nhất trước (không gồm hóa đơn đã hủy).
+     *
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getForContract(int $contractId): Collection;
+
+    /**
+     * Id các phòng đã có hóa đơn phát hành trong kỳ (khóa chỉ số của kỳ đó).
+     *
+     * @param string $period YYYY-MM
+     * @return array<int, int>
+     */
+    public function getBilledRoomIds(string $period): array;
+
+    /**
+     * @param int $roomId
+     * @param string $period YYYY-MM
+     * @return bool
+     */
+    public function existsBilledForRoom(int $roomId, string $period): bool;
+
+    /**
+     * Nạp dòng hóa đơn, phòng, khu, văn bản hợp đồng và chủ hộ.
+     *
+     * @param Invoice $invoice
+     * @return Invoice
+     */
+    public function loadDetail(Invoice $invoice): Invoice;
+
+    /**
+     * Thay toàn bộ dòng của hóa đơn (chỉ dùng cho bản nháp).
+     *
+     * @param Invoice $invoice
+     * @param array<int, array<string, mixed>> $items
+     * @return void
+     */
+    public function replaceItems(Invoice $invoice, array $items): void;
+
+    /**
+     * Xóa các dòng do hệ thống tính (giữ dòng phát sinh thêm tay) — chỉ dùng cho bản nháp.
+     *
+     * @param Invoice $invoice
+     * @return void
+     */
+    public function deleteAutoItems(Invoice $invoice): void;
+
+    /**
+     * @param Invoice $invoice
+     * @param array<int, array<string, mixed>> $items
+     * @return void
+     */
+    public function createItems(Invoice $invoice, array $items): void;
+}

@@ -48,4 +48,14 @@ interface ContractTenantRepositoryInterface extends BaseRepositoryInterface
      * @return Collection
      */
     public function getPending(): Collection;
+
+    /**
+     * Số người đã duyệt từng ở trong hợp đồng ít nhất một ngày của khoảng [from, to].
+     *
+     * @param int $contractId
+     * @param string $from Y-m-d
+     * @param string $to Y-m-d
+     * @return int
+     */
+    public function countResidentsBetween(int $contractId, string $from, string $to): int;
 }

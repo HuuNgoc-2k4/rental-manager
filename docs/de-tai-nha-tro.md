@@ -92,6 +92,15 @@ Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (m
 ### 05. Hoá đơn kỳ
 Sinh tự động từ hợp đồng + chỉ số: tiền phòng, điện, nước, phí cố định, phát sinh, giảm trừ. Tính theo ngày cho tháng ở lẻ (vào giữa tháng, trả phòng giữa tháng). Xuất PDF, xuất Excel cả khu.
 
+**Đã làm — menu "Hóa đơn"** (`manage.invoices.*`; thẻ "Hóa đơn" ở chi tiết phòng):
+
+- Bảng `invoices` (gắn `contract_id`, kèm `room_id` để lọc) + `invoice_items` (từng dòng: loại, diễn giải, số lượng, đơn giá, thành tiền; đơn giá có thể âm = giảm trừ). Hóa đơn không bao giờ bị xóa, lập sai thì **hủy** (giữ để đối soát) rồi lập lại.
+- Quy ước kỳ: kỳ M = tiền phòng M + điện nước M (theo chỉ số chốt kỳ M, đồng hồ thay giữa kỳ cộng hai đoạn) + phí cố định; **hạn thu là ngày `payment_day` của tháng M+1**; hợp đồng đã trả phòng thì hạn thu là ngày trả phòng. Chỉ lập được từ văn bản hợp đồng **đã duyệt** và khi đã chốt đủ chỉ số của kỳ.
+- Tháng ở lẻ: tiền phòng = tiền thuê × số ngày thực ở / số ngày của tháng, làm tròn đồng; điện nước theo tiêu thụ thực; phí cố định tính đủ (phí theo "người" nhân số người ở, phí khác nhân 1 — sửa số lượng ở bản nháp, ví dụ nhiều xe).
+- Vòng đời: **Nháp** (sửa tự do: số lượng, đơn giá, thêm dòng phát sinh / giảm trừ, hạn thu, ghi chú; "Tính lại từ chỉ số" giữ dòng thêm tay) → **Phát hành** (khóa hóa đơn và khóa chỉ số kỳ đó) → **Đã thu đủ**; hủy được khi chưa có tiền thu.
+- Lập một hợp đồng (thẻ ở chi tiết phòng) hoặc **hàng loạt cả kỳ** (trang Hóa đơn): phòng thiếu văn bản đã duyệt / thiếu chỉ số được bỏ qua và liệt kê lý do. Lập trùng bị chặn (khóa dòng hợp đồng).
+- Xuất **PDF** từng hóa đơn (mPDF) và **Excel** cả kỳ / cả khu (file CSV UTF-8 có BOM, Excel mở trực tiếp — không thêm thư viện).
+
 ### 06. Thu tiền & công nợ
 Phiếu thu từng phần, số dư còn nợ, lịch sử thanh toán. Tất toán khi trả phòng: trừ nợ và hư hỏng vào cọc, trả lại phần còn. Bảng công nợ quá hạn theo số ngày.
 

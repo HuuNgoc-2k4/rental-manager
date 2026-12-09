@@ -7,6 +7,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Manage\ApprovalController;
 use App\Http\Controllers\Manage\ContractController;
 use App\Http\Controllers\Manage\ContractDocumentController;
+use App\Http\Controllers\Manage\InvoiceController;
 use App\Http\Controllers\Manage\MeterReadingController;
 use App\Http\Controllers\Manage\PropertyController;
 use App\Http\Controllers\Manage\RoomController;
@@ -87,6 +88,19 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::post('/rooms/{room}', [MeterReadingController::class, 'store'])->name('store');
             Route::get('/{reading}/image', [MeterReadingController::class, 'image'])->name('image');
         });
+
+        Route::prefix('invoices')->name('invoices.')->group(function () {
+            Route::get('/', [InvoiceController::class, 'index'])->name('index');
+            Route::get('/export', [InvoiceController::class, 'export'])->name('export');
+            Route::post('/generate', [InvoiceController::class, 'generateBulk'])->name('generate');
+            Route::get('/{invoice}', [InvoiceController::class, 'show'])->name('show');
+            Route::put('/{invoice}', [InvoiceController::class, 'update'])->name('update');
+            Route::post('/{invoice}/recalculate', [InvoiceController::class, 'recalculate'])->name('recalculate');
+            Route::post('/{invoice}/issue', [InvoiceController::class, 'issue'])->name('issue');
+            Route::post('/{invoice}/void', [InvoiceController::class, 'void'])->name('void');
+            Route::get('/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('pdf');
+        });
+        Route::post('contracts/{contract}/invoices', [InvoiceController::class, 'store'])->name('contracts.invoices.store');
 
         Route::delete('members/{link}', [ContractController::class, 'leave'])->name('members.leave');
 

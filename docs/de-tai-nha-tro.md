@@ -133,6 +133,11 @@ Doanh thu theo tháng và theo khu, tỉ lệ lấp phòng, tiêu thụ điện 
 
 ---
 
+**Đã làm — menu "Báo cáo"** (`manage.reports.*`; thẻ "Thực thu tháng này" và "Còn phải thu" ở Tổng quan):
+
+- Bộ lọc khu / năm / kỳ điện nước (giá trị sai tự về mặc định). Doanh thu 12 tháng: **phát hành theo kỳ hóa đơn** (không tính nháp, đã hủy) và **thực thu theo ngày thu** (bỏ phiếu đã hủy và phần trừ cọc) — hai số lệch nhau là bình thường vì kỳ M thu vào tháng M+1. Tỉ lệ lấp đầy hiện tại (tổng và theo khu), tiêu thụ điện / nước theo phòng của kỳ, đường dẫn sang bảng công nợ theo tuổi nợ. Biểu đồ bằng thanh CSS, không thêm thư viện. Xuất doanh thu theo tháng ra CSV.
+- **Phân quyền giữ 3 vai trò** (admin / chủ hộ / thành viên): admin quản lý toàn bộ; chủ hộ và thành viên chỉ vào cổng hộ thuê, xem hóa đơn đã phát hành của hộ mình; mọi route `manage.*` (kể cả công nợ, nhắc, báo cáo) trả 403 cho họ. Không có vai trò quản lý theo khu.
+
 ## 4. Phần AI — mô hình YOLO tự huấn luyện, hai tầng
 
 Đây là chỗ duy nhất có AI, và nó giải quyết đúng bước tốn công nhất của chủ nhà: đi ghi số rồi về nhập lại. Với 30 phòng là 60 lần nhập tay mỗi tháng, mỗi lần đều có thể sai.

@@ -125,4 +125,13 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
      * @return Collection
      */
     public function getBilledForContracts(array $contractIds): Collection;
+
+    /**
+     * Tổng tiền đã phát hành theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array<string, int>
+     */
+    public function sumBilledByPeriod(int $year, ?int $propertyId = null): array;
 }

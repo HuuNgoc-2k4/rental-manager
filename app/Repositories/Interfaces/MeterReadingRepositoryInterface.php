@@ -57,4 +57,13 @@ interface MeterReadingRepositoryInterface extends BaseRepositoryInterface
      * @return Collection<int, MeterReading>
      */
     public function getForMetersInPeriod(array $meterIds, string $period): Collection;
+
+    /**
+     * Tiêu thụ của kỳ theo phòng và loại đồng hồ (đồng hồ thay giữa kỳ được cộng cả hai đoạn).
+     *
+     * @param string $period Y-m
+     * @param int|null $propertyId
+     * @return Collection<int, object{room_id: int, room_name: string, type: string, total: string}>
+     */
+    public function sumConsumptionByRoom(string $period, ?int $propertyId = null): Collection;
 }

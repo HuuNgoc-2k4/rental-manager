@@ -83,4 +83,23 @@ class MeterReadingRepository extends BaseRepository implements MeterReadingRepos
     {
         return $this->newQuery()->whereIn('room_meter_id', $meterIds)->where('period', $period)->get()->keyBy('room_meter_id');
     }
+
+    /**
+     * Tiêu thụ của kỳ theo phòng và loại đồng hồ (đồng hồ thay giữa kỳ được cộng cả hai đoạn).
+     *
+     * @param string $period Y-m
+     * @param int|null $propertyId
+     * @return Collection<int, object{room_id: int, room_name: string, type: string, total: string}>
+     */
+    public function sumConsumptionByRoom(string $period, ?int $propertyId = null): Collection
+    {
+        return $this->newQuery()
+            ->join('room_meters', 'room_meters.id', '=', 'meter_readings.room_meter_id')
+            ->join('rooms', 'rooms.id', '=', 'room_meters.room_id')
+            ->where('meter_readings.period', $period)
+            ->when($propertyId, fn ($q) => $q->where('rooms.property_id', $propertyId))
+            ->selectRaw('rooms.id as room_id, rooms.name as room_name, room_meters.type as type, SUM(meter_readings.consumption) as total')
+            ->groupBy('rooms.id', 'rooms.name', 'room_meters.type')
+            ->get();
+    }
 }

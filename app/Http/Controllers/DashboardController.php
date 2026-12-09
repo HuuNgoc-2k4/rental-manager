@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\Manage\ApprovalService;
+use App\Services\Manage\DebtService;
 use App\Services\Manage\PropertyService;
+use App\Services\Manage\ReportService;
 use App\Services\Member\BillingService;
 use App\Services\Member\HouseholdService;
 use Illuminate\Contracts\View\View;
@@ -16,12 +18,16 @@ class DashboardController extends Controller
      * @param PropertyService $propertyService
      * @param ApprovalService $approvalService
      * @param BillingService $billingService
+     * @param ReportService $reportService
+     * @param DebtService $debtService
      */
     public function __construct(
         protected HouseholdService $householdService,
         protected PropertyService $propertyService,
         protected ApprovalService $approvalService,
-        protected BillingService $billingService
+        protected BillingService $billingService,
+        protected ReportService $reportService,
+        protected DebtService $debtService
     ) {}
 
     /**
@@ -49,7 +55,9 @@ class DashboardController extends Controller
             'user' => $user,
             'properties' => $this->propertyService->getList(),
             'pendingMembers' => $this->approvalService->getPendingMembers(),
-            'declarations' => $this->approvalService->getSubmittedDeclarations()
+            'declarations' => $this->approvalService->getSubmittedDeclarations(),
+            'collectedThisMonth' => $this->reportService->getCollectedThisMonth(),
+            'debtTotals' => $this->debtService->getOverview()['totals']
         ]);
     }
 }

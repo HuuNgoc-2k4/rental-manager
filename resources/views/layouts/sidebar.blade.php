@@ -14,12 +14,10 @@
         ['manage-rental', 'manage.invoices.index', 'manage.invoices.*', 'receipt-text', 'Hóa đơn', 0],
         // Trang tất toán nằm dưới manage.contracts.* nhưng thuộc luồng công nợ
         ['manage-rental', 'manage.debts.index', ['manage.debts.*', 'manage.contracts.settlement.*'], 'wallet', 'Công nợ', 0],
+        ['manage-rental', 'manage.reports.index', 'manage.reports.*', 'chart-no-axes-combined', 'Báo cáo', 0],
         ['manage-rental', 'manage.reminders.index', 'manage.reminders.*', 'bell-ring', 'Nhắc tự động', 0],
         ['is-admin', 'admin.users.index', 'admin.users.*', 'users', 'Người dùng', 0]
     ];
-    // Phân hệ trong đề tài nhưng chưa làm — gom một nhóm mờ để chủ nhà biết lộ trình.
-    $upcomingModules = [['chart-no-axes-combined', 'Báo cáo']];
-
     $itemClass = fn (bool $active) => $active ? 'bg-indigo-50 text-indigo-700 font-bold' : 'text-slate-600 font-semibold hover:bg-slate-50 hover:text-slate-900';
     $subItemClass = fn (bool $active) => $active ? 'text-indigo-700 font-bold bg-indigo-50/60' : 'text-slate-500 font-medium hover:text-indigo-600 hover:bg-slate-50';
 @endphp
@@ -93,28 +91,6 @@
             @endif
         @endforeach
 
-        @if($isAdminUser)
-            <div class="pt-2">
-                <button type="button" data-submenu-target="upcoming-menu" aria-expanded="false"
-                        class="w-full flex items-center gap-3 min-h-[44px] px-3 rounded-xl text-[13px] font-semibold text-slate-400 hover:bg-slate-50 transition-all focus:outline-none">
-                    <i data-lucide="hourglass" class="w-5 h-5 shrink-0"></i>
-                    <span class="flex-1 min-w-0 text-left">Sắp ra mắt</span>
-                    <i data-lucide="chevron-down" class="w-4 h-4 shrink-0 submenu-chevron transition-transform duration-300"></i>
-                </button>
-                <div id="upcoming-menu" class="smooth-collapse">
-                    <div class="smooth-collapse-inner">
-                        <div class="mt-1 ml-5 pl-2 space-y-1 border-l-2 border-slate-100 py-1">
-                            @foreach($upcomingModules as [$icon, $label])
-                                <div class="flex items-center gap-3 min-h-[40px] px-3 rounded-lg text-[13px] font-medium text-slate-400 cursor-not-allowed">
-                                    <i data-lucide="{{ $icon }}" class="w-4 h-4 shrink-0"></i>
-                                    <span class="flex-1 min-w-0 break-words">{{ $label }}</span>
-                                </div>
-                            @endforeach
-                        </div>
-                    </div>
-                </div>
-            </div>
-        @endif
     </nav>
 </aside>
 

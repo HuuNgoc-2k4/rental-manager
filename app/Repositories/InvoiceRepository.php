@@ -219,4 +219,24 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
             ->orderByDesc('id')
             ->get();
     }
+
+    /**
+     * Tổng tiền đã phát hành theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array<string, int>
+     */
+    public function sumBilledByPeriod(int $year, ?int $propertyId = null): array
+    {
+        return $this->newQuery()
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->where('period', 'like', $year.'-%')
+            ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
+            ->selectRaw('period, SUM(total) as total')
+            ->groupBy('period')
+            ->pluck('total', 'period')
+            ->map(fn ($total) => (int) $total)
+            ->all();
+    }
 }

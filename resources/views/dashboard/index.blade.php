@@ -65,6 +65,20 @@
             @endforeach
         </div>
 
+        {{-- Tiền: thực thu tháng này + công nợ --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+            <a href="{{ route('manage.reports.index') }}" class="card p-4 sm:p-5 flex items-center gap-3 hover:border-indigo-200 transition-colors">
+                <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0"><i data-lucide="banknote" class="w-5 h-5"></i></span>
+                <div class="min-w-0 flex-1"><p class="section-label">Thực thu tháng này</p><p class="text-xl font-bold text-slate-900 tabular-nums break-words">{{ number_format($collectedThisMonth, 0, ',', '.') }} đ</p></div>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 shrink-0"></i>
+            </a>
+            <a href="{{ route('manage.debts.index') }}" class="card p-4 sm:p-5 flex items-center gap-3 hover:border-indigo-200 transition-colors {{ $debtTotals['overdue'] > 0 ? 'border-rose-200' : '' }}">
+                <span class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0"><i data-lucide="wallet" class="w-5 h-5"></i></span>
+                <div class="min-w-0 flex-1"><p class="section-label">Còn phải thu</p><p class="text-xl font-bold text-slate-900 tabular-nums break-words">{{ number_format($debtTotals['remaining'], 0, ',', '.') }} đ</p><p class="text-[11px] font-semibold text-rose-600">{{ $debtTotals['overdue'] > 0 ? 'Quá hạn '.number_format($debtTotals['overdue'], 0, ',', '.').' đ' : 'Không có nợ quá hạn' }}</p></div>
+                <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 shrink-0"></i>
+            </a>
+        </div>
+
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {{-- Tình trạng theo khu --}}
             <div class="card lg:col-span-2 overflow-hidden">

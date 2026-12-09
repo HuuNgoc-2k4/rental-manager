@@ -159,7 +159,7 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
             ->whereIn('status', InvoiceStatus::billedValues())
             ->whereColumn('paid_amount', '<', 'total')
             ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
-            ->with(['room.property', 'contract.settlement', 'contract.contractTenants' => fn ($q) => $q->where('is_primary', true), 'contract.contractTenants.tenant'])
+            ->with(['room.property', 'contract.settlement', 'contract.contractTenants' => fn ($q) => $q->where('is_primary', true), 'contract.contractTenants.tenant.user'])
             ->orderBy('due_date')
             ->get();
     }

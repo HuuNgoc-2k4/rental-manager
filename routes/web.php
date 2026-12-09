@@ -12,6 +12,7 @@ use App\Http\Controllers\Manage\InvoiceController;
 use App\Http\Controllers\Manage\MeterReadingController;
 use App\Http\Controllers\Manage\PaymentController;
 use App\Http\Controllers\Manage\PropertyController;
+use App\Http\Controllers\Manage\ReminderController;
 use App\Http\Controllers\Manage\RoomController;
 use App\Http\Controllers\Manage\SettlementController;
 use App\Http\Controllers\Manage\TenantController;
@@ -109,6 +110,8 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
         Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::get('debts', [DebtController::class, 'index'])->name('debts.index');
+        Route::get('reminders', [ReminderController::class, 'index'])->name('reminders.index');
+        Route::post('reminders/run', [ReminderController::class, 'run'])->name('reminders.run');
         Route::get('contracts/{contract}/settlement', [SettlementController::class, 'show'])->name('contracts.settlement.show');
         Route::post('contracts/{contract}/settlement', [SettlementController::class, 'store'])->name('contracts.settlement.store');
 

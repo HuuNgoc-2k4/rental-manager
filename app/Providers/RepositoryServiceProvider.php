@@ -14,6 +14,7 @@ use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
 use App\Repositories\Interfaces\PaymentRepositoryInterface;
 use App\Repositories\Interfaces\PropertyRepositoryInterface;
+use App\Repositories\Interfaces\ReminderRepositoryInterface;
 use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Repositories\Interfaces\TenantRepositoryInterface;
@@ -22,6 +23,7 @@ use App\Repositories\InvoiceRepository;
 use App\Repositories\MeterReadingRepository;
 use App\Repositories\PaymentRepository;
 use App\Repositories\PropertyRepository;
+use App\Repositories\ReminderRepository;
 use App\Repositories\RoomMeterRepository;
 use App\Repositories\RoomRepository;
 use App\Repositories\TenantRepository;
@@ -45,7 +47,8 @@ class RepositoryServiceProvider extends ServiceProvider
         MeterReadingRepositoryInterface::class => MeterReadingRepository::class,
         InvoiceRepositoryInterface::class => InvoiceRepository::class,
         PaymentRepositoryInterface::class => PaymentRepository::class,
-        DepositSettlementRepositoryInterface::class => DepositSettlementRepository::class
+        DepositSettlementRepositoryInterface::class => DepositSettlementRepository::class,
+        ReminderRepositoryInterface::class => ReminderRepository::class
     ];
 
     public function register(): void

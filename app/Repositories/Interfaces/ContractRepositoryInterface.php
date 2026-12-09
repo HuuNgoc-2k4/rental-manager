@@ -31,4 +31,13 @@ interface ContractRepositoryInterface extends BaseRepositoryInterface
      * @return Collection
      */
     public function getEndedUnsettled(?int $propertyId = null): Collection;
+
+    /**
+     * Hợp đồng đang hiệu lực có ngày hết hạn trong khoảng [from, to].
+     *
+     * @param string $from Y-m-d
+     * @param string $to Y-m-d
+     * @return Collection
+     */
+    public function getExpiringBetween(string $from, string $to): Collection;
 }

@@ -65,4 +65,21 @@ class ContractRepository extends BaseRepository implements ContractRepositoryInt
             ->orderByDesc('ended_at')
             ->get();
     }
+
+    /**
+     * Hợp đồng đang hiệu lực có ngày hết hạn trong khoảng [from, to].
+     *
+     * @param string $from Y-m-d
+     * @param string $to Y-m-d
+     * @return Collection
+     */
+    public function getExpiringBetween(string $from, string $to): Collection
+    {
+        return $this->newQuery()
+            ->where('status', ContractStatus::Active->value)
+            ->whereBetween('end_date', [$from, $to])
+            ->with(['room', 'contractTenants' => fn ($q) => $q->where('is_primary', true), 'contractTenants.tenant.user'])
+            ->orderBy('end_date')
+            ->get();
+    }
 }

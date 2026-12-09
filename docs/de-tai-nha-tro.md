@@ -121,6 +121,13 @@ Phiếu thu từng phần, số dư còn nợ, lịch sử thanh toán. Tất to
 ### 07. Nhắc tự động
 Cron chạy hàng ngày: tới ngày thu thì gửi thông báo tiền phòng, quá hạn thì nhắc lại, hợp đồng gần hết hạn thì báo trước. Gửi qua Telegram hoặc email, có log để biết ai đã được nhắc.
 
+**Đã làm — menu "Nhắc tự động"** (`manage.reminders.*`, lệnh `php artisan reminders:send`):
+
+- Lịch chạy **8h sáng giờ Việt Nam** hằng ngày (`routes/console.php`, `->timezone('Asia/Ho_Chi_Minh')`; app timezone là UTC nên "hôm nay" cũng tính theo giờ VN). VPS cần cron `* * * * * php artisan schedule:run` — `deploy.sh` chưa cài cron này.
+- Gửi **email** cho chủ hộ (email của khách, không có thì email tài khoản), gửi đồng bộ (không cần queue worker). Loại nhắc: hóa đơn sắp đến hạn (còn ≤ 3 ngày, 1 lần), hóa đơn quá hạn (nhắc lại mỗi 7 ngày đến khi thu đủ), hợp đồng sắp hết hạn (mốc 30 và 7 ngày, mỗi mốc 1 lần).
+- Bảng `reminders` là nhật ký và là khóa chống trùng (`dedupe_key` + người nhận, chỉ dòng `sent` chặn gửi lại; gửi lỗi thì lần quét sau thử lại). Trang nhật ký có lọc loại / kết quả và nút "Quét & gửi ngay" (an toàn khi bấm nhiều lần).
+- Chủ hộ chưa có email thì bỏ qua (chỉ báo số lượng, không ghi nhật ký). Chưa làm Telegram/SMS.
+
 ### 08. Báo cáo & phân quyền
 Doanh thu theo tháng và theo khu, tỉ lệ lấp phòng, tiêu thụ điện nước theo phòng, công nợ. Ba vai trò: chủ nhà thấy tất cả, người quản lý chỉ khu mình, khách thuê chỉ xem hoá đơn của mình.
 

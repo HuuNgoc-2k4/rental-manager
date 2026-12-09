@@ -55,6 +55,26 @@ class Invoice extends Model
     }
 
     /**
+     * Phiếu thu còn hiệu lực (không gồm phiếu đã hủy), mới nhất trước.
+     *
+     * @return HasMany
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->whereNull('voided_at')->orderByDesc('paid_at')->orderByDesc('id');
+    }
+
+    /**
+     * Mọi phiếu thu kể cả đã hủy (lịch sử đối soát).
+     *
+     * @return HasMany
+     */
+    public function allPayments(): HasMany
+    {
+        return $this->hasMany(Payment::class)->orderByDesc('paid_at')->orderByDesc('id');
+    }
+
+    /**
      * Còn phải thu (0 nếu chưa phát hành / đã hủy).
      *
      * @return int

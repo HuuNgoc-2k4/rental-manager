@@ -60,6 +60,16 @@ class Room extends Model
     }
 
     /**
+     * Hợp đồng đã kết thúc gần nhất (để tất toán cọc / thu nợ sau khi trả phòng).
+     *
+     * @return HasOne
+     */
+    public function lastEndedContract(): HasOne
+    {
+        return $this->hasOne(Contract::class)->ofMany(['id' => 'max'], fn ($query) => $query->where('status', ContractStatus::Ended->value));
+    }
+
+    /**
      * Đồng hồ đang dùng (chưa thay).
      *
      * @return HasMany

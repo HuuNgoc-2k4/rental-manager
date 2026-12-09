@@ -131,6 +131,9 @@
                                 <span class="flex items-center gap-2 min-w-0">
                                     <span class="w-2 h-2 rounded-full shrink-0 {{ $theme[0] }}"></span>
                                     <span class="text-sm font-bold text-slate-900 break-words min-w-0">{{ $room->name }}</span>
+                                    @if($overdue = $overdueRooms[$room->id] ?? null)
+                                        <span class="badge bg-rose-50 text-rose-700 ring-rose-600/20 !px-2 !py-0.5" title="Nợ quá hạn {{ number_format($overdue['remaining'], 0, ',', '.') }} đ">Nợ {{ $overdue['days'] }}n</span>
+                                    @endif
                                 </span>
                                 <span class="hidden xl:block min-w-0 text-xs font-semibold break-words {{ $room->room_type ? 'text-slate-600' : 'text-slate-300' }}">{{ $room->room_type ?: '—' }}</span>
                                 <span class="hidden xl:block text-xs font-semibold tabular-nums whitespace-nowrap {{ $areaText ? 'text-slate-600' : 'text-slate-300' }}">{{ $areaText ?? '—' }}</span>

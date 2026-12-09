@@ -7,13 +7,17 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Manage\ApprovalController;
 use App\Http\Controllers\Manage\ContractController;
 use App\Http\Controllers\Manage\ContractDocumentController;
+use App\Http\Controllers\Manage\DebtController;
 use App\Http\Controllers\Manage\InvoiceController;
 use App\Http\Controllers\Manage\MeterReadingController;
+use App\Http\Controllers\Manage\PaymentController;
 use App\Http\Controllers\Manage\PropertyController;
 use App\Http\Controllers\Manage\RoomController;
+use App\Http\Controllers\Manage\SettlementController;
 use App\Http\Controllers\Manage\TenantController;
 use App\Http\Controllers\Member\ContractController as MemberContractController;
 use App\Http\Controllers\Member\HouseholdController;
+use App\Http\Controllers\Member\InvoiceController as MemberInvoiceController;
 use App\Http\Controllers\Member\ProfileController;
 use App\Http\Controllers\TenantImageController;
 use Illuminate\Support\Facades\Route;
@@ -101,6 +105,12 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::get('/{invoice}/pdf', [InvoiceController::class, 'pdf'])->name('pdf');
         });
         Route::post('contracts/{contract}/invoices', [InvoiceController::class, 'store'])->name('contracts.invoices.store');
+        Route::post('invoices/{invoice}/payments', [PaymentController::class, 'store'])->name('invoices.payments.store');
+        Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
+        Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
+        Route::get('debts', [DebtController::class, 'index'])->name('debts.index');
+        Route::get('contracts/{contract}/settlement', [SettlementController::class, 'show'])->name('contracts.settlement.show');
+        Route::post('contracts/{contract}/settlement', [SettlementController::class, 'store'])->name('contracts.settlement.store');
 
         Route::delete('members/{link}', [ContractController::class, 'leave'])->name('members.leave');
 
@@ -122,6 +132,9 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
         Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
         Route::get('/contract', [MemberContractController::class, 'show'])->name('contract.show');
+        Route::get('/invoices', [MemberInvoiceController::class, 'index'])->name('invoices.index');
+        Route::get('/invoices/{invoice}', [MemberInvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/invoices/{invoice}/pdf', [MemberInvoiceController::class, 'pdf'])->name('invoices.pdf');
 
         Route::middleware('can:manage-household')->prefix('household')->name('household.')->group(function () {
             Route::post('/members', [HouseholdController::class, 'storeMember'])->name('members.store');

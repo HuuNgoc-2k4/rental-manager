@@ -88,4 +88,41 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
      * @return void
      */
     public function createItems(Invoice $invoice, array $items): void;
+
+    /**
+     * Hóa đơn đã phát hành còn nợ, kèm phòng, khu, chủ hộ (cho bảng công nợ).
+     *
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getOutstanding(?int $propertyId = null): Collection;
+
+    /**
+     * Nợ quá hạn theo phòng: [room_id => {remaining, due_date sớm nhất}].
+     *
+     * @return array<int, array{remaining: int, oldest_due: string}>
+     */
+    public function getOverdueByRoom(): array;
+
+    /**
+     * Hóa đơn còn nợ của một hợp đồng, hạn sớm nhất trước, khóa dòng (dùng khi trừ cọc).
+     *
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getOpenForContractLocked(int $contractId): Collection;
+
+    /**
+     * @param int $contractId
+     * @return bool
+     */
+    public function hasDraftForContract(int $contractId): bool;
+
+    /**
+     * Hóa đơn đã phát hành / thu đủ của các hợp đồng (cổng hộ thuê), kỳ mới nhất trước.
+     *
+     * @param array<int, int> $contractIds
+     * @return Collection
+     */
+    public function getBilledForContracts(array $contractIds): Collection;
 }

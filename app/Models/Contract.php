@@ -75,4 +75,14 @@ class Contract extends Model
     {
         return $this->hasMany(Invoice::class);
     }
+
+    /**
+     * Biên bản tất toán cọc (có khi đã trả phòng và tất toán).
+     *
+     * @return HasOne
+     */
+    public function settlement(): HasOne
+    {
+        return $this->hasOne(DepositSettlement::class);
+    }
 }

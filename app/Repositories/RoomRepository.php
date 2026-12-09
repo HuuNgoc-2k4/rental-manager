@@ -67,7 +67,7 @@ class RoomRepository extends BaseRepository implements RoomRepositoryInterface
      */
     public function loadDetail(Room $room): Room
     {
-        return $room->load(['property', 'currentMeters.latestReading', 'activeContract.liveLinks.tenant', 'activeContract.document']);
+        return $room->load(['property', 'currentMeters.latestReading', 'activeContract.liveLinks.tenant', 'activeContract.document', 'lastEndedContract.settlement']);
     }
 
     /**

@@ -98,4 +98,27 @@ class ContractTenantRepository extends BaseRepository implements ContractTenantR
             ->where(fn ($q) => $q->whereNull('left_at')->orWhere('left_at', '>=', $from))
             ->count();
     }
+
+    /**
+     * @param int $tenantId
+     * @return array<int, int>
+     */
+    public function getBillingContractIds(int $tenantId): array
+    {
+        return $this->newQuery()
+            ->where('tenant_id', $tenantId)
+            ->where('approval_status', MemberApproval::Approved->value)
+            ->where(fn ($q) => $q->whereNull('left_at')->orWhereHas('contract', fn ($c) => $c->where('status', ContractStatus::Ended->value)->whereColumn('ended_at', 'contract_tenants.left_at')))
+            ->pluck('contract_id')
+            ->all();
+    }
+
+    /**
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getAllLinks(int $contractId): Collection
+    {
+        return $this->newQuery()->where('contract_id', $contractId)->with('tenant.user')->get();
+    }
 }

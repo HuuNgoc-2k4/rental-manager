@@ -5,11 +5,14 @@ namespace App\Providers;
 use App\Repositories\ContractDocumentRepository;
 use App\Repositories\ContractRepository;
 use App\Repositories\ContractTenantRepository;
+use App\Repositories\DepositSettlementRepository;
 use App\Repositories\Interfaces\ContractDocumentRepositoryInterface;
 use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\ContractTenantRepositoryInterface;
+use App\Repositories\Interfaces\DepositSettlementRepositoryInterface;
 use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
+use App\Repositories\Interfaces\PaymentRepositoryInterface;
 use App\Repositories\Interfaces\PropertyRepositoryInterface;
 use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
@@ -17,6 +20,7 @@ use App\Repositories\Interfaces\TenantRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Repositories\InvoiceRepository;
 use App\Repositories\MeterReadingRepository;
+use App\Repositories\PaymentRepository;
 use App\Repositories\PropertyRepository;
 use App\Repositories\RoomMeterRepository;
 use App\Repositories\RoomRepository;
@@ -39,7 +43,9 @@ class RepositoryServiceProvider extends ServiceProvider
         ContractTenantRepositoryInterface::class => ContractTenantRepository::class,
         ContractDocumentRepositoryInterface::class => ContractDocumentRepository::class,
         MeterReadingRepositoryInterface::class => MeterReadingRepository::class,
-        InvoiceRepositoryInterface::class => InvoiceRepository::class
+        InvoiceRepositoryInterface::class => InvoiceRepository::class,
+        PaymentRepositoryInterface::class => PaymentRepository::class,
+        DepositSettlementRepositoryInterface::class => DepositSettlementRepository::class
     ];
 
     public function register(): void

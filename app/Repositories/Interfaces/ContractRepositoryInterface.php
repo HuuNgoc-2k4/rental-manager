@@ -23,4 +23,12 @@ interface ContractRepositoryInterface extends BaseRepositoryInterface
      * @return Collection
      */
     public function getWithoutInvoice(string $period, ?int $propertyId = null): Collection;
+
+    /**
+     * Hợp đồng đã kết thúc nhưng chưa tất toán cọc.
+     *
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getEndedUnsettled(?int $propertyId = null): Collection;
 }

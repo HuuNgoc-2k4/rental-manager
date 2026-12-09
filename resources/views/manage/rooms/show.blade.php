@@ -192,6 +192,14 @@
         {{-- Hóa đơn / công nợ của hợp đồng đang hiệu lực --}}
         @if($contract)
             @include('manage.rooms.partials.invoice-card', ['contract' => $contract, 'invoices' => $invoices])
+        @elseif($room->lastEndedContract && !$room->lastEndedContract->settlement)
+            <div class="lg:col-span-2 card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div class="min-w-0 flex-1">
+                    <p class="text-sm font-bold text-slate-900">Hợp đồng gần nhất chưa tất toán</p>
+                    <p class="text-xs text-slate-500 font-semibold mt-0.5 break-words">Trả phòng {{ $room->lastEndedContract->ended_at?->format('d/m/Y') }}. Lập hóa đơn cuối, thu nợ và trả cọc.</p>
+                </div>
+                <a href="{{ route('manage.contracts.settlement.show', $room->lastEndedContract) }}" class="btn btn-primary"><i data-lucide="badge-check" class="w-4 h-4"></i> Tất toán</a>
+            </div>
         @endif
 
         {{-- Thao tác khác --}}
@@ -492,7 +500,7 @@
 
     window.checkoutRoom = function () {
         document.getElementById('checkout-form').querySelector('[name="ended_at"]').value = new Date().toISOString().slice(0, 10);
-        window.confirmSubmit('checkout-form', { title: 'Trả phòng ' + roomName + '?', html: '<p class="text-sm text-slate-600 break-words">Hợp đồng kết thúc hôm nay, phòng chuyển về trống. Tài khoản của hộ vẫn mở để xem công nợ.</p>', confirmText: 'Trả phòng', danger: true });
+        window.confirmSubmit('checkout-form', { title: 'Trả phòng ' + roomName + '?', html: '<p class="text-sm text-slate-600 break-words">Hợp đồng kết thúc hôm nay, phòng chuyển về trống. Nhớ chốt số điện nước cuối rồi lập hóa đơn kỳ cuối ở bước tất toán. Tài khoản của hộ vẫn mở để xem công nợ.</p>', confirmText: 'Trả phòng', danger: true });
     };
 </script>
 @endpush

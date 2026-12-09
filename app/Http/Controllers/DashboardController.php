@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Manage\ApprovalService;
 use App\Services\Manage\PropertyService;
+use App\Services\Member\BillingService;
 use App\Services\Member\HouseholdService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
@@ -14,11 +15,13 @@ class DashboardController extends Controller
      * @param HouseholdService $householdService
      * @param PropertyService $propertyService
      * @param ApprovalService $approvalService
+     * @param BillingService $billingService
      */
     public function __construct(
         protected HouseholdService $householdService,
         protected PropertyService $propertyService,
-        protected ApprovalService $approvalService
+        protected ApprovalService $approvalService,
+        protected BillingService $billingService
     ) {}
 
     /**
@@ -36,7 +39,8 @@ class DashboardController extends Controller
                 'user' => $user,
                 'household' => $this->householdService->getPortal($user),
                 'profile' => $this->householdService->getOwnProfile($user),
-                'contractDocument' => $this->householdService->getContractDocument($user)
+                'contractDocument' => $this->householdService->getContractDocument($user),
+                'billing' => $this->billingService->getSummary($user)
             ]);
         }
 

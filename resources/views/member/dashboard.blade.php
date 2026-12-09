@@ -40,6 +40,7 @@
                 <p class="text-base font-bold text-slate-800">Bạn chưa thuộc phòng nào</p>
                 <p class="text-sm text-slate-500 font-medium mt-1 break-words">Liên hệ chủ nhà nếu bạn nghĩ đây là nhầm lẫn.</p>
             </div>
+            @include('member.invoices.partials.summary-card', ['billing' => $billing])
         @else
             @php
                 $room = $household['room'];
@@ -174,13 +175,7 @@
                 </div>
             </div>
 
-            <div class="rounded-2xl border-2 border-dashed border-slate-200 p-4 flex items-start gap-3">
-                <span class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0"><i data-lucide="receipt-text" class="w-5 h-5 text-slate-400"></i></span>
-                <div class="min-w-0">
-                    <p class="text-sm font-bold text-slate-600">Hóa đơn & công nợ</p>
-                    <p class="text-xs text-slate-400 font-medium mt-0.5 break-words">Sắp ra mắt: xem hóa đơn hằng tháng, số còn nợ và ảnh chốt đồng hồ của phòng.</p>
-                </div>
-            </div>
+            @include('member.invoices.partials.summary-card', ['billing' => $billing])
 
             @if($household['isOwner'])
                 <div id="household-member-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('household-member-modal')"

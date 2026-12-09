@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Enums\Contract\ContractStatus;
 use App\Enums\Invoice\InvoiceStatus;
 use App\Models\Contract;
 use App\Models\MeterReading;
@@ -47,6 +48,21 @@ class ContractRepository extends BaseRepository implements ContractRepositoryInt
             ->whereDoesntHave('invoices', fn ($q) => $q->where('period', $period)->where('status', '!=', InvoiceStatus::Void->value))
             ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
             ->with(['room', 'document'])
+            ->get();
+    }
+
+    /**
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getEndedUnsettled(?int $propertyId = null): Collection
+    {
+        return $this->newQuery()
+            ->where('status', ContractStatus::Ended->value)
+            ->whereDoesntHave('settlement')
+            ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
+            ->with(['room.property', 'document', 'contractTenants' => fn ($q) => $q->where('is_primary', true), 'contractTenants.tenant'])
+            ->orderByDesc('ended_at')
             ->get();
     }
 }

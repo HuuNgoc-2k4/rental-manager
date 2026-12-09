@@ -104,6 +104,14 @@ Sinh tự động từ hợp đồng + chỉ số: tiền phòng, điện, nư�
 ### 06. Thu tiền & công nợ
 Phiếu thu từng phần, số dư còn nợ, lịch sử thanh toán. Tất toán khi trả phòng: trừ nợ và hư hỏng vào cọc, trả lại phần còn. Bảng công nợ quá hạn theo số ngày.
 
+**Đã làm — thu tiền, công nợ, tất toán, cổng hộ thuê** (`manage.invoices.payments.*`, `manage.debts.index`, `manage.contracts.settlement.*`, `member.invoices.*`):
+
+- Bảng `payments` (phiếu thu `PT000001`, thu từng phần, hình thức tiền mặt / chuyển khoản / trừ cọc) + `deposit_settlements`. Chỉ thu được hóa đơn đã phát hành; thu vượt số còn nợ bị chặn; đủ tiền thì hóa đơn thành **Đã thu đủ**. Phiếu thu **không xóa**: hủy bằng cờ `voided_at` + lý do, hóa đơn tự mở lại. Xuất phiếu thu PDF.
+- Trang **Công nợ**: tổng nợ, nợ quá hạn, tuổi nợ (chưa đến hạn / 1-30 / 31-60 / trên 60 ngày), theo hợp đồng và lọc theo khu. Danh sách phòng gắn badge `Nợ {n}n`, chi tiết phòng có banner nợ.
+- **Tất toán** (một lần / hợp đồng, sau khi trả phòng, không còn hóa đơn nháp): tiền cọc lấy từ văn bản hợp đồng đã duyệt → trừ nợ (hóa đơn cũ nhất trước, sinh phiếu thu hình thức "trừ cọc") → trừ tiền hư hỏng → hoàn phần còn. Cọc không đủ thì ghi nhận **phần thiếu**, hóa đơn vẫn còn nợ. Tùy chọn khóa tài khoản cả hộ.
+- Cổng hộ thuê: "Hóa đơn của tôi" + thẻ công nợ ở Phòng của tôi, chỉ đọc, chỉ hóa đơn đã phát hành của hợp đồng mình đang ở (hoặc đã rời cùng ngày hợp đồng kết thúc); hóa đơn người khác / bản nháp trả 404.
+- Giả định: cọc coi như đã thu đủ theo văn bản hợp đồng (chưa có sổ thu cọc).
+
 **Hướng gắn công nợ vào chi tiết phòng (giai đoạn sau):**
 - Hóa đơn gắn `contract_id` (không gắn `room_id`): đổi hộ thì công nợ đi theo hộ cũ, phòng sạch nợ cho hộ mới; trả phòng xong hộ vẫn đăng nhập xem nợ (tài khoản không bị khóa khi checkout).
 - Nguồn số liệu: đơn giá điện nước + phí cố định lấy từ văn bản hợp đồng **đã duyệt** (`contract_documents`), tiêu thụ lấy từ chốt chỉ số theo `room_meters` (đồng hồ thay giữa kỳ thì cộng 2 đoạn). Chưa có văn bản đã duyệt thì chưa sinh hóa đơn.

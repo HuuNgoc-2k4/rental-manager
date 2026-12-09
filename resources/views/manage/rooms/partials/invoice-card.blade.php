@@ -6,13 +6,22 @@
 --}}
 @php
     $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
+    $debt = $invoices->sum(fn ($invoice) => $invoice->remaining());
+    $overdueDays = $invoices->max(fn ($invoice) => $invoice->overdueDays());
     $defaultPeriod = now()->subMonthNoOverflow()->format('Y-m');
 @endphp
 <div class="lg:col-span-2 card p-4 sm:p-5 space-y-4">
     <div class="flex items-center gap-2">
         <i data-lucide="receipt-text" class="w-4 h-4 text-indigo-500"></i>
-        <p class="section-label flex-1">Hóa đơn</p>
+        <p class="section-label flex-1">Hóa đơn & công nợ</p>
     </div>
+
+    @if($debt > 0)
+        <div class="flex items-center justify-between gap-3 rounded-xl p-3 {{ $overdueDays > 0 ? 'bg-rose-50' : 'bg-amber-50' }}">
+            <p class="text-sm font-bold {{ $overdueDays > 0 ? 'text-rose-700' : 'text-amber-700' }}">Còn nợ{{ $overdueDays > 0 ? ' · quá hạn '.$overdueDays.' ngày' : '' }}</p>
+            <p class="text-base font-bold tabular-nums {{ $overdueDays > 0 ? 'text-rose-700' : 'text-amber-700' }}">{{ $vnd($debt) }}</p>
+        </div>
+    @endif
 
     @if(!$contract->document?->isApproved())
         <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3 break-words">Hóa đơn được lập từ văn bản hợp đồng đã duyệt. Hãy lập hợp đồng và để chủ hộ duyệt trước.</p>

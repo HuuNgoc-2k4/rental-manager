@@ -58,4 +58,20 @@ interface ContractTenantRepositoryInterface extends BaseRepositoryInterface
      * @return int
      */
     public function countResidentsBetween(int $contractId, string $from, string $to): int;
+
+    /**
+     * Hợp đồng mà khách còn thuộc về: đang ở, hoặc rời cùng lúc hợp đồng kết thúc (hộ đã trả phòng vẫn xem công nợ).
+     *
+     * @param int $tenantId
+     * @return array<int, int>
+     */
+    public function getBillingContractIds(int $tenantId): array;
+
+    /**
+     * Mọi dòng (kể cả đã rời) của hợp đồng kèm hồ sơ và tài khoản.
+     *
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getAllLinks(int $contractId): Collection;
 }

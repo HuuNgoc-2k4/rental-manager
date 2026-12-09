@@ -6,6 +6,7 @@ use App\Enums\Property\RoomStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Room;
+use App\Services\Manage\DebtService;
 use App\Services\Manage\InvoiceService;
 use App\Services\Manage\PropertyService;
 use App\Services\Manage\RoomService;
@@ -27,20 +28,24 @@ class RoomController extends Controller
 
     protected InvoiceService $invoiceService;
 
+    protected DebtService $debtService;
+
     /**
      * @param RoomService $roomService
      * @param RoomValidator $roomValidator
      * @param PropertyService $propertyService
      * @param TenantService $tenantService
      * @param InvoiceService $invoiceService
+     * @param DebtService $debtService
      */
-    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService, InvoiceService $invoiceService)
+    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService, InvoiceService $invoiceService, DebtService $debtService)
     {
         $this->roomService = $roomService;
         $this->roomValidator = $roomValidator;
         $this->propertyService = $propertyService;
         $this->tenantService = $tenantService;
         $this->invoiceService = $invoiceService;
+        $this->debtService = $debtService;
     }
 
     /**
@@ -54,7 +59,9 @@ class RoomController extends Controller
         $roomsByProperty = $this->roomService->getOverview()->groupBy('property_id');
         $statuses = RoomStatus::cases();
 
-        return view('manage.rooms.index', compact('properties', 'roomsByProperty', 'statuses'));
+        $overdueRooms = $this->debtService->getOverdueByRoom();
+
+        return view('manage.rooms.index', compact('properties', 'roomsByProperty', 'statuses', 'overdueRooms'));
     }
 
     /**

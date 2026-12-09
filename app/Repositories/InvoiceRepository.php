@@ -109,6 +109,7 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     {
         return $invoice->load([
             'items',
+            'allPayments',
             'room.property',
             'contract.document',
             'contract.contractTenants' => fn ($q) => $q->where('is_primary', true),
@@ -146,5 +147,76 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
         foreach (array_values($items) as $index => $item) {
             InvoiceItem::query()->create($item + ['invoice_id' => $invoice->id, 'sort' => $index]);
         }
+    }
+
+    /**
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getOutstanding(?int $propertyId = null): Collection
+    {
+        return $this->newQuery()
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->whereColumn('paid_amount', '<', 'total')
+            ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
+            ->with(['room.property', 'contract.settlement', 'contract.contractTenants' => fn ($q) => $q->where('is_primary', true), 'contract.contractTenants.tenant'])
+            ->orderBy('due_date')
+            ->get();
+    }
+
+    /**
+     * @return array<int, array{remaining: int, oldest_due: string}>
+     */
+    public function getOverdueByRoom(): array
+    {
+        return $this->newQuery()
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->whereColumn('paid_amount', '<', 'total')
+            ->where('due_date', '<', now()->toDateString())
+            ->selectRaw('room_id, SUM(total - paid_amount) as remaining, MIN(due_date) as oldest_due')
+            ->groupBy('room_id')
+            ->get()
+            ->mapWithKeys(fn ($row) => [$row->room_id => ['remaining' => (int) $row->remaining, 'oldest_due' => $row->oldest_due]])
+            ->all();
+    }
+
+    /**
+     * @param int $contractId
+     * @return Collection
+     */
+    public function getOpenForContractLocked(int $contractId): Collection
+    {
+        return $this->newQuery()
+            ->where('contract_id', $contractId)
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->whereColumn('paid_amount', '<', 'total')
+            ->orderBy('due_date')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+    }
+
+    /**
+     * @param int $contractId
+     * @return bool
+     */
+    public function hasDraftForContract(int $contractId): bool
+    {
+        return $this->newQuery()->where('contract_id', $contractId)->where('status', InvoiceStatus::Draft->value)->exists();
+    }
+
+    /**
+     * @param array<int, int> $contractIds
+     * @return Collection
+     */
+    public function getBilledForContracts(array $contractIds): Collection
+    {
+        return $this->newQuery()
+            ->whereIn('contract_id', $contractIds)
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->with('room.property')
+            ->orderByDesc('period')
+            ->orderByDesc('id')
+            ->get();
     }
 }

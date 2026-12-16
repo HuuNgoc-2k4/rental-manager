@@ -27,20 +27,20 @@ class PaymentAccountController extends Controller
     public function index()
     {
         return view('manage.payment-accounts.index', [
-            'scopes' => $this->accountService->getScopes(),
+            'account' => $this->accountService->getAccount(),
             'providers' => config('vietqr.providers')
         ]);
     }
 
     /**
-     * Lưu (thêm hoặc sửa) tài khoản của một phạm vi: một khu hoặc dùng chung.
+     * Lưu (thêm hoặc sửa) tài khoản nhận tiền.
      *
      * @param Request $request
      * @return RedirectResponse
      */
     public function save(Request $request)
     {
-        $data = $request->only(['property_id', 'provider_code', 'account_number', 'account_name']);
+        $data = $request->only(['provider_code', 'account_number', 'account_name']);
 
         // 1. Validate dữ liệu
         $validator = $this->accountValidator->saveValidator($data);

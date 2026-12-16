@@ -47,7 +47,7 @@ class PaymentQrService
             return null;
         }
 
-        $account = $this->accountService->resolveForProperty($invoice->room->property_id);
+        $account = $this->accountService->getAccount();
         $provider = $account?->provider();
         if (!$account || !$provider) {
             return null;
@@ -112,7 +112,7 @@ class PaymentQrService
     }
 
     /**
-     * Nội dung chuyển khoản: mã phiếu + tên phòng, không dấu, in hoa, ≤ 25 ký tự — mã phiếu để đối chiếu sao kê.
+     * Nội dung chuyển khoản: mã phiếu + tên phòng, không dấu, in hoa, ≤ 25 ký tự, mã phiếu để đối chiếu sao kê.
      *
      * @param Invoice $invoice
      * @return string

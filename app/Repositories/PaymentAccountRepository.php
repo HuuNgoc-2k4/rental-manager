@@ -4,7 +4,6 @@ namespace App\Repositories;
 
 use App\Models\PaymentAccount;
 use App\Repositories\Interfaces\PaymentAccountRepositoryInterface;
-use Illuminate\Database\Eloquent\Collection;
 
 class PaymentAccountRepository extends BaseRepository implements PaymentAccountRepositoryInterface
 {
@@ -17,21 +16,12 @@ class PaymentAccountRepository extends BaseRepository implements PaymentAccountR
     }
 
     /**
-     * @param int|null $propertyId
      * @return PaymentAccount|null
      */
-    public function findByProperty(?int $propertyId): ?PaymentAccount
+    public function findShared(): ?PaymentAccount
     {
         return $this->newQuery()
-            ->where('property_id', $propertyId)
+            ->whereNull('property_id')
             ->first();
-    }
-
-    /**
-     * @return Collection
-     */
-    public function getAllKeyedByProperty(): Collection
-    {
-        return $this->newQuery()->get()->keyBy(fn (PaymentAccount $account) => (string) $account->property_id);
     }
 }

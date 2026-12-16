@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tenants', function (Blueprint $table) {
-            // Chat ID Telegram để bot nhắc nợ; để trống thì chỉ nhắc qua email.
+            // Chat ID Telegram để bot nhắc nợ, để trống thì chỉ nhắc qua email.
             $table->string('telegram_chat_id', 30)->nullable()->after('email');
         });
     }

@@ -10,7 +10,7 @@ use Illuminate\Database\Seeder;
 class UserSeeder extends Seeder
 {
     /**
-     * Tài khoản mẫu cho 3 vai trò — mật khẩu chung: password
+     * Tài khoản mẫu cho 3 vai trò, mật khẩu chung: password
      */
     public function run(): void
     {

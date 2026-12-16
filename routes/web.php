@@ -38,7 +38,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
     Route::put('/password', [PasswordController::class, 'update'])->name('password.update');
 
     /**
-     * Quản trị hệ thống — chỉ admin
+     * Quản trị hệ thống, chỉ admin
      */
     Route::middleware('can:is-admin')->prefix('admin')->name('admin.')->group(function () {
         Route::prefix('users')->name('users.')->group(function () {
@@ -50,7 +50,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
     });
 
     /**
-     * Khu quản lý nhà trọ — chỉ admin (chủ nhà)
+     * Khu quản lý nhà trọ, chỉ admin (chủ nhà)
      */
     Route::middleware('can:manage-rental')->prefix('manage')->name('manage.')->group(function () {
         Route::prefix('properties')->name('properties.')->group(function () {
@@ -140,7 +140,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
     });
 
     /**
-     * Cổng hộ thuê — chủ hộ + thành viên xem phòng, hồ sơ của mình
+     * Cổng hộ thuê, chủ hộ + thành viên xem phòng, hồ sơ của mình
      */
     Route::middleware('can:access-member-portal')->prefix('member')->name('member.')->group(function () {
         Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

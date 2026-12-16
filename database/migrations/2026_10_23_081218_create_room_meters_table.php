@@ -19,7 +19,7 @@ return new class extends Migration
             $table->unsignedTinyInteger('decimal_digits')->default(0);
             $table->decimal('initial_reading', 12, 3)->default(0);
             $table->date('installed_at');
-            // null = đồng hồ đang dùng; có giá trị = đã thay.
+            // null = đồng hồ đang dùng, có giá trị = đã thay.
             $table->date('replaced_at')->nullable();
             $table->timestamps();
 

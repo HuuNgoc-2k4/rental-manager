@@ -29,7 +29,7 @@ return [
     ],
 
     'telegram' => [
-        // Tạo bot với @BotFather rồi đặt TELEGRAM_BOT_TOKEN trong .env; để trống thì tắt nhắc qua Telegram.
+        // Tạo bot với @BotFather rồi đặt TELEGRAM_BOT_TOKEN trong .env, để trống thì tắt nhắc qua Telegram.
         'bot_token' => env('TELEGRAM_BOT_TOKEN')
     ],
 

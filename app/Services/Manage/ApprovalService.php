@@ -151,7 +151,7 @@ class ApprovalService extends BaseService
     }
 
     /**
-     * Từ chối: bắt buộc có lý do; dòng bị đóng (left_at) để không còn tính là đang ở nhưng vẫn lưu lịch sử.
+     * Từ chối: bắt buộc có lý do, dòng bị đóng (left_at) để không còn tính là đang ở nhưng vẫn lưu lịch sử.
      *
      * @param ContractTenant $link
      * @param string $reason

@@ -15,7 +15,7 @@ class AuthServiceProvider extends ServiceProvider
     {
         Gate::define('is-admin', fn (User $user) => $user->isAdmin());
 
-        // Khu quản lý: khu trọ, phòng, khách thuê, hợp đồng, duyệt — chỉ chủ nhà (admin).
+        // Khu quản lý: khu trọ, phòng, khách thuê, hợp đồng, duyệt, chỉ chủ nhà (admin).
         Gate::define('manage-rental', fn (User $user) => $user->isAdmin());
 
         // Cổng hộ thuê: chủ hộ (người đứng hợp đồng) và thành viên ở cùng xem phòng của mình.

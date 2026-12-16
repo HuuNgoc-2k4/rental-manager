@@ -67,7 +67,7 @@ class ReminderService extends BaseService
     /**
      * Quét và gửi mọi nhắc đến hạn.
      *
-     * @param Carbon|null $now Mốc thời gian (để test); mặc định là bây giờ
+     * @param Carbon|null $now Mốc thời gian (để test), mặc định là bây giờ
      * @return array{sent: int, failed: int, skipped: int}
      */
     public function run(?Carbon $now = null): array
@@ -172,7 +172,7 @@ class ReminderService extends BaseService
 
     /**
      * Gửi một nhắc qua mọi kênh chủ hộ có (email, Telegram), mỗi kênh một dòng nhật ký.
-     * Trả null nếu đã gửi trước đó (bỏ qua im lặng); sent nếu ít nhất một kênh gửi được.
+     * Trả null nếu đã gửi trước đó (bỏ qua im lặng), sent nếu ít nhất một kênh gửi được.
      *
      * @param array<string, mixed> $candidate
      * @return string|null sent|failed|skipped
@@ -265,7 +265,7 @@ class ReminderService extends BaseService
     }
 
     /**
-     * Phiếu thu PDF đính kèm; lỗi dựng PDF không được chặn việc nhắc.
+     * Phiếu thu PDF đính kèm, lỗi dựng PDF không được chặn việc nhắc.
      *
      * @param Invoice $invoice
      * @return array{content: string, file_name: string}|null

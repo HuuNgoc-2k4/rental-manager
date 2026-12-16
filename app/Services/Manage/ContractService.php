@@ -121,7 +121,7 @@ class ContractService extends BaseService
     }
 
     /**
-     * Thêm người ở cùng. Admin thêm thì duyệt luôn; chủ hộ thêm thì chờ admin duyệt.
+     * Thêm người ở cùng. Admin thêm thì duyệt luôn, chủ hộ thêm thì chờ admin duyệt.
      *
      * @param Contract $contract
      * @param array $data tenant_id | full_name + phone (+ thông tin khai hộ)
@@ -309,7 +309,7 @@ class ContractService extends BaseService
 
     /**
      * Đổi phòng: kết thúc hợp đồng ở phòng cũ vào ngày chuyển và lập hợp đồng mới ở phòng mới với cùng hộ.
-     * Tách hai hợp đồng để phiếu thu, chỉ số điện nước và công nợ mỗi phòng tính đúng số ngày thực ở;
+     * Tách hai hợp đồng để phiếu thu, chỉ số điện nước và công nợ mỗi phòng tính đúng số ngày thực ở.
      * công nợ và cọc của hợp đồng cũ giữ nguyên để tất toán riêng.
      *
      * @param Contract $contract
@@ -399,7 +399,7 @@ class ContractService extends BaseService
     }
 
     /**
-     * Cấp tài khoản cho người đã được duyệt trong hộ; vai trò theo vị trí (chủ hộ = owner, còn lại = member).
+     * Cấp tài khoản cho người đã được duyệt trong hộ, vai trò theo vị trí (chủ hộ = owner, còn lại = member).
      *
      * @param Tenant $tenant
      * @return array{status: bool, message: string, credentials?: array}

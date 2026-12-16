@@ -25,15 +25,15 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Phiếu thu kỳ (tháng) của một hợp đồng. Quy ước:
- * - Kỳ M gồm tiền phòng M + điện nước M (theo chỉ số chốt kỳ M) + phí cố định; hạn thu là ngày `payment_day` của tháng M+1.
- * - Đơn giá, phí cố định lấy từ văn bản hợp đồng ĐÃ DUYỆT; chưa duyệt thì chưa lập được.
- * - Tháng ở lẻ (vào giữa tháng / trả phòng giữa tháng): tiền phòng chia theo số ngày thực ở / số ngày của tháng, làm tròn đồng;
- *   điện nước theo tiêu thụ thực nên không chia; phí cố định tính đủ (admin sửa tay ở bản nháp nếu muốn).
- * - Bản nháp sửa tự do; chốt rồi thì khóa, sai thì hủy và lập lại. Phiếu thu không bao giờ bị xóa.
+ * - Kỳ M gồm tiền phòng M + điện nước M (theo chỉ số chốt kỳ M) + phí cố định, hạn thu là ngày `payment_day` của tháng M+1.
+ * - Đơn giá, phí cố định lấy từ văn bản hợp đồng ĐÃ DUYỆT, chưa duyệt thì chưa lập được.
+ * - Tháng ở lẻ (vào giữa tháng / trả phòng giữa tháng): tiền phòng chia theo số ngày thực ở / số ngày của tháng, làm tròn đồng.
+ *   điện nước theo tiêu thụ thực nên không chia, phí cố định tính đủ (admin sửa tay ở bản nháp nếu muốn).
+ * - Bản nháp sửa tự do, chốt rồi thì khóa, sai thì hủy và lập lại. Phiếu thu không bao giờ bị xóa.
  */
 class InvoiceService extends BaseService
 {
-    /** Đơn vị phí tính theo đầu người; các đơn vị khác tính 1 đơn vị (xe, phòng...) và admin chỉnh số lượng ở bản nháp. */
+    /** Đơn vị phí tính theo đầu người, các đơn vị khác tính 1 đơn vị (xe, phòng...) và admin chỉnh số lượng ở bản nháp. */
     const PER_PERSON_UNIT_KEYWORD = 'người';
 
     /** Số phòng bị bỏ qua tối đa liệt kê trong thông báo khi lập hàng loạt. */
@@ -154,7 +154,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Lập nháp hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ; hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
+     * Lập nháp hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ, hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
      *
      * @param string $period YYYY-MM
      * @param User $actor
@@ -183,7 +183,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Tính lại các dòng hệ thống của bản nháp (sau khi sửa chỉ số / hợp đồng); dòng phát sinh thêm tay được giữ.
+     * Tính lại các dòng hệ thống của bản nháp (sau khi sửa chỉ số / hợp đồng), dòng phát sinh thêm tay được giữ.
      *
      * @param Invoice $invoice
      * @return array{status: bool, message: string}
@@ -535,7 +535,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Kỳ M thu vào ngày payment_day của tháng M+1; hợp đồng đã kết thúc trong kỳ thì thu ngay ngày trả phòng.
+     * Kỳ M thu vào ngày payment_day của tháng M+1, hợp đồng đã kết thúc trong kỳ thì thu ngay ngày trả phòng.
      *
      * @param Contract $contract
      * @param Carbon $periodEnd

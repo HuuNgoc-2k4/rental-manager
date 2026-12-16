@@ -10,7 +10,7 @@ return new class extends Migration
     {
         Schema::create('payment_accounts', function (Blueprint $table) {
             $table->id();
-            // null = tài khoản dùng chung cho mọi khu chưa có tài khoản riêng; một khu chỉ có một dòng (service giữ ràng buộc này)
+            // null = tài khoản dùng chung cho mọi khu chưa có tài khoản riêng, một khu chỉ có một dòng (service giữ ràng buộc này)
             $table->unsignedBigInteger('property_id')->nullable()->index();
             // Khóa trong config/vietqr.php (ngân hàng hoặc ví điện tử)
             $table->string('provider_code', 20);

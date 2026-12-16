@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class PaymentAccount extends Model
 {
     /**
-     * Khu áp dụng; null là tài khoản dùng chung.
+     * Khu áp dụng, null là tài khoản dùng chung.
      *
      * @return BelongsTo
      */

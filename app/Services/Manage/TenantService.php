@@ -51,7 +51,7 @@ class TenantService extends BaseService
     }
 
     /**
-     * Khách chưa ở hộ nào — nguồn cho ô chọn khi cho thuê / thêm người.
+     * Khách chưa ở hộ nào, nguồn cho ô chọn khi cho thuê / thêm người.
      *
      * @return Collection
      */
@@ -234,7 +234,7 @@ class TenantService extends BaseService
     }
 
     /**
-     * Ai được xem ảnh CCCD (ma trận phân quyền mục 6): admin; chính chủ; chủ hộ với người do mình khai hộ.
+     * Ai được xem ảnh CCCD (ma trận phân quyền mục 6): admin, chính chủ, chủ hộ với người do mình khai hộ.
      *
      * @param User $user
      * @param Tenant $tenant

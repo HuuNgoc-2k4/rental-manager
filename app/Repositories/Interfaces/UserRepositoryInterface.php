@@ -22,7 +22,7 @@ interface UserRepositoryInterface extends BaseRepositoryInterface
     public function findByLogin(string $login): ?User;
 
     /**
-     * Tài khoản chờ duyệt (chủ hộ tự đăng ký) — hiện ở đầu trang quản lý user.
+     * Tài khoản chờ duyệt (chủ hộ tự đăng ký), hiện ở đầu trang quản lý user.
      *
      * @return Collection
      */

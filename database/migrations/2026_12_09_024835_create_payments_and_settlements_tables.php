@@ -13,7 +13,7 @@ return new class extends Migration
             $table->string('code', 30)->nullable()->unique();
             $table->unsignedBigInteger('invoice_id')->index();
             $table->unsignedBigInteger('contract_id')->index();
-            // Tiền VND số nguyên dương; thu nhầm thì hủy phiếu (voided_at), không xóa dòng.
+            // Tiền VND số nguyên dương, thu nhầm thì hủy phiếu (voided_at), không xóa dòng.
             $table->unsignedBigInteger('amount');
             $table->string('method', 20);
             $table->date('paid_at');

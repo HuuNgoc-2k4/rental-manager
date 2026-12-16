@@ -25,7 +25,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function findActiveForPeriod(int $contractId, string $period): ?Invoice;
 
     /**
-     * Phiếu thu của một kỳ kèm phòng, khu, chủ hộ; lọc theo khu / trạng thái.
+     * Phiếu thu của một kỳ kèm phòng, khu, chủ hộ, lọc theo khu / trạng thái.
      *
      * @param string $period YYYY-MM
      * @param int|null $propertyId
@@ -75,7 +75,7 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function replaceItems(Invoice $invoice, array $items): void;
 
     /**
-     * Xóa các dòng do hệ thống tính (giữ dòng phát sinh thêm tay) — chỉ dùng cho bản nháp.
+     * Xóa các dòng do hệ thống tính (giữ dòng phát sinh thêm tay), chỉ dùng cho bản nháp.
      *
      * @param Invoice $invoice
      * @return void

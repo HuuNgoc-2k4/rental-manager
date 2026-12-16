@@ -37,7 +37,7 @@ class Tenant extends Model
     }
 
     /**
-     * Chỗ ở hiện tại (chưa rời, gồm cả đang chờ duyệt) — mỗi người tối đa 1 theo bất biến của service.
+     * Chỗ ở hiện tại (chưa rời, gồm cả đang chờ duyệt), mỗi người tối đa 1 theo bất biến của service.
      *
      * @return HasOne
      */
@@ -47,7 +47,7 @@ class Tenant extends Model
     }
 
     /**
-     * Che CCCD cho danh sách (0012****5678); drawer chi tiết mới hiện đủ.
+     * Che CCCD cho danh sách (0012****5678), drawer chi tiết mới hiện đủ.
      *
      * @return string|null
      */

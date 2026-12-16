@@ -3,7 +3,7 @@
 namespace App\Enums\Invoice;
 
 /**
- * Loại dòng trên phiếu thu. Rent / Electric / Water / Service do hệ thống tính; Extra là dòng admin thêm tay (phát sinh, giảm trừ).
+ * Loại dòng trên phiếu thu. Rent / Electric / Water / Service do hệ thống tính, Extra là dòng admin thêm tay (phát sinh, giảm trừ).
  */
 enum InvoiceItemType: string
 {

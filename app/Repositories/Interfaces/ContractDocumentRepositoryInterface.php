@@ -13,7 +13,7 @@ interface ContractDocumentRepositoryInterface extends BaseRepositoryInterface
     public function findByContract(int $contractId): ?ContractDocument;
 
     /**
-     * Văn bản lập gần nhất — nguồn mặc định cho Bên A, đơn giá và phí dịch vụ của văn bản mới.
+     * Văn bản lập gần nhất, nguồn mặc định cho Bên A, đơn giá và phí dịch vụ của văn bản mới.
      *
      * @return ContractDocument|null
      */

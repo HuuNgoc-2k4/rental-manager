@@ -9,7 +9,7 @@ abstract class BaseService
 {
     const DEFAULT_PER_PAGE = 20;
 
-    /** Các mức phân trang được phép — chặn client tự bơm per_page khổng lồ. */
+    /** Các mức phân trang được phép, chặn client tự bơm per_page khổng lồ. */
     const ALLOWED_PER_PAGE = [20, 50, 100, 200];
 
     protected $model;

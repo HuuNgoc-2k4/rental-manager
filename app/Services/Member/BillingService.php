@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 
 /**
- * Phiếu thu của hộ thuê (chỉ đọc). Hộ luôn suy ra từ user đăng nhập → tenants.user_id → contract_tenants, KHÔNG nhận contract_id từ request;
+ * Phiếu thu của hộ thuê (chỉ đọc). Hộ luôn suy ra từ user đăng nhập → tenants.user_id → contract_tenants, KHÔNG nhận contract_id từ request.
  * hộ đã trả phòng vẫn xem được phiếu thu / công nợ của hợp đồng cũ. Chỉ thấy phiếu thu đã chốt, không thấy nháp / đã hủy.
  */
 class BillingService extends BaseService
@@ -64,7 +64,7 @@ class BillingService extends BaseService
     }
 
     /**
-     * Phiếu thu của hộ mình, kèm dòng và biên lai; phiếu thu của hộ khác / nháp / đã hủy → 404 (không lộ là có tồn tại).
+     * Phiếu thu của hộ mình, kèm dòng và biên lai, phiếu thu của hộ khác / nháp / đã hủy → 404 (không lộ là có tồn tại).
      *
      * @param User $user
      * @param Invoice $invoice

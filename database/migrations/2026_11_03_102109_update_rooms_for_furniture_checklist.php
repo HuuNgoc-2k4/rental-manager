@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('rooms', function (Blueprint $table) {
-            // Số phòng đã thể hiện tầng; không giới hạn số người ở nữa (chỉ đếm số người đang ở).
+            // Số phòng đã thể hiện tầng, không giới hạn số người ở nữa (chỉ đếm số người đang ở).
             $table->dropColumn(['floor', 'max_occupants']);
             $table->string('room_type', 50)->nullable()->after('name');
             // Checklist nội thất hiện hành: [{name, quantity, condition, note}]

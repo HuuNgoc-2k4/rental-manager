@@ -14,7 +14,7 @@ use Illuminate\Support\Collection;
  */
 class DebtService extends BaseService
 {
-    /** Cận trên (ngày quá hạn) của các nhóm tuổi nợ; nhóm cuối là "trên cận cuối". */
+    /** Cận trên (ngày quá hạn) của các nhóm tuổi nợ, nhóm cuối là "trên cận cuối". */
     const AGING_BUCKETS = [30, 60];
 
     /**

@@ -1,5 +1,5 @@
 {{--
-    Phiếu thu tiền phòng dạng in (mPDF) — một phiếu gộp mọi khoản của phòng trong kỳ, kèm mã QR thanh toán.
+    Phiếu thu tiền phòng dạng in (mPDF), một phiếu gộp mọi khoản của phòng trong kỳ, kèm mã QR thanh toán.
     Trang đứng riêng, chỉ dùng selector class đơn.
 
     @param \App\Models\Invoice $invoice (đã nạp items, room.property, contract.document, chủ hộ)
@@ -37,14 +37,14 @@
 </head>
 <body>
 <div class="iv-root">
-    @if($isDraft)<p class="iv-draft">BẢN NHÁP — CHƯA CHỐT</p>@endif
+    @if($isDraft)<p class="iv-draft">BẢN NHÁP, CHƯA CHỐT</p>@endif
     <p class="iv-title">PHIẾU THU TIỀN PHÒNG</p>
     <p class="iv-sub">Tháng {{ $invoice->periodLabel() }} · Số {{ $invoice->code }}</p>
 
-    <p class="iv-p"><b>Phòng:</b> {{ $invoice->room->name }} — {{ $invoice->room->property->name }}, {{ $invoice->room->property->address }}</p>
-    <p class="iv-p"><b>Người thuê:</b> {{ $owner?->full_name ?? '—' }}@if($owner?->phone) · ĐT {{ $owner->phone }}@endif</p>
-    <p class="iv-p"><b>Chủ trọ:</b> {{ $landlord['full_name'] ?? '—' }}@if(!empty($landlord['phone'])) · ĐT {{ $landlord['phone'] }}@endif</p>
-    <p class="iv-p"><b>Tính tiền:</b> {{ $invoice->period_start->format('d/m/Y') }} – {{ $invoice->period_end->format('d/m/Y') }} · <b>Hạn nộp:</b> {{ $invoice->due_date->format('d/m/Y') }}</p>
+    <p class="iv-p"><b>Phòng:</b> {{ $invoice->room->name }}, {{ $invoice->room->property->name }}, {{ $invoice->room->property->address }}</p>
+    <p class="iv-p"><b>Người thuê:</b> {{ $owner?->full_name ?? '-' }}@if($owner?->phone) · ĐT {{ $owner->phone }}@endif</p>
+    <p class="iv-p"><b>Chủ trọ:</b> {{ $landlord['full_name'] ?? '-' }}@if(!empty($landlord['phone'])) · ĐT {{ $landlord['phone'] }}@endif</p>
+    <p class="iv-p"><b>Tính tiền:</b> {{ $invoice->period_start->format('d/m/Y') }} - {{ $invoice->period_end->format('d/m/Y') }} · <b>Hạn nộp:</b> {{ $invoice->due_date->format('d/m/Y') }}</p>
 
     <table class="iv-table">
         @foreach($invoice->items as $item)

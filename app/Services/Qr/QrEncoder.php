@@ -5,7 +5,7 @@ namespace App\Services\Qr;
 use App\Exceptions\BusinessException;
 
 /**
- * Bộ mã hóa QR tối giản, tự viết để không thêm package: chế độ byte, mức sửa lỗi M, phiên bản 1–10 (tối đa 213 byte).
+ * Bộ mã hóa QR tối giản, tự viết để không thêm package: chế độ byte, mức sửa lỗi M, phiên bản 1-10 (tối đa 213 byte).
  * Đủ cho chuỗi VietQR (~140 byte). Cần nhiều hơn thì thay bằng thư viện QR đầy đủ.
  */
 class QrEncoder
@@ -169,7 +169,7 @@ class QrEncoder
     }
 
     /**
-     * Chia khối, tính byte sửa lỗi Reed–Solomon rồi xen kẽ theo chuẩn.
+     * Chia khối, tính byte sửa lỗi Reed-Solomon rồi xen kẽ theo chuẩn.
      *
      * @param array<int, int> $codewords
      * @param int $version

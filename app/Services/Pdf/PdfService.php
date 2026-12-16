@@ -11,7 +11,7 @@ use Mpdf\Output\Destination;
  */
 class PdfService
 {
-    /** Font-key của mPDF; Word / trình duyệt không hiểu key này nên view nhận tên font qua biến. */
+    /** Font-key của mPDF, Word / trình duyệt không hiểu key này nên view nhận tên font qua biến. */
     public const FONT = 'freeserif';
 
     /**

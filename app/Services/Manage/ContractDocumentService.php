@@ -394,7 +394,7 @@ class ContractDocumentService extends BaseService
             'property_address' => $room->property->address,
             'room_name' => $room->name,
             'room_area' => $room->area,
-            // Phòng không giới hạn số người; điều khoản 1.2 của văn bản mặc định theo số người đang ở, admin sửa nếu cần.
+            // Phòng không giới hạn số người, điều khoản 1.2 của văn bản mặc định theo số người đang ở, admin sửa nếu cần.
             'max_occupants' => $residents->count(),
             'equipment_items' => $room->furniture ?? [],
             'rent' => (int) $room->base_rent
@@ -499,7 +499,7 @@ class ContractDocumentService extends BaseService
      */
     private function fileName(ContractDocument $document, string $extension): string
     {
-        // Tên file ASCII cho header Content-Disposition; "/" trong số HĐ đổi thành "-" để số không dính liền.
+        // Tên file ASCII cho header Content-Disposition, "/" trong số HĐ đổi thành "-" để số không dính liền.
         return 'hop-dong-thue-phong-'.Str::slug(str_replace('/', '-', $document->room_name.'-'.$document->code)).'.'.$extension;
     }
 }

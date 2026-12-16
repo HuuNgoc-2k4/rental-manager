@@ -71,7 +71,7 @@ class PaymentService extends BaseService
     }
 
     /**
-     * Ghi biên lai trên phiếu thu ĐÃ KHÓA dòng (gọi trong transaction của người gọi; tất toán cọc cũng dùng đường này).
+     * Ghi biên lai trên phiếu thu ĐÃ KHÓA dòng (gọi trong transaction của người gọi, tất toán cọc cũng dùng đường này).
      *
      * @param Invoice $locked
      * @param int $amount

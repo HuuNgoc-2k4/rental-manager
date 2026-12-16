@@ -1,6 +1,6 @@
 {{--
-    Toàn văn hợp đồng thuê phòng — dùng chung cho trang xem (admin / hộ thuê), PDF (mPDF) và Word (.doc).
-    Chỉ dùng selector class đơn (mPDF hỗ trợ kém selector lồng; trong app class thắng preflight của Tailwind).
+    Toàn văn hợp đồng thuê phòng, dùng chung cho trang xem (admin / hộ thuê), PDF (mPDF) và Word (.doc).
+    Chỉ dùng selector class đơn (mPDF hỗ trợ kém selector lồng, trong app class thắng preflight của Tailwind).
     Kích thước theo em, gốc là $fontSize.
 
     @param \App\Models\ContractDocument $document
@@ -52,8 +52,8 @@
     <p class="cd-title">HỢP ĐỒNG THUÊ PHÒNG Ở</p>
     <p class="cd-code">Số: {{ $document->code }}</p>
 
-    <p class="cd-basis">- Căn cứ Bộ luật Dân sự số 91/2015/QH13 ngày 24 tháng 11 năm 2015;</p>
-    <p class="cd-basis">- Căn cứ Luật Nhà ở số 27/2023/QH15 ngày 27 tháng 11 năm 2023;</p>
+    <p class="cd-basis">- Căn cứ Bộ luật Dân sự số 91/2015/QH13 ngày 24 tháng 11 năm 2015.</p>
+    <p class="cd-basis">- Căn cứ Luật Nhà ở số 27/2023/QH15 ngày 27 tháng 11 năm 2023.</p>
     <p class="cd-basis">- Căn cứ nhu cầu và khả năng thực tế của các bên.</p>
 
     <p class="cd-p" style="margin-top: 0.8em;">
@@ -100,7 +100,7 @@
     <p class="cd-p">1.2. Số người ở tối đa: {{ $document->max_occupants }} người. Bên B không được cho thêm người ở khi chưa được Bên A đồng ý.</p>
     @php $items = $document->equipment_items ?? []; @endphp
     @if($items)
-        <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng, theo hiện trạng ghi dưới đây{{ filled($document->equipment) ? '; ghi chú thêm: '.$document->equipment : '' }}:</p>
+        <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng, theo hiện trạng ghi dưới đây{{ filled($document->equipment) ? ', ghi chú thêm: '.$document->equipment : '' }}:</p>
         <div class="cd-scroll">
             <table class="cd-table">
                 <tr>

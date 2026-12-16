@@ -18,7 +18,7 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /** SĐT Việt Nam: 10 số bắt đầu bằng 0 — dùng chung cho mọi validator có field phone. */
+    /** SĐT Việt Nam: 10 số bắt đầu bằng 0, dùng chung cho mọi validator có field phone. */
     public const PHONE_REGEX = '/^0\\d{9}$/';
 
     /**

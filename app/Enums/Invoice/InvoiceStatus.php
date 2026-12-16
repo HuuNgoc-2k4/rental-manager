@@ -3,7 +3,7 @@
 namespace App\Enums\Invoice;
 
 /**
- * Trạng thái phiếu thu kỳ: nháp (còn sửa) → đã chốt → đã thu đủ; hủy khi lập sai. "Thu một phần" suy từ paid_amount.
+ * Trạng thái phiếu thu kỳ: nháp (còn sửa) → đã chốt → đã thu đủ, hủy khi lập sai. "Thu một phần" suy từ paid_amount.
  */
 enum InvoiceStatus: string
 {

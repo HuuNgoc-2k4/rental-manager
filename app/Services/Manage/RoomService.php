@@ -271,7 +271,7 @@ class RoomService extends BaseService
     }
 
     /**
-     * Sửa tại chỗ đồng hồ đang dùng (đổi số chữ số / chỉ số đầu); phòng chưa có thì tạo mới.
+     * Sửa tại chỗ đồng hồ đang dùng (đổi số chữ số / chỉ số đầu), phòng chưa có thì tạo mới.
      *
      * @param Room $room
      * @param string $type

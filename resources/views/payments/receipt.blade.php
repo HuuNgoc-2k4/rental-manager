@@ -29,8 +29,8 @@
     <p class="rc-title">BIÊN LAI</p>
     <p class="rc-sub">Số {{ $payment->code }} · ngày {{ $payment->paid_at->format('d/m/Y') }}</p>
 
-    <p class="rc-p"><b>Người nộp tiền:</b> {{ $owner?->full_name ?? '—' }} (phòng {{ $invoice->room->name }}, {{ $invoice->room->property->name }})</p>
-    <p class="rc-p"><b>Lý do:</b> Thanh toán phiếu thu {{ $invoice->code }} (kỳ {{ $invoice->periodLabel() }})@if($payment->note) — {{ $payment->note }}@endif</p>
+    <p class="rc-p"><b>Người nộp tiền:</b> {{ $owner?->full_name ?? '-' }} (phòng {{ $invoice->room->name }}, {{ $invoice->room->property->name }})</p>
+    <p class="rc-p"><b>Lý do:</b> Thanh toán phiếu thu {{ $invoice->code }} (kỳ {{ $invoice->periodLabel() }})@if($payment->note), {{ $payment->note }}@endif</p>
     <p class="rc-p"><b>Số tiền:</b> {{ $vnd($payment->amount) }} đồng</p>
     <p class="rc-p"><i>Bằng chữ: {{ \App\Models\ContractDocument::amountInWords($payment->amount) }}.</i></p>
     <p class="rc-p"><b>Hình thức:</b> {{ \App\Enums\Payment\PaymentMethod::tryFrom($payment->method)?->label() }}</p>

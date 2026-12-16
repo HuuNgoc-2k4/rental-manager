@@ -91,7 +91,7 @@ class UserService extends BaseService
     }
 
     /**
-     * Đổi trạng thái tài khoản — duyệt chủ hộ mới đăng ký, khóa hoặc mở lại tài khoản.
+     * Đổi trạng thái tài khoản, duyệt chủ hộ mới đăng ký, khóa hoặc mở lại tài khoản.
      *
      * @param User $user
      * @param string $status
@@ -116,7 +116,7 @@ class UserService extends BaseService
     }
 
     /**
-     * Không cho tự khóa mình hoặc hạ vai trò admin cuối cùng — mất đường vào hệ thống.
+     * Không cho tự khóa mình hoặc hạ vai trò admin cuối cùng, mất đường vào hệ thống.
      *
      * @param User $user
      * @param string $newRole

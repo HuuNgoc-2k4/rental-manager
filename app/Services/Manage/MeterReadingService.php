@@ -18,12 +18,12 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Chốt chỉ số điện / nước theo kỳ (tháng). Mỗi đồng hồ một dòng mỗi kỳ; chỉ số phải khớp số chữ số khai báo,
+ * Chốt chỉ số điện / nước theo kỳ (tháng). Mỗi đồng hồ một dòng mỗi kỳ, chỉ số phải khớp số chữ số khai báo,
  * không nhỏ hơn kỳ trước (đồng hồ quay về 0 thì phải khai báo "thay đồng hồ"), và chỉ sửa được kỳ mới nhất của đồng hồ.
  */
 class MeterReadingService extends BaseService
 {
-    /** Chỉ số lưu 3 chữ số thập phân; so sánh bằng số nguyên "phần nghìn" để tránh sai số float. */
+    /** Chỉ số lưu 3 chữ số thập phân, so sánh bằng số nguyên "phần nghìn" để tránh sai số float. */
     const SCALE = 1000;
 
     const MAX_DECIMAL_DIGITS = 3;
@@ -88,7 +88,7 @@ class MeterReadingService extends BaseService
                         'type' => MeterType::from($meter->type),
                         'previous' => $previous ? $previous->reading : (float) $meter->initial_reading,
                         'reading' => $current,
-                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch; đã chốt phiếu thu kỳ này cũng khóa.
+                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch, đã chốt phiếu thu kỳ này cũng khóa.
                         'locked' => ($latestPeriods->get($meter->id) ?? $period) > $period || in_array($room->id, $billedRoomIds, true)
                     ];
                 })->all()
@@ -97,7 +97,7 @@ class MeterReadingService extends BaseService
     }
 
     /**
-     * Chốt số các đồng hồ của một phòng trong một kỳ; dòng bỏ trống thì bỏ qua.
+     * Chốt số các đồng hồ của một phòng trong một kỳ, dòng bỏ trống thì bỏ qua.
      *
      * @param Room $room
      * @param string $period YYYY-MM

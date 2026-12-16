@@ -37,7 +37,7 @@ class RoomValidator
      */
     public function updateValidator(array $input, Room $room)
     {
-        // Form sửa luôn gửi đủ đồng hồ; field vắng mặt (gọi tay) thì bỏ qua, không bắt buộc.
+        // Form sửa luôn gửi đủ đồng hồ, field vắng mặt (gọi tay) thì bỏ qua, không bắt buộc.
         $meterRules = array_map(fn (array $rule) => ['sometimes', ...$rule], $this->meterRules());
         $rules = $this->roomRules(Rule::unique('rooms', 'name')->where('property_id', $room->property_id)->ignore($room->id)) + $meterRules;
 
@@ -74,7 +74,7 @@ class RoomValidator
     }
 
     /**
-     * Chủ nhà chỉ đặt tay được Vacant <-> Maintenance; Occupied do service hợp đồng quyết định.
+     * Chủ nhà chỉ đặt tay được Vacant <-> Maintenance, Occupied do service hợp đồng quyết định.
      *
      * @param array $input
      * @return \Illuminate\Validation\Validator

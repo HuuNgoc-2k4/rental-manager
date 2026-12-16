@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Log;
 
 /**
  * Cổng chủ hộ / thành viên. Hộ hiện tại LUÔN suy ra từ user đăng nhập (findLiveLinkForUser),
- * không method nào nhận contract_id từ request — đây là rào chặn IDOR giữa các phòng.
+ * không method nào nhận contract_id từ request, đây là rào chặn IDOR giữa các phòng.
  */
 class HouseholdService extends BaseService
 {
@@ -56,7 +56,7 @@ class HouseholdService extends BaseService
     }
 
     /**
-     * Dữ liệu trang "Phòng của tôi"; null nếu user chưa thuộc phòng nào.
+     * Dữ liệu trang "Phòng của tôi", null nếu user chưa thuộc phòng nào.
      *
      * @param User $user
      * @return array{link: ContractTenant, contract: Contract, room: Room, links: Collection, isOwner: bool}|null

@@ -16,11 +16,11 @@
 @endphp
 
 @section('title', 'Hợp đồng phòng '.$document->room_name)
-@section('subtitle', 'Số '.$document->code.' · Bên thuê: '.($document->tenant['full_name'] ?? '—'))
+@section('subtitle', 'Số '.$document->code.' · Bên thuê: '.($document->tenant['full_name'] ?? 'Chưa có'))
 
 @section('content')
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-        {{-- Trạng thái + thao tác: lên đầu trên mobile, cột phải trên desktop --}}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
+        {{-- Trạng thái và thao tác: lên đầu trên mobile, cột phải trên desktop --}}
         <div class="space-y-4 lg:order-2 lg:sticky lg:top-0">
             <div class="card p-4 sm:p-5 space-y-4">
                 <div class="flex items-center justify-between gap-3">
@@ -29,35 +29,26 @@
                 </div>
 
                 @if($status === \App\Enums\Contract\ContractDocumentStatus::Rejected && $document->reject_reason)
-                    <div class="rounded-xl bg-rose-50 border border-rose-100 p-3">
-                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-widest">Chủ hộ yêu cầu sửa</p>
-                        <p class="text-sm font-medium text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
+                    <div class="rounded-lg bg-rose-50 border border-rose-100 p-3">
+                        <p class="text-xs font-semibold text-rose-700">Chủ hộ yêu cầu sửa</p>
+                        <p class="text-sm text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
                     </div>
                 @elseif($status === \App\Enums\Contract\ContractDocumentStatus::Pending)
-                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-amber-50 p-3 flex gap-2 break-words">
-                        <i data-lucide="hourglass" class="w-4 h-4 shrink-0 text-amber-500"></i>
-                        Đang chờ chủ hộ xem và duyệt. Nếu sửa lúc này, hợp đồng về bản nháp và phải gửi lại.
-                    </p>
+                    <p class="text-sm text-amber-700 rounded-lg bg-amber-50 p-3 break-words">Chờ chủ hộ duyệt. Sửa lúc này sẽ đưa hợp đồng về bản nháp.</p>
                 @elseif($status === \App\Enums\Contract\ContractDocumentStatus::Approved)
-                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-emerald-50 p-3 flex gap-2 break-words">
-                        <i data-lucide="lock" class="w-4 h-4 shrink-0 text-emerald-600"></i>
-                        Chủ hộ đã duyệt, hợp đồng đã khóa. Thành viên trong phòng xem được bản này.
-                    </p>
+                    <p class="text-sm text-emerald-700 rounded-lg bg-emerald-50 p-3 break-words">Đã duyệt và khóa. Thành viên trong phòng xem được bản này.</p>
                 @endif
 
-                <ul class="space-y-2">
+                <ul class="space-y-1.5 text-sm text-slate-500">
                     @foreach($timeline as [$icon, $label, $time])
-                        <li class="flex items-center gap-2 text-xs font-semibold text-slate-500">
-                            <i data-lucide="{{ $icon }}" class="w-4 h-4 text-slate-300 shrink-0"></i>
-                            <span class="min-w-0 break-words">{{ $label }} <b class="text-slate-700">{{ $time->format('H:i d/m/Y') }}</b></span>
-                        </li>
+                        <li class="break-words">{{ $label }} <b class="text-slate-700">{{ $time->format('H:i d/m/Y') }}</b></li>
                     @endforeach
                 </ul>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
                     @if($document->isApproved())
                         <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-primary"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
-                        <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-soft"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
+                        <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
                     @else
                         @if($canSubmit)
                             <button type="button" class="btn btn-primary"
@@ -65,7 +56,7 @@
                                 <i data-lucide="send" class="w-4 h-4"></i> Gửi chủ hộ duyệt
                             </button>
                         @endif
-                        <a href="{{ route('manage.contracts.documents.edit', $document) }}" class="btn btn-soft"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
+                        <a href="{{ route('manage.contracts.documents.edit', $document) }}" class="btn btn-outline"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
                         <button type="button" class="btn btn-outline"
                                 onclick="window.confirmSubmit('document-refresh-form', { title: 'Cập nhật theo hồ sơ?', html: '<p class=&quot;text-sm text-slate-600 break-words&quot;>Lấy lại Bên B, người ở cùng và thông tin phòng từ dữ liệu hiện tại. Giá, dịch vụ và điều khoản bạn đã sửa được giữ nguyên.</p>', confirmText: 'Cập nhật' })">
                             <i data-lucide="refresh-cw" class="w-4 h-4"></i> Cập nhật theo hồ sơ

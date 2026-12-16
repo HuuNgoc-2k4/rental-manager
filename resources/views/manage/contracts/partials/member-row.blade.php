@@ -4,7 +4,7 @@
     @param int|string $index
     @param array $member
 --}}
-<div data-row class="rounded-2xl border-2 border-slate-100 p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-3 items-end">
+<div data-row class="rounded-lg border border-slate-200 p-3 sm:p-4 grid grid-cols-1 sm:grid-cols-[2fr_1fr_1fr_1fr_auto] gap-3 items-end">
     <div>
         <label for="member-{{ $index }}-name" class="form-label">Họ và tên</label>
         <input type="text" id="member-{{ $index }}-name" name="members[{{ $index }}][full_name]" required maxlength="255" value="{{ $member['full_name'] ?? '' }}" class="form-input">

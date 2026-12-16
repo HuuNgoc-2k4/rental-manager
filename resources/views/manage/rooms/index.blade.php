@@ -1,20 +1,13 @@
 @extends('layouts.app')
 
 @section('title', 'Phòng trọ')
-@section('subtitle', 'Tất cả phòng theo khu. Bấm vào phòng để xem chi tiết, hộ đang thuê và hợp đồng.')
 
 @php
-    // Giao diện theo trạng thái phòng: [chấm màu, ô icon, icon, nhãn trạng thái]
-    $statusTheme = [
-        'vacant' => ['bg-emerald-400', 'bg-emerald-50 text-emerald-600', 'door-open', 'bg-emerald-50 text-emerald-700'],
-        'occupied' => ['bg-indigo-500', 'bg-indigo-50 text-indigo-600', 'users', 'bg-indigo-50 text-indigo-700'],
-        'maintenance' => ['bg-amber-400', 'bg-amber-50 text-amber-600', 'wrench', 'bg-amber-50 text-amber-700']
-    ];
-    // Mỗi phòng một dòng: dưới xl 3 cột (phòng | người thuê + thông tin | giá), từ xl tách thành 9 cột
-    $rowGrid = 'grid-cols-[4.5rem_minmax(0,1fr)_auto] xl:grid-cols-[4.5rem_7rem_4.5rem_6rem_minmax(0,1fr)_4.5rem_6rem_6.5rem_6.5rem]';
-    $furnitureTone = ['broken' => 'bg-rose-50 text-rose-700', 'worn' => 'bg-amber-50 text-amber-700'];
+    // Chấm màu theo trạng thái phòng
+    $statusDot = ['vacant' => 'bg-emerald-400', 'occupied' => 'bg-indigo-500', 'maintenance' => 'bg-amber-400'];
     $allRooms = $roomsByProperty->flatten();
     $statusCounts = $allRooms->countBy('status');
+    $chipBase = 'inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-full text-sm font-semibold whitespace-nowrap transition-colors';
 @endphp
 
 @section('page_actions')
@@ -25,150 +18,95 @@
 
 @section('content')
     @if($properties->isEmpty())
-        <div class="card p-10 text-center">
-            <div class="w-16 h-16 rounded-3xl bg-indigo-50 flex items-center justify-center mx-auto mb-4">
-                <i data-lucide="building-2" class="w-8 h-8 text-indigo-500"></i>
-            </div>
-            <p class="text-base font-bold text-slate-800">Chưa có khu trọ nào</p>
-            <p class="text-sm text-slate-500 font-medium mt-1">Thêm khu (toà nhà) trước, rồi khai báo phòng trong khu.</p>
-            <button type="button" onclick="window.openPropertyModal()" class="btn btn-primary mt-6"><i data-lucide="plus" class="w-4 h-4"></i> Thêm khu đầu tiên</button>
+        <div class="card">
+            @include('partials.empty-state', ['icon' => 'building-2', 'title' => 'Chưa có khu trọ nào', 'text' => 'Thêm khu trước, rồi thêm phòng vào khu.'])
+            <div class="px-5 pb-8 text-center"><button type="button" onclick="window.openPropertyModal()" class="btn btn-primary"><i data-lucide="plus" class="w-4 h-4"></i> Thêm khu đầu tiên</button></div>
         </div>
     @else
-        {{-- Lọc theo trạng thái: bấm thẻ để chỉ hiện phòng trạng thái đó --}}
-        <div class="grid grid-cols-4 gap-2 sm:gap-3 mb-4">
-            <button type="button" data-room-filter="" onclick="window.filterRooms({ status: '' })"
-                    class="room-filter card p-2.5 sm:p-4 text-center lg:text-left min-h-[44px] transition-all ring-2 ring-indigo-500">
-                <p class="section-label text-[10px] sm:text-[11px] tracking-wide lg:tracking-widest">Tất cả</p>
-                <p class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">{{ $allRooms->count() }}</p>
-            </button>
-            @foreach($statuses as $st)
-                <button type="button" data-room-filter="{{ $st->value }}" onclick="window.filterRooms({ status: '{{ $st->value }}' })"
-                        class="room-filter card p-2.5 sm:p-4 text-center lg:text-left min-h-[44px] transition-all hover:border-slate-300">
-                    <div class="flex items-center justify-center lg:justify-between gap-2">
-                        <p class="section-label text-[10px] sm:text-[11px] tracking-wide lg:tracking-widest break-words min-w-0">{{ $st->label() }}</p>
-                        <span class="hidden lg:flex w-8 h-8 rounded-lg items-center justify-center shrink-0 {{ $statusTheme[$st->value][1] }}">
-                            <i data-lucide="{{ $statusTheme[$st->value][2] }}" class="w-4 h-4"></i>
-                        </span>
-                    </div>
-                    <p class="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">{{ $statusCounts[$st->value] ?? 0 }}</p>
-                </button>
-            @endforeach
-        </div>
-
-        {{-- Lọc theo khu — chỉ khi có từ 2 khu, cuộn ngang trên mobile --}}
-        @if($properties->count() > 1)
-            <div class="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto mb-6">
-                <div class="flex gap-2 w-max">
-                    <button type="button" data-property-filter="" onclick="window.filterRooms({ property: '' })"
-                            class="property-filter inline-flex items-center min-h-[40px] px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all bg-slate-900 text-white">Tất cả khu</button>
+        {{-- Lọc: trạng thái và khu, cuộn ngang trên mobile --}}
+        <div class="-mx-4 sm:mx-0 px-4 sm:px-0 overflow-x-auto mb-4">
+            <div class="flex items-center gap-2 w-max">
+                <button type="button" data-room-filter="" onclick="window.filterRooms({ status: '' })" class="room-filter {{ $chipBase }}">Tất cả <span class="tabular-nums opacity-70">{{ $allRooms->count() }}</span></button>
+                @foreach($statuses as $st)
+                    <button type="button" data-room-filter="{{ $st->value }}" onclick="window.filterRooms({ status: '{{ $st->value }}' })" class="room-filter {{ $chipBase }}">
+                        <span class="w-2 h-2 rounded-full {{ $statusDot[$st->value] ?? 'bg-slate-300' }}"></span>{{ $st->label() }} <span class="tabular-nums opacity-70">{{ $statusCounts[$st->value] ?? 0 }}</span>
+                    </button>
+                @endforeach
+                @if($properties->count() > 1)
+                    <span class="w-px h-6 bg-slate-200 mx-1"></span>
+                    <button type="button" data-property-filter="" onclick="window.filterRooms({ property: '' })" class="property-filter {{ $chipBase }}">Mọi khu</button>
                     @foreach($properties as $property)
-                        <button type="button" data-property-filter="{{ $property->id }}" onclick="window.filterRooms({ property: '{{ $property->id }}' })"
-                                class="property-filter inline-flex items-center min-h-[40px] px-4 rounded-full text-xs font-bold whitespace-nowrap transition-all bg-white border border-slate-200 text-slate-500 hover:bg-slate-100">{{ $property->name }}</button>
+                        <button type="button" data-property-filter="{{ $property->id }}" onclick="window.filterRooms({ property: '{{ $property->id }}' })" class="property-filter {{ $chipBase }}">{{ $property->name }}</button>
                     @endforeach
-                </div>
+                @endif
             </div>
-        @endif
+        </div>
 
         @foreach($properties as $property)
             @php
                 $propertyRooms = $roomsByProperty->get($property->id, collect());
                 $editData = ['id' => $property->id, 'name' => $property->name, 'address' => $property->address, 'note' => $property->note];
             @endphp
-            <section id="property-{{ $property->id }}" class="card overflow-hidden mb-6 scroll-mt-4" data-property="{{ $property->id }}">
-                {{-- Đầu khu: tên, địa chỉ, số phòng đang thuê + thao tác khu --}}
-                <div class="p-4 flex flex-col sm:flex-row sm:items-center gap-3 border-b border-slate-100">
-                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                        <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white flex items-center justify-center shrink-0">
-                            <i data-lucide="building-2" class="w-5 h-5"></i>
-                        </span>
-                        <div class="min-w-0">
-                            <p class="text-base font-bold text-slate-900 break-words">
-                                {{ $property->name }}
-                                <span class="ml-1 text-[11px] font-bold text-slate-400 whitespace-nowrap">{{ $property->occupied_rooms_count }}/{{ $property->rooms_count }} phòng đang thuê</span>
-                            </p>
-                            <p class="text-xs text-slate-500 font-medium mt-0.5 break-words flex items-start gap-1">
-                                <i data-lucide="map-pin" class="w-3.5 h-3.5 shrink-0 mt-px text-slate-400"></i>{{ $property->address }}
-                            </p>
-                        </div>
+            <section id="property-{{ $property->id }}" class="card overflow-hidden mb-4 scroll-mt-4" data-property="{{ $property->id }}">
+                <div class="p-4 flex items-center gap-3 border-b border-slate-100">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold text-slate-900 break-words">{{ $property->name }} <span class="text-sm font-semibold text-slate-500 whitespace-nowrap">{{ $property->occupied_rooms_count }}/{{ $property->rooms_count }} đang thuê</span></p>
+                        <p class="text-xs text-slate-500 break-words">{{ $property->address }}</p>
                     </div>
-                    <div class="flex gap-2 shrink-0">
-                        <button type="button" onclick="window.openRoomCreateModal({{ $property->id }}, @js($property->name))" class="btn btn-soft flex-1 sm:flex-none">
-                            <i data-lucide="plus" class="w-4 h-4"></i> Thêm phòng
-                        </button>
-                        <button type="button" aria-label="Sửa khu" onclick="window.openPropertyModal(@js($editData))"
-                                class="btn-icon bg-white border-2 border-slate-100 text-slate-400 hover:text-indigo-600 hover:border-indigo-100">
-                            <i data-lucide="pencil" class="w-4 h-4"></i>
-                        </button>
-                        <button type="button" aria-label="Xóa khu" onclick="window.deleteProperty({{ $property->id }}, @js($property->name))"
-                                class="btn-icon bg-white border-2 border-slate-100 text-slate-400 hover:text-rose-500 hover:border-rose-100">
-                            <i data-lucide="trash-2" class="w-4 h-4"></i>
-                        </button>
+                    <div class="flex gap-1 shrink-0">
+                        <button type="button" onclick="window.openRoomCreateModal({{ $property->id }}, @js($property->name))" class="btn btn-soft px-3"><i data-lucide="plus" class="w-4 h-4"></i><span class="hidden sm:inline">Thêm phòng</span><span class="sm:hidden sr-only">Thêm phòng</span></button>
+                        <button type="button" aria-label="Sửa khu" onclick="window.openPropertyModal(@js($editData))" class="btn-icon text-slate-400 hover:text-indigo-600 hover:bg-slate-50"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                        <button type="button" aria-label="Xóa khu" onclick="window.deleteProperty({{ $property->id }}, @js($property->name))" class="btn-icon text-slate-400 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                 </div>
 
                 @if($propertyRooms->isNotEmpty())
-                    {{-- Tên cột: chỉ từ xl, mobile đã có đủ thông tin ngay trong dòng --}}
-                    <div class="hidden xl:grid {{ $rowGrid }} gap-x-2 px-4 py-2 bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-                        <span>Phòng</span><span>Loại phòng</span><span>Diện tích</span><span>Trạng thái</span><span>Người thuê</span><span>Người ở</span><span>Hợp đồng</span><span>Nội thất</span><span class="text-right">Giá thuê</span>
-                    </div>
                     <div class="divide-y divide-slate-100">
                         @foreach($propertyRooms as $room)
                             @php
-                                $theme = $statusTheme[$room->status] ?? $statusTheme['vacant'];
                                 $statusLabel = \App\Enums\Property\RoomStatus::tryFrom($room->status)?->label();
                                 $contract = $room->activeContract;
                                 $residents = $contract?->residents ?? collect();
                                 $ownerName = $residents->firstWhere('is_primary', true)?->tenant?->full_name;
                                 $documentStatus = $contract?->document ? \App\Enums\Contract\ContractDocumentStatus::tryFrom($contract->document->status) : null;
-                                $documentText = $contract ? ($documentStatus?->label() ?? 'Chưa lập') : '—';
-                                $documentClass = $contract && !$documentStatus ? 'text-amber-600' : 'text-slate-500';
                                 $furniture = collect($room->furniture ?? []);
                                 $brokenCount = $furniture->where('condition', 'broken')->count();
                                 $areaText = $room->area ? str_replace('.', ',', (string) (float) $room->area).' m²' : null;
+                                // Dòng phụ: chỉ những mục có dữ liệu
+                                $meta = array_filter([
+                                    $room->room_type,
+                                    $areaText,
+                                    $contract ? $residents->count().' người' : null,
+                                    $furniture->isNotEmpty() ? $furniture->count().' món' : null
+                                ]);
                             @endphp
                             <a href="{{ route('manage.rooms.show', $room) }}" data-room-status="{{ $room->status }}"
-                               class="grid {{ $rowGrid }} items-center gap-x-3 xl:gap-x-2 px-3 xl:px-4 py-2.5 min-h-[52px] hover:bg-slate-50 transition-colors">
-                                <span class="flex items-center gap-2 min-w-0">
-                                    <span class="w-2 h-2 rounded-full shrink-0 {{ $theme[0] }}"></span>
-                                    <span class="text-sm font-bold text-slate-900 break-words min-w-0">{{ $room->name }}</span>
-                                    @if($overdue = $overdueRooms[$room->id] ?? null)
-                                        <span class="badge bg-rose-50 text-rose-700 ring-rose-600/20 !px-2 !py-0.5" title="Nợ quá hạn {{ number_format($overdue['remaining'], 0, ',', '.') }} đ">Nợ {{ $overdue['days'] }}n</span>
-                                    @endif
-                                </span>
-                                <span class="hidden xl:block min-w-0 text-xs font-semibold break-words {{ $room->room_type ? 'text-slate-600' : 'text-slate-300' }}">{{ $room->room_type ?: '—' }}</span>
-                                <span class="hidden xl:block text-xs font-semibold tabular-nums whitespace-nowrap {{ $areaText ? 'text-slate-600' : 'text-slate-300' }}">{{ $areaText ?? '—' }}</span>
-
-                                <span class="xl:hidden min-w-0">
-                                    <span class="block text-sm font-semibold break-words {{ $ownerName ? 'text-slate-800' : 'text-slate-400' }}">{{ $ownerName ?? $statusLabel }}</span>
-                                    <span class="block text-[11px] font-semibold text-slate-400 break-words">
-                                        {{ $areaText }}@if($contract){{ $areaText ? ' · ' : '' }}{{ $residents->count() }} người · HĐ <span class="{{ $documentClass }}">{{ mb_strtolower($documentText) }}</span>@endif
-                                        @if($brokenCount){{ $areaText || $contract ? '· ' : '' }}<span class="text-rose-600">{{ $brokenCount }} đồ hỏng</span>@endif
+                               class="flex items-center gap-3 px-4 py-3 min-h-[56px] hover:bg-slate-50 transition-colors">
+                                <span class="w-2 h-2 rounded-full shrink-0 {{ $statusDot[$room->status] ?? 'bg-slate-300' }}" title="{{ $statusLabel }}"></span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex items-center gap-2 flex-wrap">
+                                        <span class="text-sm font-bold text-slate-900 break-words">{{ $room->name }}</span>
+                                        <span class="text-sm break-words {{ $ownerName ? 'font-semibold text-slate-700' : 'text-slate-500' }}">{{ $ownerName ?? $statusLabel }}</span>
+                                        @if($overdue = $overdueRooms[$room->id] ?? null)
+                                            <span class="badge bg-rose-50 text-rose-700 ring-rose-600/20" title="Nợ quá hạn {{ number_format($overdue['remaining'], 0, ',', '.') }} đ">Nợ {{ $overdue['days'] }} ngày</span>
+                                        @endif
+                                        @if($contract && !$documentStatus)<span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chưa lập HĐ</span>@endif
                                     </span>
-                                </span>
-
-                                <span class="hidden xl:inline-flex w-max px-2 py-0.5 rounded-md text-[11px] font-bold {{ $theme[3] }}">{{ $statusLabel }}</span>
-                                <span class="hidden xl:block min-w-0 text-sm font-semibold break-words {{ $ownerName ? 'text-slate-800' : 'text-slate-300' }}">{{ $ownerName ?? '—' }}</span>
-                                <span class="hidden xl:block text-sm font-semibold text-slate-600 tabular-nums">{{ $contract ? $residents->count().' người' : '' }}</span>
-                                <span class="hidden xl:block text-xs font-bold {{ $documentClass }}">{{ $documentText }}</span>
-                                <span class="hidden xl:flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-                                    @if($furniture->isEmpty())
-                                        <span class="text-slate-300">—</span>
-                                    @else
-                                        {{ $furniture->count() }} món
-                                        @if($brokenCount)<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold {{ $furnitureTone['broken'] }}">{{ $brokenCount }} hỏng</span>@endif
+                                    @if($meta || $brokenCount)
+                                        <span class="block text-xs text-slate-500 break-words mt-0.5">{{ implode(' · ', $meta) }}@if($brokenCount) <span class="text-rose-600 font-semibold">{{ $meta ? '· ' : '' }}{{ $brokenCount }} hỏng</span>@endif</span>
                                     @endif
                                 </span>
-                                <span class="text-sm font-bold text-slate-800 whitespace-nowrap tabular-nums text-right">{{ number_format($room->base_rent, 0, ',', '.') }}đ</span>
+                                <span class="text-sm font-bold text-slate-800 whitespace-nowrap tabular-nums">{{ number_format($room->base_rent, 0, ',', '.') }}đ</span>
                             </a>
                         @endforeach
                     </div>
                 @else
-                    <p class="p-6 text-center text-sm font-semibold text-slate-400">Khu này chưa có phòng. Bấm "Thêm phòng" để khai báo phòng và đồng hồ điện nước.</p>
+                    <p class="p-6 text-center text-sm text-slate-500">Khu chưa có phòng.</p>
                 @endif
             </section>
         @endforeach
 
-        <div id="room-filter-empty" class="hidden card p-8 text-center text-sm font-semibold text-slate-400">Không có phòng nào khớp bộ lọc.</div>
+        <div id="room-filter-empty" class="hidden card p-8 text-center text-sm text-slate-500">Không có phòng nào khớp bộ lọc.</div>
     @endif
 
     <datalist id="room-type-options">
@@ -179,9 +117,9 @@
 
     {{-- Modal thêm / sửa khu --}}
     <div id="property-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('property-modal')"
-         class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
+         class="hidden fixed inset-0 z-50 bg-slate-900/40 opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
         <form id="property-form" method="POST" action="{{ route('manage.properties.store') }}" data-panel onsubmit="window.showGlobalLoading()"
-              class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-lg max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+              class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
             @csrf
             <input type="hidden" name="_method" value="POST" id="property-method">
             @include('partials.modal-header', ['modalId' => 'property-modal', 'icon' => 'building-2', 'title' => 'Thêm khu', 'titleId' => 'property-modal-title'])
@@ -208,9 +146,9 @@
 
     {{-- Modal thêm phòng --}}
     <div id="room-create-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('room-create-modal')"
-         class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
+         class="hidden fixed inset-0 z-50 bg-slate-900/40 opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
         <form id="room-create-form" method="POST" data-panel onsubmit="window.showGlobalLoading()"
-              class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-xl max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+              class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-xl max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
             @csrf
             @include('partials.modal-header', ['modalId' => 'room-create-modal', 'icon' => 'door-closed', 'title' => 'Thêm phòng', 'titleId' => 'room-create-title'])
             <div class="p-5 sm:p-6 space-y-4">
@@ -225,7 +163,7 @@
                     </div>
                     <div class="col-span-2">
                         <label for="new-type" class="form-label">Loại phòng</label>
-                        <input type="text" id="new-type" name="room_type" maxlength="50" list="room-type-options" value="{{ old('room_type') }}" placeholder="VD: Phòng đơn, Có gác lửng, Studio" class="form-input">
+                        <input type="text" id="new-type" name="room_type" maxlength="50" list="room-type-options" value="{{ old('room_type') }}" placeholder="VD: Phòng đơn, Studio" class="form-input">
                     </div>
                 </div>
                 <div>
@@ -253,21 +191,18 @@
     };
     const roomFilter = { status: '', property: '' };
 
-    /** Lọc theo trạng thái và/hoặc khu; ẩn khu không còn phòng nào khớp. */
+    const chipOn = ['bg-slate-900', 'text-white'];
+    const chipOff = ['bg-white', 'border', 'border-slate-300', 'text-slate-600', 'hover:bg-slate-50'];
+    const setChip = (btn, active) => {
+        chipOn.forEach(c => btn.classList.toggle(c, active));
+        chipOff.forEach(c => btn.classList.toggle(c, !active));
+    };
+
+    /** Lọc theo trạng thái và/hoặc khu, ẩn khu không còn phòng nào khớp. */
     window.filterRooms = function (change) {
         Object.assign(roomFilter, change);
-        document.querySelectorAll('.room-filter').forEach(btn => {
-            const active = btn.dataset.roomFilter === roomFilter.status;
-            btn.classList.toggle('ring-2', active);
-            btn.classList.toggle('ring-indigo-500', active);
-        });
-        document.querySelectorAll('.property-filter').forEach(btn => {
-            const active = btn.dataset.propertyFilter === roomFilter.property;
-            btn.classList.toggle('bg-slate-900', active);
-            btn.classList.toggle('text-white', active);
-            btn.classList.toggle('bg-white', !active);
-            btn.classList.toggle('border', !active);
-        });
+        document.querySelectorAll('.room-filter').forEach(btn => setChip(btn, btn.dataset.roomFilter === roomFilter.status));
+        document.querySelectorAll('.property-filter').forEach(btn => setChip(btn, btn.dataset.propertyFilter === roomFilter.property));
         let visibleTotal = 0;
         document.querySelectorAll('[data-property]').forEach(section => {
             const propertyMatch = !roomFilter.property || section.dataset.property === roomFilter.property;
@@ -277,12 +212,13 @@
                 row.classList.toggle('hidden', !show);
                 if (show) visibleInProperty++;
             });
-            // Chưa lọc trạng thái thì vẫn hiện khu trống để còn bấm "Thêm phòng"
+            // Chưa lọc trạng thái thì vẫn hiện khu trống để còn bấm Thêm phòng
             section.classList.toggle('hidden', !propertyMatch || (roomFilter.status !== '' && visibleInProperty === 0));
             visibleTotal += visibleInProperty;
         });
         document.getElementById('room-filter-empty')?.classList.toggle('hidden', visibleTotal > 0 || roomFilter.status === '');
     };
+    window.filterRooms({});
 
     /** Không truyền data = thêm mới; truyền data = sửa khu. */
     window.openPropertyModal = function (data = null) {

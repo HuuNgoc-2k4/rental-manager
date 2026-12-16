@@ -17,8 +17,8 @@
         ['permanent_address', 'Địa chỉ thường trú', 'text', 'sm:col-span-2']
     ];
     $parties = [
-        ['landlord', 'Bên A — bên cho thuê', 'building-2', 'Lần sau lập hợp đồng mới sẽ tự điền lại thông tin Bên A này.'],
-        ['tenant', 'Bên B — bên thuê (chủ hộ)', 'user-round', null]
+        ['landlord', 'Bên A, bên cho thuê', 'building-2', 'Lần sau lập hợp đồng mới sẽ tự điền lại thông tin Bên A này.'],
+        ['tenant', 'Bên B, bên thuê (chủ hộ)', 'user-round', null]
     ];
     $members = array_values(old('members', $document->members ?? []));
     $services = array_values(old('services', $document->services ?? []));
@@ -26,7 +26,7 @@
 @endphp
 
 @section('title', 'Sửa hợp đồng phòng '.$document->room_name)
-@section('subtitle', 'Thông tin đã điền sẵn từ hồ sơ khách và phòng. Lưu xong, hợp đồng về bản nháp và cần gửi chủ hộ duyệt lại.')
+@section('subtitle', 'Lưu xong, hợp đồng về bản nháp và cần gửi chủ hộ duyệt lại.')
 
 @section('page_actions')
     <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-secondary flex-1 sm:flex-none">Hủy</a>
@@ -35,12 +35,12 @@
 
 @section('content')
     <form id="document-form" method="POST" action="{{ route('manage.contracts.documents.update', $document) }}" onsubmit="window.showGlobalLoading()"
-          class="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-5 items-start">
+          class="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
         @csrf @method('PUT')
 
         {{-- Thông tin chung --}}
         <div class="card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center gap-2"><i data-lucide="file-signature" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Thông tin chung</p></div>
+            <h2 class="font-bold text-slate-900">Thông tin chung</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div>
                     <label for="doc-code" class="form-label">Số hợp đồng</label>
@@ -61,14 +61,14 @@
                 <div>
                     <label for="doc-end" class="form-label">Đến ngày</label>
                     <input type="date" id="doc-end" name="end_date" value="{{ $value('end_date', $document->end_date?->toDateString()) }}" class="form-input">
-                    <p class="text-[11px] text-slate-400 font-medium mt-1 ml-1">Để trống = không xác định thời hạn.</p>
+                    <p class="text-xs text-slate-500 mt-1">Để trống nếu không xác định thời hạn.</p>
                 </div>
             </div>
         </div>
 
         {{-- Phòng thuê --}}
         <div class="card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center gap-2"><i data-lucide="door-closed" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Phòng thuê</p></div>
+            <h2 class="font-bold text-slate-900">Phòng thuê</h2>
             <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
                 <div>
                     <label for="doc-room" class="form-label">Số phòng</label>
@@ -88,11 +88,11 @@
                 </div>
                 <div class="col-span-2 sm:col-span-3">
                     @if(!empty($document->equipment_items))
-                        <p class="form-label">Trang thiết bị bàn giao (chụp từ checklist phòng lúc lập hợp đồng)</p>
-                        <ul class="rounded-xl border border-slate-100 divide-y divide-slate-100 mb-3">
+                        <p class="form-label">Trang thiết bị bàn giao (chụp từ nội thất phòng)</p>
+                        <ul class="rounded-lg border border-slate-200 divide-y divide-slate-100 mb-3">
                             @foreach($document->equipment_items as $item)
-                                <li class="flex items-start justify-between gap-3 px-3 py-2 text-sm font-semibold text-slate-700">
-                                    <span class="min-w-0 break-words">{{ $item['name'] ?? '' }}@if(($item['quantity'] ?? 1) > 1) × {{ $item['quantity'] }}@endif @if(filled($item['note'] ?? null))<span class="text-slate-400 font-medium">· {{ $item['note'] }}</span>@endif</span>
+                                <li class="flex items-start justify-between gap-3 px-3 py-2 text-sm text-slate-700">
+                                    <span class="min-w-0 break-words">{{ $item['name'] ?? '' }}@if(($item['quantity'] ?? 1) > 1) × {{ $item['quantity'] }}@endif @if(filled($item['note'] ?? null))<span class="text-slate-500">· {{ $item['note'] }}</span>@endif</span>
                                     <span class="text-xs shrink-0 text-slate-500">{{ \App\Enums\Property\FurnitureCondition::tryFrom($item['condition'] ?? '')?->label() }}</span>
                                 </li>
                             @endforeach
@@ -107,9 +107,9 @@
         {{-- Bên A, Bên B --}}
         @foreach($parties as [$key, $heading, $icon, $hint])
             <div class="card p-4 sm:p-5 space-y-4">
-                <div class="flex items-center gap-2"><i data-lucide="{{ $icon }}" class="w-4 h-4 text-indigo-500"></i><p class="section-label">{{ $heading }}</p></div>
+                <h2 class="font-bold text-slate-900">{{ $heading }}</h2>
                 @if($hint)
-                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3 flex gap-2 break-words"><i data-lucide="info" class="w-4 h-4 shrink-0 text-slate-400"></i>{{ $hint }}</p>
+                    <p class="text-xs text-slate-500 break-words">{{ $hint }}</p>
                 @endif
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                     @foreach($partyFields as [$field, $label, $type, $span])
@@ -127,7 +127,7 @@
         {{-- Người ở cùng --}}
         <div class="card p-4 sm:p-5 space-y-4 xl:col-span-2">
             <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2"><i data-lucide="users-round" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Người ở cùng (thuộc Bên B)</p></div>
+                <h2 class="font-bold text-slate-900">Người ở cùng (thuộc Bên B)</h2>
                 <button type="button" onclick="window.addDocumentRow('member')" class="btn btn-soft px-4"><i data-lucide="plus" class="w-4 h-4"></i> Thêm</button>
             </div>
             <div id="member-rows" class="space-y-3">
@@ -135,19 +135,19 @@
                     @include('manage.contracts.partials.member-row', ['index' => $index, 'member' => $member])
                 @endforeach
             </div>
-            <p id="member-empty" class="{{ empty($members) ? '' : 'hidden' }} text-sm font-semibold text-slate-400 text-center py-4">Không có người ở cùng.</p>
+            <p id="member-empty" class="{{ empty($members) ? '' : 'hidden' }} text-sm text-slate-500 text-center py-4">Không có người ở cùng.</p>
         </div>
 
         {{-- Giá thuê và thanh toán --}}
         <div class="card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Giá thuê và thanh toán</p></div>
+            <h2 class="font-bold text-slate-900">Giá thuê và thanh toán</h2>
             <div class="grid grid-cols-2 gap-3 sm:gap-4">
                 @foreach([['rent', 'Giá thuê (đ/tháng)'], ['deposit', 'Tiền cọc (đ)'], ['electric_price', 'Giá điện (đ/kWh)'], ['water_price', 'Giá nước (đ/m³)']] as [$field, $label])
                     <div>
                         <label for="doc-{{ $field }}" class="form-label">{{ $label }}</label>
                         <input type="number" min="0" step="1" id="doc-{{ $field }}" name="{{ $field }}" required value="{{ $value($field, $document->{$field}) }}"
                                oninput="window.previewVnd(this)" class="form-input">
-                        <p class="text-[11px] text-slate-400 font-semibold mt-1 ml-1 tabular-nums" data-vnd-preview></p>
+                        <p class="text-xs text-slate-500 mt-1 tabular-nums" data-vnd-preview></p>
                     </div>
                 @endforeach
                 <div>
@@ -164,7 +164,7 @@
         {{-- Phí dịch vụ cố định --}}
         <div class="card p-4 sm:p-5 space-y-4">
             <div class="flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2"><i data-lucide="receipt-text" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Phí dịch vụ cố định</p></div>
+                <h2 class="font-bold text-slate-900">Phí dịch vụ cố định</h2>
                 <button type="button" onclick="window.addDocumentRow('service')" class="btn btn-soft px-4"><i data-lucide="plus" class="w-4 h-4"></i> Thêm</button>
             </div>
             <div id="service-rows" class="space-y-3">
@@ -172,14 +172,14 @@
                     @include('manage.contracts.partials.service-row', ['index' => $index, 'service' => $service])
                 @endforeach
             </div>
-            <p id="service-empty" class="{{ empty($services) ? '' : 'hidden' }} text-sm font-semibold text-slate-400 text-center py-4">Không có phí cố định.</p>
+            <p id="service-empty" class="{{ empty($services) ? '' : 'hidden' }} text-sm text-slate-500 text-center py-4">Không có phí cố định.</p>
         </div>
 
         {{-- Thỏa thuận khác --}}
         <div class="card p-4 sm:p-5 space-y-3 xl:col-span-2">
-            <div class="flex items-center gap-2"><i data-lucide="scroll-text" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Thỏa thuận khác</p></div>
-            <textarea name="extra_terms" rows="4" maxlength="10000" aria-label="Thỏa thuận khác" placeholder="Mỗi dòng một ý. VD: Không nuôi thú cưng. Giờ đóng cổng 23h." class="form-input">{{ $value('extra_terms', $document->extra_terms) }}</textarea>
-            <p class="text-[11px] text-slate-400 font-medium ml-1">Chèn thành một điều riêng trước điều "Giải quyết tranh chấp". Các điều khoản chuẩn (quyền, nghĩa vụ, chấm dứt, hoàn cọc) đã có sẵn trong mẫu.</p>
+            <h2 class="font-bold text-slate-900">Thỏa thuận khác</h2>
+            <textarea name="extra_terms" rows="4" maxlength="10000" aria-label="Thỏa thuận khác" placeholder="Mỗi dòng một ý, VD: Không nuôi thú cưng" class="form-input">{{ $value('extra_terms', $document->extra_terms) }}</textarea>
+            <p class="text-xs text-slate-500">Thành một điều riêng trước điều Giải quyết tranh chấp. Điều khoản chuẩn đã có sẵn trong mẫu.</p>
         </div>
 
         <div class="xl:col-span-2 grid grid-cols-2 sm:flex sm:justify-end gap-3">

@@ -5,15 +5,9 @@
     @param \Illuminate\Support\Collection|null $meters  đồng hồ đang dùng theo type để điền sẵn (form sửa)
 --}}
 @foreach(\App\Enums\Meter\MeterType::cases() as $type)
-    @php
-        $meter = $meters?->get($type->value);
-        $isElectric = $type === \App\Enums\Meter\MeterType::Electric;
-    @endphp
-    <fieldset class="rounded-2xl border-2 border-slate-100 p-4">
-        <legend class="px-2 flex items-center gap-1.5 text-[11px] font-bold text-slate-500 uppercase tracking-widest">
-            <i data-lucide="{{ $isElectric ? 'zap' : 'droplet' }}" class="w-3.5 h-3.5 {{ $isElectric ? 'text-amber-500' : 'text-sky-500' }}"></i>
-            Đồng hồ {{ $type->label() }}
-        </legend>
+    @php $meter = $meters?->get($type->value); @endphp
+    <fieldset class="rounded-lg border border-slate-200 p-3">
+        <legend class="px-1.5 text-sm font-semibold text-slate-700">Đồng hồ {{ $type->label() }}</legend>
         <div class="grid grid-cols-3 gap-2 sm:gap-3">
             <div>
                 <label for="{{ $prefix }}-{{ $type->value }}-int" class="form-label">Số nguyên</label>

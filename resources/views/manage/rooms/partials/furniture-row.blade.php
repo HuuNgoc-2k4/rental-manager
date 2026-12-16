@@ -4,7 +4,7 @@
     @param int|string $index
     @param array $item
 --}}
-<div data-row class="rounded-2xl border-2 border-slate-100 p-3 grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,2fr)_4.5rem_minmax(9rem,1fr)_minmax(0,2fr)_auto] gap-3 items-end">
+<div data-row class="rounded-lg border border-slate-200 p-3 grid grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,2fr)_4.5rem_minmax(9rem,1fr)_minmax(0,2fr)_auto] gap-3 items-end">
     <div class="col-span-2 sm:col-span-1">
         <label for="furniture-{{ $index }}-name" class="form-label">Tên đồ</label>
         <input type="text" id="furniture-{{ $index }}-name" name="furniture[{{ $index }}][name]" required maxlength="100" list="furniture-name-options" value="{{ $item['name'] ?? '' }}" placeholder="VD: Điều hòa" class="form-input">

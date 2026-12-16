@@ -15,6 +15,7 @@
         'full_name' => $t->full_name,
         'phone' => $t->phone,
         'email' => $t->email,
+        'telegram_chat_id' => $t->telegram_chat_id,
         'date_of_birth' => $t->date_of_birth?->toDateString(),
         'gender' => $t->gender,
         'id_number' => $t->id_number,
@@ -218,6 +219,11 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div><label for="t-phone" class="form-label">Số điện thoại</label><input type="text" id="t-phone" name="phone" inputmode="numeric" class="form-input"></div>
                         <div><label for="t-email" class="form-label">Email</label><input type="email" id="t-email" name="email" class="form-input"></div>
+                        <div class="sm:col-span-2">
+                            <label for="t-telegram_chat_id" class="form-label">Chat ID Telegram (nhận nhắc nợ)</label>
+                            <input type="text" id="t-telegram_chat_id" name="telegram_chat_id" inputmode="numeric" maxlength="21" class="form-input" placeholder="VD: 123456789">
+                            <p class="text-[11px] text-slate-400 font-medium mt-1 break-words">Khách nhắn /start cho bot của nhà trọ, rồi gửi số ID cho bạn (hỏi @userinfobot). Để trống thì chỉ nhắc qua email.</p>
+                        </div>
                         <div><label for="t-date_of_birth" class="form-label">Ngày sinh</label><input type="date" id="t-date_of_birth" name="date_of_birth" class="form-input"></div>
                         <div>
                             <label for="t-gender" class="form-label">Giới tính</label>
@@ -275,7 +281,7 @@
         update: @js(route('manage.tenants.update', ['tenant' => '__ID__'])),
         destroy: @js(route('manage.tenants.destroy', ['tenant' => '__ID__']))
     };
-    const tenantFields = ['full_name', 'phone', 'email', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'];
+    const tenantFields = ['full_name', 'phone', 'email', 'telegram_chat_id', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'];
     let currentTenantId = null;
 
     /** Không truyền id = thêm khách mới. */

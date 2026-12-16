@@ -14,4 +14,10 @@ php artisan migrate --force
 php artisan optimize:clear
 php artisan optimize
 
+# Nhắc tự động cần scheduler chạy mỗi phút; cài một lần, chạy lại deploy không nhân đôi
+if ! crontab -l 2>/dev/null | grep -qF "artisan schedule:run"; then
+    (crontab -l 2>/dev/null; echo "* * * * * cd $(pwd) && php artisan schedule:run >> /dev/null 2>&1") | crontab -
+    echo "Đã cài cron schedule:run"
+fi
+
 echo "Deploy xong: $(git log -1 --format='%h %s')"

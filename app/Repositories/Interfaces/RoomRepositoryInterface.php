@@ -31,6 +31,14 @@ interface RoomRepositoryInterface extends BaseRepositoryInterface
     public function loadDetail(Room $room): Room;
 
     /**
+     * Phòng trống (không tính phòng đang xem) để chọn khi đổi phòng.
+     *
+     * @param Room $except
+     * @return Collection
+     */
+    public function getVacantExcept(Room $except): Collection;
+
+    /**
      * @param Room $room
      * @return bool
      */

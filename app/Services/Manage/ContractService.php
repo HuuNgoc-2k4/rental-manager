@@ -13,6 +13,7 @@ use App\Models\ContractTenant;
 use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Repositories\Interfaces\ContractDocumentRepositoryInterface;
 use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\ContractTenantRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
@@ -20,6 +21,7 @@ use App\Repositories\Interfaces\TenantRepositoryInterface;
 use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Services\AccountService;
 use App\Services\BaseService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -32,6 +34,7 @@ class ContractService extends BaseService
     /**
      * @param Contract $model
      * @param ContractRepositoryInterface $contractRepository
+     * @param ContractDocumentRepositoryInterface $documentRepository
      * @param ContractTenantRepositoryInterface $linkRepository
      * @param RoomRepositoryInterface $roomRepository
      * @param TenantRepositoryInterface $tenantRepository
@@ -42,6 +45,7 @@ class ContractService extends BaseService
     public function __construct(
         Contract $model,
         protected ContractRepositoryInterface $contractRepository,
+        protected ContractDocumentRepositoryInterface $documentRepository,
         protected ContractTenantRepositoryInterface $linkRepository,
         protected RoomRepositoryInterface $roomRepository,
         protected TenantRepositoryInterface $tenantRepository,
@@ -241,12 +245,7 @@ class ContractService extends BaseService
                 throw new BusinessException('Ngày trả phòng không được trước ngày vào ở.', 'invalid_end_date');
             }
 
-            foreach ($this->linkRepository->getLiveLinks($contract) as $link) {
-                $this->linkRepository->update($link, ['left_at' => $endedAt]);
-            }
-
-            $this->contractRepository->update($contract, ['status' => ContractStatus::Ended->value, 'ended_at' => $endedAt]);
-            $this->roomRepository->update($this->roomRepository->findOrFail($contract->room_id), ['status' => RoomStatus::Vacant->value]);
+            $this->closeContract($contract, $endedAt);
 
             DB::commit();
 
@@ -261,6 +260,142 @@ class ContractService extends BaseService
 
             return ['status' => false, 'message' => 'Có lỗi xảy ra khi trả phòng.'];
         }
+    }
+
+    /**
+     * Gia hạn: dời ngày hết hạn của hợp đồng đang hiệu lực. Văn bản hợp đồng (nếu có) đổi theo để bản in khớp,
+     * và vì nhắc "sắp hết hạn" tính theo ngày mới nên hợp đồng được nhắc lại ở kỳ hạn mới.
+     *
+     * @param Contract $contract
+     * @param string $newEndDate Y-m-d
+     * @return array{status: bool, message: string}
+     */
+    public function extend(Contract $contract, string $newEndDate): array
+    {
+        try {
+            DB::beginTransaction();
+
+            if (!ContractStatus::isActive($contract->status)) {
+                throw new BusinessException('Hợp đồng đã kết thúc, không thể gia hạn.', 'contract_ended');
+            }
+            if (!$contract->end_date) {
+                throw new BusinessException('Hợp đồng không thời hạn nên không cần gia hạn.', 'no_end_date');
+            }
+            if ($newEndDate <= $contract->end_date->toDateString()) {
+                throw new BusinessException('Ngày hết hạn mới phải sau ngày hết hạn hiện tại ('.$contract->end_date->format('d/m/Y').').', 'invalid_end_date');
+            }
+
+            $this->contractRepository->update($contract, ['end_date' => $newEndDate]);
+
+            $document = $this->documentRepository->findByContract($contract->id);
+            if ($document) {
+                $this->documentRepository->update($document, ['end_date' => $newEndDate]);
+            }
+
+            DB::commit();
+
+            return ['status' => true, 'message' => 'Đã gia hạn hợp đồng đến '.Carbon::parse($newEndDate)->format('d/m/Y').'.'];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Extend contract error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi gia hạn hợp đồng.'];
+        }
+    }
+
+    /**
+     * Đổi phòng: kết thúc hợp đồng ở phòng cũ vào ngày chuyển và lập hợp đồng mới ở phòng mới với cùng hộ.
+     * Tách hai hợp đồng để phiếu thu, chỉ số điện nước và công nợ mỗi phòng tính đúng số ngày thực ở;
+     * công nợ và cọc của hợp đồng cũ giữ nguyên để tất toán riêng.
+     *
+     * @param Contract $contract
+     * @param int $targetRoomId
+     * @param string $movedAt Y-m-d
+     * @return array{status: bool, message: string, room?: Room}
+     */
+    public function transferRoom(Contract $contract, int $targetRoomId, string $movedAt): array
+    {
+        try {
+            DB::beginTransaction();
+
+            $target = $this->roomRepository->findOrFail($targetRoomId);
+
+            if (!ContractStatus::isActive($contract->status)) {
+                throw new BusinessException('Hợp đồng đã kết thúc, không thể đổi phòng.', 'contract_ended');
+            }
+            if ($target->id === $contract->room_id) {
+                throw new BusinessException('Vui lòng chọn phòng khác phòng hiện tại.', 'same_room');
+            }
+            if (!RoomStatus::isVacant($target->status) || $this->roomRepository->hasActiveContract($target)) {
+                throw new BusinessException("Phòng {$target->name} không ở trạng thái trống.", 'room_not_vacant');
+            }
+            if ($movedAt < $contract->start_date->toDateString()) {
+                throw new BusinessException('Ngày chuyển không được trước ngày vào ở.', 'invalid_moved_at');
+            }
+
+            $links = $this->linkRepository->getLiveLinks($contract);
+            $this->closeContract($contract, $movedAt);
+
+            $next = $this->contractRepository->create([
+                'room_id' => $target->id,
+                'previous_contract_id' => $contract->id,
+                'start_date' => $movedAt,
+                'end_date' => $contract->end_date?->toDateString(),
+                'status' => ContractStatus::Active->value,
+                'note' => $contract->note
+            ]);
+
+            foreach ($links as $link) {
+                $this->linkRepository->create([
+                    'contract_id' => $next->id,
+                    'tenant_id' => $link->tenant_id,
+                    'is_primary' => $link->is_primary,
+                    'approval_status' => $link->approval_status,
+                    'joined_at' => $movedAt,
+                    'created_by' => $link->created_by
+                ]);
+            }
+
+            $this->roomRepository->update($target, ['status' => RoomStatus::Occupied->value]);
+
+            DB::commit();
+
+            return [
+                'status' => true,
+                'message' => "Đã chuyển hộ sang phòng {$target->name}. Hãy lập hợp đồng cho phòng mới và chốt số điện nước phòng cũ.",
+                'room' => $target
+            ];
+        } catch (BusinessException $e) {
+            DB::rollBack();
+
+            return ['status' => false, 'message' => $e->getMessage()];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            Log::error('Transfer room error: '.$e->getMessage());
+
+            return ['status' => false, 'message' => 'Có lỗi xảy ra khi đổi phòng.'];
+        }
+    }
+
+    /**
+     * Kết thúc hợp đồng: đóng mọi dòng đang ở, đánh dấu đã kết thúc, trả phòng về Trống (dùng chung cho trả phòng và đổi phòng).
+     *
+     * @param Contract $contract
+     * @param string $endedAt Y-m-d
+     * @return void
+     */
+    private function closeContract(Contract $contract, string $endedAt): void
+    {
+        foreach ($this->linkRepository->getLiveLinks($contract) as $link) {
+            $this->linkRepository->update($link, ['left_at' => $endedAt]);
+        }
+
+        $this->contractRepository->update($contract, ['status' => ContractStatus::Ended->value, 'ended_at' => $endedAt]);
+        $this->roomRepository->update($this->roomRepository->findOrFail($contract->room_id), ['status' => RoomStatus::Vacant->value]);
     }
 
     /**

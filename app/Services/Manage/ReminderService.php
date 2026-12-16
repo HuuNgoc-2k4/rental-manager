@@ -12,13 +12,14 @@ use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\ReminderRepositoryInterface;
 use App\Services\BaseService;
+use App\Services\Telegram\TelegramService;
 use Carbon\Carbon;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
- * Nhắc tự động qua email cho chủ hộ: phiếu thu sắp đến hạn, phiếu thu quá hạn (lặp mỗi tuần), hợp đồng sắp hết hạn.
+ * Nhắc tự động qua email và Telegram cho chủ hộ: phiếu thu sắp đến hạn, phiếu thu quá hạn (lặp mỗi tuần), hợp đồng sắp hết hạn.
  * Mỗi nhắc có khóa chống trùng nên chạy lại cùng ngày (hoặc bấm tay) không gửi hai lần.
  */
 class ReminderService extends BaseService
@@ -40,12 +41,16 @@ class ReminderService extends BaseService
      * @param ReminderRepositoryInterface $reminderRepository
      * @param InvoiceRepositoryInterface $invoiceRepository
      * @param ContractRepositoryInterface $contractRepository
+     * @param InvoiceService $invoiceService
+     * @param TelegramService $telegramService
      */
     public function __construct(
         Reminder $model,
         protected ReminderRepositoryInterface $reminderRepository,
         protected InvoiceRepositoryInterface $invoiceRepository,
-        protected ContractRepositoryInterface $contractRepository
+        protected ContractRepositoryInterface $contractRepository,
+        protected InvoiceService $invoiceService,
+        protected TelegramService $telegramService
     ) {
         parent::__construct($model);
     }
@@ -91,7 +96,7 @@ class ReminderService extends BaseService
             $text .= ", {$result['failed']} lỗi";
         }
         if ($result['skipped'] > 0) {
-            $text .= ", bỏ qua {$result['skipped']} (chủ hộ chưa có email)";
+            $text .= ", bỏ qua {$result['skipped']} (chủ hộ chưa có email hoặc Telegram)";
         }
 
         return $text.'.';
@@ -143,7 +148,7 @@ class ReminderService extends BaseService
             // Chỉ nhắc mốc nhỏ nhất còn phủ được số ngày còn lại: vào ngày thứ 5 chỉ nhắc mốc 7, không nhắc cả mốc 30.
             $milestone = collect(self::EXPIRING_DAYS)->filter(fn ($days) => $daysLeft <= $days)->min();
 
-            $candidates[] = $this->candidate(ReminderType::ContractExpiring, "contract_expiring:{$contract->id}:{$milestone}", $contract, null,
+            $candidates[] = $this->candidate(ReminderType::ContractExpiring, "contract_expiring:{$contract->id}:{$end->format('Ymd')}:{$milestone}", $contract, null,
                 "Hợp đồng phòng {$contract->room->name} sắp hết hạn",
                 "Hợp đồng thuê phòng {$contract->room->name} sẽ hết hạn ngày {$end->format('d/m/Y')} (còn {$daysLeft} ngày). Vui lòng liên hệ chủ nhà nếu muốn gia hạn.");
         }
@@ -166,7 +171,8 @@ class ReminderService extends BaseService
     }
 
     /**
-     * Gửi một nhắc. Trả null nếu đã gửi trước đó (bỏ qua im lặng).
+     * Gửi một nhắc qua mọi kênh chủ hộ có (email, Telegram), mỗi kênh một dòng nhật ký.
+     * Trả null nếu đã gửi trước đó (bỏ qua im lặng); sent nếu ít nhất một kênh gửi được.
      *
      * @param array<string, mixed> $candidate
      * @return string|null sent|failed|skipped
@@ -176,35 +182,102 @@ class ReminderService extends BaseService
         /** @var Contract $contract */
         $contract = $candidate['contract'];
         $tenant = $contract->contractTenants->first()?->tenant;
-        $email = $tenant ? $this->emailOf($tenant) : null;
+        $channels = $tenant ? $this->channelsOf($tenant) : [];
 
-        if (!$tenant || !$email) {
+        if (!$tenant || !$channels) {
             return 'skipped';
         }
         if ($this->reminderRepository->wasSent($candidate['key'], $tenant->id)) {
             return null;
         }
 
+        /** @var Invoice|null $invoice */
+        $invoice = $candidate['invoice'];
+        $body = $candidate['body'].($invoice ? $this->paymentNote($invoice) : '');
+        $pdf = $invoice ? $this->renderPdf($invoice) : null;
+
         $log = [
             'dedupe_key' => $candidate['key'],
             'type' => $candidate['type']->value,
-            'invoice_id' => $candidate['invoice']?->id,
+            'invoice_id' => $invoice?->id,
             'contract_id' => $contract->id,
             'tenant_id' => $tenant->id,
-            'recipient' => $email,
             'subject' => $candidate['subject']
         ];
 
+        $anySent = false;
+        foreach ($channels as $channel => $recipient) {
+            try {
+                if ($channel === Reminder::CHANNEL_TELEGRAM) {
+                    $this->telegramService->send($recipient, $candidate['subject']."\n\n".$body, $pdf);
+                } else {
+                    Mail::to($recipient)->send(new ReminderMail($candidate['subject'], $tenant->full_name, $body, $pdf));
+                }
+                $this->reminderRepository->create($log + ['channel' => $channel, 'recipient' => $recipient, 'status' => Reminder::STATUS_SENT]);
+                $anySent = true;
+            } catch (\Throwable $e) {
+                Log::error("Send reminder error ({$channel}): ".$e->getMessage());
+                $this->reminderRepository->create($log + [
+                    'channel' => $channel,
+                    'recipient' => $recipient,
+                    'status' => Reminder::STATUS_FAILED,
+                    'error' => "Không gửi được qua {$channel}, xem log hệ thống."
+                ]);
+            }
+        }
+
+        return $anySent ? 'sent' : 'failed';
+    }
+
+    /**
+     * Kênh nhận của khách: email, và Telegram khi đã cài bot token và có chat ID.
+     *
+     * @param Tenant $tenant
+     * @return array<string, string> channel => recipient
+     */
+    private function channelsOf(Tenant $tenant): array
+    {
+        $channels = [];
+        $email = $this->emailOf($tenant);
+        if ($email) {
+            $channels[Reminder::CHANNEL_EMAIL] = $email;
+        }
+        if ($tenant->telegram_chat_id && $this->telegramService->isConfigured()) {
+            $channels[Reminder::CHANNEL_TELEGRAM] = $tenant->telegram_chat_id;
+        }
+
+        return $channels;
+    }
+
+    /**
+     * Dòng hướng dẫn chuyển khoản (tài khoản nhận tiền + nội dung) để khách trả ngay không cần mở phiếu thu.
+     *
+     * @param Invoice $invoice
+     * @return string rỗng nếu chưa cài tài khoản nhận tiền
+     */
+    private function paymentNote(Invoice $invoice): string
+    {
+        $qr = $this->invoiceService->getPaymentQr($invoice);
+
+        return $qr
+            ? "\n\nChuyển khoản: {$qr['bank_name']} - {$qr['account_number']} ({$qr['account_name']}), nội dung: {$qr['content']}. Phiếu thu đính kèm có mã QR."
+            : '';
+    }
+
+    /**
+     * Phiếu thu PDF đính kèm; lỗi dựng PDF không được chặn việc nhắc.
+     *
+     * @param Invoice $invoice
+     * @return array{content: string, file_name: string}|null
+     */
+    private function renderPdf(Invoice $invoice): ?array
+    {
         try {
-            Mail::to($email)->send(new ReminderMail($candidate['subject'], $tenant->full_name, $candidate['body']));
-            $this->reminderRepository->create($log + ['status' => Reminder::STATUS_SENT]);
-
-            return 'sent';
+            return $this->invoiceService->exportPdf($invoice);
         } catch (\Throwable $e) {
-            Log::error('Send reminder error: '.$e->getMessage());
-            $this->reminderRepository->create($log + ['status' => Reminder::STATUS_FAILED, 'error' => 'Không gửi được email, xem log hệ thống.']);
+            Log::error('Render reminder invoice pdf error: '.$e->getMessage());
 
-            return 'failed';
+            return null;
         }
     }
 

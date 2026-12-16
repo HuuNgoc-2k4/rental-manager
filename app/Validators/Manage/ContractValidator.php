@@ -63,4 +63,37 @@ class ContractValidator
             'ended_at.before_or_equal' => 'Ngày trả phòng không được ở tương lai.'
         ]);
     }
+
+    /**
+     * @param array $input
+     * @return \Illuminate\Validation\Validator
+     */
+    public function extendValidator(array $input)
+    {
+        return Validator::make($input, [
+            'end_date' => ['required', 'date', 'after:today']
+        ], [
+            'end_date.required' => 'Vui lòng chọn ngày hết hạn mới.',
+            'end_date.date' => 'Ngày hết hạn mới không hợp lệ.',
+            'end_date.after' => 'Ngày hết hạn mới phải sau hôm nay.'
+        ]);
+    }
+
+    /**
+     * @param array $input
+     * @return \Illuminate\Validation\Validator
+     */
+    public function transferValidator(array $input)
+    {
+        return Validator::make($input, [
+            'room_id' => ['required', 'integer', 'exists:rooms,id'],
+            'moved_at' => ['required', 'date', 'before_or_equal:today']
+        ], [
+            'room_id.required' => 'Vui lòng chọn phòng mới.',
+            'room_id.exists' => 'Phòng mới không tồn tại.',
+            'moved_at.required' => 'Vui lòng chọn ngày chuyển.',
+            'moved_at.date' => 'Ngày chuyển không hợp lệ.',
+            'moved_at.before_or_equal' => 'Ngày chuyển không được ở tương lai.'
+        ]);
+    }
 }

@@ -74,6 +74,11 @@ Ngày bắt đầu / kết thúc, tiền cọc, giá thuê chốt riêng cho h�
 | Duyệt | Chủ hộ | Thấy văn bản từ khi được gửi (chờ duyệt). Đồng ý → **đã duyệt**, khóa sửa; hoặc yêu cầu sửa kèm lý do → admin sửa và gửi lại. Duyệt kèm phiên bản (`updated_at`) đã xem: admin sửa trong lúc đó thì bị chặn. |
 | In / xem | Admin / thành viên | Chỉ bản đã duyệt mới tải PDF (mPDF, font FreeSerif) và Word (HTML đuôi `.doc`, cùng template `contracts/document`). Thành viên chỉ xem bản đã duyệt. |
 
+**Đã làm — gia hạn và đổi phòng** (nút ở thẻ "Hộ đang thuê" của chi tiết phòng, chỉ admin):
+
+- **Gia hạn** (`manage.contracts.extend`): hợp đồng đang hiệu lực có ngày hết hạn; ngày mới phải sau ngày cũ và sau hôm nay. Đổi `contracts.end_date` và `end_date` trên văn bản hợp đồng (kể cả bản đã duyệt, trạng thái giữ nguyên) để bản in khớp. Hợp đồng không thời hạn không cần gia hạn. Khóa chống trùng của nhắc "sắp hết hạn" có kèm ngày hết hạn nên sau khi gia hạn hợp đồng được nhắc lại ở hạn mới.
+- **Đổi phòng** (`manage.contracts.transfer`): chọn phòng trống + ngày chuyển (không trước ngày vào ở, không ở tương lai). Hợp đồng cũ **kết thúc** vào ngày chuyển, phòng cũ về Trống; lập **hợp đồng mới** ở phòng mới (`previous_contract_id` trỏ về hợp đồng cũ, giữ ngày hết hạn) với cùng chủ hộ + người ở cùng. Tách hai hợp đồng để phiếu thu, chỉ số điện nước và tiền theo ngày ở của mỗi phòng tính đúng; công nợ và cọc của hợp đồng cũ giữ nguyên để tất toán riêng. Hợp đồng mới chưa có văn bản: admin lập ở trang phòng mới trước khi lập phiếu thu. Tài khoản của hộ không bị đổi.
+
 Văn bản là **bản chụp**: đổi hồ sơ khách hay giá phòng về sau không đổi văn bản đã lập. Không xóa văn bản; sai thì sửa (khi chưa duyệt). Đơn giá điện nước, phí cố định trên văn bản đã duyệt là nguồn tính phiếu thu kỳ (module 05).
 
 ### 04. Chốt chỉ số
@@ -126,10 +131,10 @@ Cron chạy hàng ngày: tới ngày thu thì gửi thông báo tiền phòng, q
 
 **Đã làm — menu "Nhắc tự động"** (`manage.reminders.*`, lệnh `php artisan reminders:send`):
 
-- Lịch chạy **8h sáng giờ Việt Nam** hằng ngày (`routes/console.php`, `->timezone('Asia/Ho_Chi_Minh')`; app timezone là UTC nên "hôm nay" cũng tính theo giờ VN). VPS cần cron `* * * * * php artisan schedule:run` — `deploy.sh` chưa cài cron này.
-- Gửi **email** cho chủ hộ (email của khách, không có thì email tài khoản), gửi đồng bộ (không cần queue worker). Loại nhắc: phiếu thu sắp đến hạn (còn ≤ 3 ngày, 1 lần), phiếu thu quá hạn (nhắc lại mỗi 7 ngày đến khi thu đủ), hợp đồng sắp hết hạn (mốc 30 và 7 ngày, mỗi mốc 1 lần).
+- Lịch chạy **8h sáng giờ Việt Nam** hằng ngày (`routes/console.php`, `->timezone('Asia/Ho_Chi_Minh')`; app timezone là UTC nên "hôm nay" cũng tính theo giờ VN). VPS cần cron `* * * * * php artisan schedule:run` — `deploy.sh` tự cài dòng cron này nếu chưa có (chạy lại không nhân đôi).
+- Gửi cho chủ hộ qua **email** (email của khách, không có thì email tài khoản) và **Telegram** (khi khách có `tenants.telegram_chat_id` và `.env` có `TELEGRAM_BOT_TOKEN`), gửi đồng bộ (không cần queue worker). Nhắc phiếu thu kèm hướng dẫn chuyển khoản (tài khoản nhận tiền + nội dung) và **file PDF phiếu thu có mã QR** (đính kèm email, gửi dạng tài liệu trên Telegram). Mỗi kênh một dòng nhật ký; một kênh gửi được là nhắc coi như đã gửi. Loại nhắc: phiếu thu sắp đến hạn (còn ≤ 3 ngày, 1 lần), phiếu thu quá hạn (nhắc lại mỗi 7 ngày đến khi thu đủ), hợp đồng sắp hết hạn (mốc 30 và 7 ngày, mỗi mốc 1 lần).
 - Bảng `reminders` là nhật ký và là khóa chống trùng (`dedupe_key` + người nhận, chỉ dòng `sent` chặn gửi lại; gửi lỗi thì lần quét sau thử lại). Trang nhật ký có lọc loại / kết quả và nút "Quét & gửi ngay" (an toàn khi bấm nhiều lần).
-- Chủ hộ chưa có email thì bỏ qua (chỉ báo số lượng, không ghi nhật ký). Chưa làm Telegram/SMS.
+- Chủ hộ không có kênh nào (chưa có email, chưa có chat ID hoặc chưa cài bot token) thì bỏ qua (chỉ báo số lượng, không ghi nhật ký). Chat ID nhập ở hồ sơ Thành viên (khách nhắn /start cho bot, lấy ID qua @userinfobot); chưa tự liên kết bot với khách. Chưa làm SMS.
 
 ### 08. Báo cáo & phân quyền
 Doanh thu theo tháng và theo khu, tỉ lệ lấp phòng, tiêu thụ điện nước theo phòng, công nợ. Ba vai trò: chủ nhà thấy tất cả, người quản lý chỉ khu mình, khách thuê chỉ xem hoá đơn của mình.

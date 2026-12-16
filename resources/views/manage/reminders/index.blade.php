@@ -21,10 +21,10 @@
         <div class="card p-4 sm:p-5 space-y-2">
             <div class="flex items-center gap-2"><i data-lucide="calendar-clock" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Quy tắc</p></div>
             <ul class="text-sm font-medium text-slate-600 space-y-1 list-disc pl-5">
-                <li>Mỗi ngày 8h sáng (giờ Việt Nam) hệ thống tự quét và gửi email cho <b>chủ hộ</b>.</li>
+                <li>Mỗi ngày 8h sáng (giờ Việt Nam) hệ thống tự quét và gửi email, Telegram (nếu có) cho <b>chủ hộ</b>.</li>
                 <li>Phiếu thu: nhắc 1 lần khi còn {{ \App\Services\Manage\ReminderService::DUE_SOON_DAYS }} ngày đến hạn; quá hạn thì nhắc lại mỗi {{ \App\Services\Manage\ReminderService::OVERDUE_REPEAT_DAYS }} ngày đến khi thu đủ.</li>
                 <li>Hợp đồng: nhắc khi còn {{ implode(' và ', \App\Services\Manage\ReminderService::EXPIRING_DAYS) }} ngày là hết hạn.</li>
-                <li>Chủ hộ chưa có email thì bị bỏ qua — bổ sung email ở mục Thành viên.</li>
+                <li>Chủ hộ chưa có email hoặc Chat ID Telegram thì bị bỏ qua — bổ sung ở mục Thành viên. Telegram cần đặt TELEGRAM_BOT_TOKEN trong .env.</li>
             </ul>
         </div>
 
@@ -50,7 +50,7 @@
                             <span class="badge {{ $reminder->status === 'sent' ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-rose-50 text-rose-700 ring-rose-600/20' }}">{{ $reminder->status === 'sent' ? 'Đã gửi' : 'Lỗi' }}</span>
                         </div>
                         <p class="text-sm font-bold text-slate-800 mt-1.5 break-words">{{ $reminder->subject }}</p>
-                        <p class="text-xs font-semibold text-slate-500 break-words">{{ $reminder->tenant?->full_name }} · {{ $reminder->recipient }}</p>
+                        <p class="text-xs font-semibold text-slate-500 break-words">{{ $reminder->tenant?->full_name }} · {{ $reminder->channel === 'telegram' ? 'Telegram' : 'Email' }}: {{ $reminder->recipient }}</p>
                         @if($reminder->error)<p class="text-xs font-semibold text-rose-600 break-words">{{ $reminder->error }}</p>@endif
                     </div>
                     <p class="text-xs font-semibold text-slate-400 whitespace-nowrap shrink-0">{{ $reminder->created_at->timezone(\App\Services\Manage\ReminderService::BUSINESS_TIMEZONE)->format('d/m H:i') }}</p>

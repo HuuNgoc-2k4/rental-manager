@@ -314,7 +314,7 @@ class TenantService extends BaseService
     private function payload(array $data): array
     {
         $payload = [];
-        foreach (['full_name', 'phone', 'email', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'] as $field) {
+        foreach (['full_name', 'phone', 'email', 'telegram_chat_id', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'] as $field) {
             if (array_key_exists($field, $data)) {
                 $value = is_string($data[$field]) ? trim($data[$field]) : $data[$field];
                 $payload[$field] = $value === '' ? null : $value;

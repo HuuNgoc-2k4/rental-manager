@@ -55,6 +55,15 @@ class RoomService extends BaseService
     }
 
     /**
+     * @param Room $room
+     * @return Collection
+     */
+    public function getTransferTargets(Room $room): Collection
+    {
+        return $this->roomRepository->getVacantExcept($room);
+    }
+
+    /**
      * Tạo phòng kèm 2 đồng hồ điện / nước (khai báo số chữ số ngay khi setup phòng).
      *
      * @param Property $property

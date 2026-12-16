@@ -13,6 +13,10 @@ class Reminder extends Model
 
     public const STATUS_FAILED = 'failed';
 
+    public const CHANNEL_EMAIL = 'email';
+
+    public const CHANNEL_TELEGRAM = 'telegram';
+
     /**
      * @return BelongsTo
      */

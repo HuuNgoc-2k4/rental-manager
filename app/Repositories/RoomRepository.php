@@ -2,6 +2,8 @@
 
 namespace App\Repositories;
 
+use App\Enums\Contract\ContractStatus;
+use App\Enums\Property\RoomStatus;
 use App\Models\MeterReading;
 use App\Models\Room;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
@@ -68,6 +70,24 @@ class RoomRepository extends BaseRepository implements RoomRepositoryInterface
     public function loadDetail(Room $room): Room
     {
         return $room->load(['property', 'currentMeters.latestReading', 'activeContract.liveLinks.tenant', 'activeContract.document', 'lastEndedContract.settlement']);
+    }
+
+    /**
+     * Phòng trống (không tính phòng đang xem) để chọn khi đổi phòng.
+     *
+     * @param Room $except
+     * @return Collection
+     */
+    public function getVacantExcept(Room $except): Collection
+    {
+        return $this->newQuery()
+            ->where('status', RoomStatus::Vacant->value)
+            ->where('id', '!=', $except->id)
+            ->whereDoesntHave('contracts', fn ($q) => $q->where('status', ContractStatus::Active->value))
+            ->with('property')
+            ->orderBy('property_id')
+            ->orderBy('name')
+            ->get();
     }
 
     /**

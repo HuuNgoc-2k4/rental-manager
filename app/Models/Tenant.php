@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['user_id', 'full_name', 'phone', 'email', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'id_front_path', 'id_back_path', 'info_status', 'info_reject_reason', 'info_verified_at', 'info_verified_by', 'note'])]
+#[Fillable(['user_id', 'full_name', 'phone', 'email', 'telegram_chat_id', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'id_front_path', 'id_back_path', 'info_status', 'info_reject_reason', 'info_verified_at', 'info_verified_by', 'note'])]
 class Tenant extends Model
 {
     /**

@@ -82,6 +82,8 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             });
             Route::post('/{contract}/members', [ContractController::class, 'addMember'])->name('members.store');
             Route::post('/{contract}/checkout', [ContractController::class, 'checkout'])->name('checkout');
+            Route::post('/{contract}/extend', [ContractController::class, 'extend'])->name('extend');
+            Route::post('/{contract}/transfer', [ContractController::class, 'transfer'])->name('transfer');
         });
         Route::prefix('approvals')->name('approvals.')->group(function () {
             Route::post('/members/{link}/approve', [ApprovalController::class, 'approveMember'])->name('members.approve');

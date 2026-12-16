@@ -104,6 +104,50 @@ class ContractController extends Controller
     }
 
     /**
+     * Gia hạn hợp đồng.
+     *
+     * @param Request $request
+     * @param Contract $contract
+     * @return RedirectResponse
+     */
+    public function extend(Request $request, Contract $contract)
+    {
+        $data = $request->only(['end_date']);
+
+        // 1. Validate dữ liệu
+        $validator = $this->contractValidator->extendValidator($data);
+        if ($validator->fails()) {
+            return back()->withErrors($validator);
+        }
+
+        // 2. Gọi Service xử lý và phản hồi
+        return $this->respond($this->contractService->extend($contract, $data['end_date']));
+    }
+
+    /**
+     * Đổi phòng.
+     *
+     * @param Request $request
+     * @param Contract $contract
+     * @return RedirectResponse
+     */
+    public function transfer(Request $request, Contract $contract)
+    {
+        $data = $request->only(['room_id', 'moved_at']);
+
+        // 1. Validate dữ liệu
+        $validator = $this->contractValidator->transferValidator($data);
+        if ($validator->fails()) {
+            return back()->withErrors($validator);
+        }
+
+        // 2. Gọi Service xử lý (phòng mới chuyển hộ sang) và phản hồi
+        $result = $this->contractService->transferRoom($contract, (int) $data['room_id'], $data['moved_at']);
+
+        return $result['status'] ? redirect()->route('manage.rooms.show', $result['room'])->with('success', $result['message']) : $this->respond($result);
+    }
+
+    /**
      * Cấp tài khoản cho người trong hộ.
      *
      * @param Tenant $tenant

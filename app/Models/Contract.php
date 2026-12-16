@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['room_id', 'start_date', 'end_date', 'ended_at', 'status', 'note'])]
+#[Fillable(['room_id', 'previous_contract_id', 'start_date', 'end_date', 'ended_at', 'status', 'note'])]
 class Contract extends Model
 {
     /**
@@ -26,6 +26,16 @@ class Contract extends Model
     public function room(): BelongsTo
     {
         return $this->belongsTo(Room::class);
+    }
+
+    /**
+     * Hợp đồng ở phòng cũ khi hộ đổi phòng (null nếu hợp đồng này lập mới).
+     *
+     * @return BelongsTo
+     */
+    public function previousContract(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'previous_contract_id');
     }
 
     /**

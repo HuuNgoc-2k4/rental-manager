@@ -100,7 +100,11 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <button type="button" onclick="window.openOverlay('member-modal')" class="btn btn-soft"><i data-lucide="user-plus" class="w-4 h-4"></i> Thêm người ở cùng</button>
-                    <button type="button" onclick="window.checkoutRoom()" class="btn btn-warning-soft"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
+                    @if($contract->end_date)
+                        <button type="button" onclick="window.openOverlay('extend-modal')" class="btn btn-soft"><i data-lucide="calendar-plus" class="w-4 h-4"></i> Gia hạn hợp đồng</button>
+                    @endif
+                    <button type="button" onclick="window.openOverlay('transfer-modal')" class="btn btn-soft"><i data-lucide="arrow-right-left" class="w-4 h-4"></i> Đổi phòng</button>
+                    <button type="button" onclick="window.checkoutRoom()" class="btn btn-warning-soft sm:col-span-2"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
                 </div>
             @else
                 <div class="flex items-center gap-3 rounded-xl bg-slate-50 p-4">
@@ -132,6 +136,9 @@
                     @endif
                     <div class="flex justify-between gap-3"><dt>Bắt đầu</dt><dd class="font-bold text-slate-800">{{ $contract->start_date->format('d/m/Y') }}</dd></div>
                     <div class="flex justify-between gap-3"><dt>Hết hạn</dt><dd class="font-bold text-slate-800">{{ $contract->end_date?->format('d/m/Y') ?? 'Không thời hạn' }}</dd></div>
+                    @if($contract->previousContract)
+                        <div class="flex justify-between gap-3"><dt>Chuyển từ phòng</dt><dd class="font-bold text-slate-800 text-right break-words min-w-0">{{ $contract->previousContract->room->name }}</dd></div>
+                    @endif
                 </dl>
 
                 @if($documentStatus === \App\Enums\Contract\ContractDocumentStatus::Rejected && $document->reject_reason)
@@ -393,6 +400,69 @@
                 <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
                     <button type="button" onclick="window.closeOverlay('member-modal')" class="btn btn-secondary">Đóng</button>
                     <button type="submit" class="btn btn-primary"><i data-lucide="user-plus" class="w-4 h-4"></i> Thêm</button>
+                </div>
+            </form>
+        </div>
+
+        {{-- Modal gia hạn --}}
+        @if($contract->end_date)
+            <div id="extend-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('extend-modal')"
+                 class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
+                <form method="POST" action="{{ route('manage.contracts.extend', $contract) }}" data-panel onsubmit="window.showGlobalLoading()"
+                      class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+                    @csrf
+                    @include('partials.modal-header', ['modalId' => 'extend-modal', 'icon' => 'calendar-plus', 'title' => 'Gia hạn hợp đồng'])
+                    <div class="p-5 sm:p-6 space-y-4">
+                        <p class="text-sm text-slate-600 break-words">Hết hạn hiện tại: <b>{{ $contract->end_date->format('d/m/Y') }}</b>. Văn bản hợp đồng (kể cả bản đã duyệt) đổi theo ngày mới.</p>
+                        <div>
+                            <label for="extend-end-date" class="form-label">Ngày hết hạn mới</label>
+                            <input type="date" id="extend-end-date" name="end_date" required min="{{ $contract->end_date->copy()->addDay()->toDateString() }}" class="form-input">
+                        </div>
+                    </div>
+                    <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
+                        <button type="button" onclick="window.closeOverlay('extend-modal')" class="btn btn-secondary">Đóng</button>
+                        <button type="submit" class="btn btn-primary"><i data-lucide="calendar-plus" class="w-4 h-4"></i> Gia hạn</button>
+                    </div>
+                </form>
+            </div>
+        @endif
+
+        {{-- Modal đổi phòng --}}
+        <div id="transfer-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('transfer-modal')"
+             class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
+            <form method="POST" action="{{ route('manage.contracts.transfer', $contract) }}" data-panel onsubmit="window.showGlobalLoading()"
+                  class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+                @csrf
+                @include('partials.modal-header', ['modalId' => 'transfer-modal', 'icon' => 'arrow-right-left', 'title' => 'Đổi phòng'])
+                <div class="p-5 sm:p-6 space-y-4">
+                    <p class="text-sm text-slate-600 break-words">Hợp đồng phòng {{ $room->name }} kết thúc vào ngày chuyển, hộ sang phòng mới với hợp đồng mới. Nhớ chốt số điện nước phòng cũ; cọc và công nợ phòng cũ xử lý ở bước tất toán.</p>
+                    @if($transferTargets->isEmpty())
+                        <p class="text-sm font-bold text-amber-700 rounded-xl bg-amber-50 p-3">Hiện không có phòng trống nào để chuyển.</p>
+                    @else
+                        <div>
+                            <label for="transfer-room" class="form-label">Phòng mới</label>
+                            <select id="transfer-room" name="room_id" required class="form-input">
+                                <option value="">— Chọn phòng trống —</option>
+                                @foreach($transferTargets->groupBy('property_id') as $group)
+                                    <optgroup label="{{ $group->first()->property->name }}">
+                                        @foreach($group as $target)
+                                            <option value="{{ $target->id }}">{{ $target->name }} · {{ number_format($target->base_rent, 0, ',', '.') }} đ</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div>
+                            <label for="transfer-date" class="form-label">Ngày chuyển</label>
+                            <input type="date" id="transfer-date" name="moved_at" required value="{{ now()->toDateString() }}" min="{{ $contract->start_date->toDateString() }}" max="{{ now()->toDateString() }}" class="form-input">
+                        </div>
+                    @endif
+                </div>
+                <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
+                    <button type="button" onclick="window.closeOverlay('transfer-modal')" class="btn btn-secondary">Đóng</button>
+                    @if($transferTargets->isNotEmpty())
+                        <button type="submit" class="btn btn-primary"><i data-lucide="arrow-right-left" class="w-4 h-4"></i> Đổi phòng</button>
+                    @endif
                 </div>
             </form>
         </div>

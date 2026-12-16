@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Auth;
 class TenantController extends Controller
 {
     private const FIELDS = [
-        'full_name', 'phone', 'email', 'date_of_birth', 'gender', 'id_number',
+        'full_name', 'phone', 'email', 'telegram_chat_id', 'date_of_birth', 'gender', 'id_number',
         'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'
     ];
 

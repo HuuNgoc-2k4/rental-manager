@@ -7,12 +7,13 @@ use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
 use App\Repositories\Interfaces\PaymentRepositoryInterface;
 use App\Repositories\Interfaces\PropertyRepositoryInterface;
+use App\Validators\Manage\ReportValidator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
  * Báo cáo cho chủ nhà: doanh thu (phải thu vs thực thu), tỉ lệ lấp đầy, tiêu thụ điện nước theo phòng.
- * Tiền "phải thu" tính theo kỳ phiếu thu; tiền "thực thu" tính theo ngày thu — hai số này lệch nhau là bình thường.
+ * Tiền "phải thu" tính theo kỳ phiếu thu, tiền "thực thu" tính theo ngày thu, hai số này lệch nhau là bình thường.
  */
 class ReportService
 {
@@ -21,13 +22,43 @@ class ReportService
      * @param PaymentRepositoryInterface $paymentRepository
      * @param MeterReadingRepositoryInterface $readingRepository
      * @param PropertyRepositoryInterface $propertyRepository
+     * @param ReportValidator $reportValidator
+     * @param MeterReadingService $readingService
      */
     public function __construct(
         protected InvoiceRepositoryInterface $invoiceRepository,
         protected PaymentRepositoryInterface $paymentRepository,
         protected MeterReadingRepositoryInterface $readingRepository,
-        protected PropertyRepositoryInterface $propertyRepository
+        protected PropertyRepositoryInterface $propertyRepository,
+        protected ReportValidator $reportValidator,
+        protected MeterReadingService $readingService
     ) {}
+
+    /**
+     * Bộ lọc hợp lệ (giá trị sai thì về mặc định: năm nay, kỳ chốt số mặc định, mọi khu).
+     *
+     * @param array $input year, period, property_id từ request
+     * @return array{year: int, period: string, property_id: int|null}
+     */
+    public function resolveFilters(array $input): array
+    {
+        $currentYear = Carbon::now(ReminderService::BUSINESS_TIMEZONE)->year;
+        $input['year'] = $input['year'] ?? $currentYear;
+        $input['period'] = $input['period'] ?? $this->readingService->defaultPeriod();
+
+        $errors = $this->reportValidator->filterValidator($input)->errors();
+        $propertyId = !$errors->has('property_id') && !empty($input['property_id']) ? (int) $input['property_id'] : null;
+
+        if ($propertyId && !$this->propertyRepository->listWithRoomCounts()->contains('id', $propertyId)) {
+            $propertyId = null;
+        }
+
+        return [
+            'year' => $errors->has('year') ? $currentYear : (int) $input['year'],
+            'period' => $errors->has('period') ? $this->readingService->defaultPeriod() : $input['period'],
+            'property_id' => $propertyId
+        ];
+    }
 
     /**
      * Doanh thu 12 tháng của một năm.
@@ -62,14 +93,15 @@ class ReportService
     /**
      * Số liệu cho trang Tổng quan: thực thu tháng này (giờ VN).
      *
+     * @param int|null $propertyId
      * @return int
      */
-    public function getCollectedThisMonth(): int
+    public function getCollectedThisMonth(?int $propertyId = null): int
     {
         $today = Carbon::now(ReminderService::BUSINESS_TIMEZONE);
         $prefix = $today->format('Y-m').'-';
 
-        return (int) collect($this->paymentRepository->sumCollectedByDate($today->year))
+        return (int) collect($this->paymentRepository->sumCollectedByDate($today->year, $propertyId))
             ->filter(fn ($amount, $date) => str_starts_with($date, $prefix))
             ->sum();
     }

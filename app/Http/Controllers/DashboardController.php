@@ -9,6 +9,7 @@ use App\Services\Manage\ReportService;
 use App\Services\Member\BillingService;
 use App\Services\Member\HouseholdService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
 class DashboardController extends Controller
@@ -33,9 +34,10 @@ class DashboardController extends Controller
     /**
      * Chủ hộ và thành viên (người thuê) xem "Phòng của tôi", admin (chủ nhà) xem trang quản lý.
      *
+     * @param Request $request
      * @return View
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $user = Auth::user();
 
@@ -50,14 +52,22 @@ class DashboardController extends Controller
             ]);
         }
 
-        // 2. Chủ nhà: số liệu theo khu + việc cần duyệt
+        // 2. Chủ nhà: tổng quan gồm tài chính, phòng, việc chờ duyệt và báo cáo theo bộ lọc khu / năm / kỳ điện nước
+        $filters = $this->reportService->resolveFilters($request->only(['year', 'period', 'property_id']));
+        $debt = $this->debtService->getOverview($filters['property_id']);
+
         return view('dashboard.index', [
             'user' => $user,
+            'filters' => $filters,
             'properties' => $this->propertyService->getList(),
             'pendingMembers' => $this->approvalService->getPendingMembers(),
             'declarations' => $this->approvalService->getSubmittedDeclarations(),
-            'collectedThisMonth' => $this->reportService->getCollectedThisMonth(),
-            'debtTotals' => $this->debtService->getOverview()['totals']
+            'collectedThisMonth' => $this->reportService->getCollectedThisMonth($filters['property_id']),
+            'debtTotals' => $debt['totals'],
+            'unsettledCount' => $debt['unsettled']->count(),
+            'revenue' => $this->reportService->getRevenue($filters['year'], $filters['property_id']),
+            'occupancy' => $this->reportService->getOccupancy($filters['property_id']),
+            'consumption' => $this->reportService->getConsumption($filters['period'], $filters['property_id'])
         ]);
     }
 }

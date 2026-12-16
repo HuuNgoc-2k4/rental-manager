@@ -11,22 +11,22 @@
 @endphp
 
 @section('title', 'Tất toán phòng '.$room->name)
-@section('subtitle', $room->property->name.' · '.($overview['owner'] ?? '—').' · trả phòng '.$contract->ended_at?->format('d/m/Y'))
+@section('subtitle', $room->property->name.' · '.($overview['owner'] ?? '-').' · trả phòng '.$contract->ended_at?->format('d/m/Y'))
 
 @section('content')
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
         {{-- Các bước + phiếu thu --}}
         <div class="lg:col-span-2 space-y-4 sm:space-y-5">
             <div class="card p-4 sm:p-5 space-y-4">
-                <div class="flex items-center gap-2"><i data-lucide="list-checks" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Các bước</p></div>
+                <p class="section-label">Các bước</p>
                 <ol class="space-y-3 text-sm font-medium text-slate-600">
                     <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0">1</span>
-                        <span class="min-w-0 break-words">Chốt chỉ số điện nước cuối cùng của phòng (kỳ {{ $overview['finalPeriod'] ? \App\Models\MeterReading::periodStart($overview['finalPeriod'])->format('m/Y') : '—' }}).
-                            <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="font-bold text-indigo-600 hover:underline">Mở bảng chốt số →</a></span></li>
+                        <span class="min-w-0 break-words">Chốt chỉ số điện nước cuối cùng của phòng (kỳ {{ $overview['finalPeriod'] ? \App\Models\MeterReading::periodStart($overview['finalPeriod'])->format('m/Y') : '-' }}).
+                            <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="font-bold text-indigo-600 hover:underline">Mở bảng chốt số</a></span></li>
                     <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0">2</span>
-                        <span class="min-w-0">Lập và chốt phiếu thu kỳ cuối (tiền phòng tính theo số ngày ở thực tế).</span></li>
+                        <span class="min-w-0">Lập và chốt phiếu thu kỳ cuối (tiền phòng tính theo số ngày ở).</span></li>
                     <li class="flex gap-3"><span class="w-6 h-6 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold flex items-center justify-center shrink-0">3</span>
-                        <span class="min-w-0">Thu nợ còn lại hoặc tất toán: trừ nợ và hư hỏng vào tiền cọc, hoàn phần còn lại.</span></li>
+                        <span class="min-w-0">Tất toán: trừ nợ và hư hỏng vào tiền cọc, hoàn phần còn lại.</span></li>
                 </ol>
                 @unless($settlement)
                     <form method="POST" action="{{ route('manage.contracts.invoices.store', $contract) }}" onsubmit="window.showGlobalLoading()" class="flex gap-2">
@@ -39,10 +39,10 @@
             </div>
 
             <div class="card p-4 sm:p-5 space-y-3">
-                <div class="flex items-center gap-2"><i data-lucide="receipt-text" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Phiếu thu của hợp đồng</p></div>
+                <p class="section-label">Phiếu thu của hợp đồng</p>
                 @forelse($invoices as $invoice)
                     @php $status = \App\Enums\Invoice\InvoiceStatus::from($invoice->status); @endphp
-                    <a href="{{ route('manage.invoices.show', $invoice) }}" class="flex items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 hover:border-indigo-200 transition-colors">
+                    <a href="{{ route('manage.invoices.show', $invoice) }}" class="flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 hover:border-indigo-200 transition-colors">
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-bold text-slate-800">Kỳ {{ $invoice->periodLabel() }}</p>
                             <span class="badge {{ $status->color() }} mt-1">{{ $status->label() }}</span>
@@ -60,13 +60,13 @@
 
         {{-- Tất toán cọc --}}
         <div class="card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center gap-2"><i data-lucide="piggy-bank" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Tất toán tiền cọc</p></div>
+            <p class="section-label">Tất toán tiền cọc</p>
 
             @if($settlement)
                 <dl class="space-y-2 text-sm font-semibold text-slate-500">
                     <div class="flex justify-between gap-3"><dt>Tiền cọc</dt><dd class="font-bold text-slate-800 tabular-nums">{{ $vnd($settlement->deposit_amount) }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>Trừ nợ phiếu thu</dt><dd class="font-bold text-slate-800 tabular-nums">− {{ $vnd($settlement->debt_deducted) }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>Trừ hư hỏng</dt><dd class="font-bold text-slate-800 tabular-nums">− {{ $vnd($settlement->damage_deducted) }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>Trừ nợ phiếu thu</dt><dd class="font-bold text-slate-800 tabular-nums">- {{ $vnd($settlement->debt_deducted) }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>Trừ hư hỏng</dt><dd class="font-bold text-slate-800 tabular-nums">- {{ $vnd($settlement->damage_deducted) }}</dd></div>
                     <div class="flex justify-between gap-3 border-t border-slate-100 pt-2"><dt>Hoàn lại khách</dt><dd class="font-bold text-emerald-600 tabular-nums">{{ $vnd($settlement->refund_amount) }}</dd></div>
                     @if($settlement->shortfall > 0)
                         <div class="flex justify-between gap-3"><dt>Khách còn thiếu</dt><dd class="font-bold text-rose-600 tabular-nums">{{ $vnd($settlement->shortfall) }}</dd></div>
@@ -94,12 +94,12 @@
                         <input type="checkbox" name="lock_accounts" value="1" checked class="mt-1 w-4 h-4 rounded border-slate-300">
                         <span class="min-w-0">Khóa tài khoản cả hộ sau khi tất toán</span>
                     </label>
-                    <div class="rounded-xl bg-slate-50 p-3 space-y-1 text-sm font-semibold">
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Hoàn lại khách</span><b id="preview-refund" class="text-emerald-600 tabular-nums">—</b></div>
-                        <div class="flex justify-between gap-3"><span class="text-slate-500">Khách còn thiếu</span><b id="preview-shortfall" class="text-rose-600 tabular-nums">—</b></div>
+                    <div class="rounded-lg bg-slate-50 p-3 space-y-1 text-sm font-semibold">
+                        <div class="flex justify-between gap-3"><span class="text-slate-500">Hoàn lại khách</span><b id="preview-refund" class="text-emerald-600 tabular-nums">-</b></div>
+                        <div class="flex justify-between gap-3"><span class="text-slate-500">Khách còn thiếu</span><b id="preview-shortfall" class="text-rose-600 tabular-nums">-</b></div>
                     </div>
                     @if($overview['hasDraft'])
-                        <p class="text-xs font-semibold text-amber-700 rounded-xl bg-amber-50 p-3">Còn phiếu thu nháp. Hãy chốt hoặc hủy trước khi tất toán.</p>
+                        <p class="text-xs font-semibold text-amber-700 rounded-lg bg-amber-50 p-3">Còn phiếu thu nháp. Hãy chốt hoặc hủy trước khi tất toán.</p>
                     @endif
                     <button type="button" onclick="window.settleContract()" class="btn btn-primary w-full"><i data-lucide="badge-check" class="w-4 h-4"></i> Tất toán</button>
                 </form>

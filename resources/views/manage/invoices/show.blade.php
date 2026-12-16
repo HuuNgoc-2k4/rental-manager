@@ -33,10 +33,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5 items-start">
         {{-- Các dòng phiếu thu --}}
         <div class="lg:col-span-2 card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center gap-2">
-                <i data-lucide="receipt-text" class="w-4 h-4 text-indigo-500"></i>
-                <p class="section-label flex-1">Chi tiết phiếu thu</p>
-            </div>
+            <p class="section-label">Chi tiết phiếu thu</p>
 
             @if($isDraft)
                 <form id="invoice-form" method="POST" action="{{ route('manage.invoices.update', $invoice) }}" onsubmit="window.showGlobalLoading()" class="space-y-4">
@@ -46,7 +43,7 @@
                             @include('manage.invoices.partials.item-row', ['index' => $i, 'row' => $row])
                         @endforeach
                     </div>
-                    <button type="button" onclick="window.addInvoiceRow()" class="btn btn-soft w-full sm:w-auto"><i data-lucide="plus" class="w-4 h-4"></i> Thêm dòng phát sinh / giảm trừ</button>
+                    <button type="button" onclick="window.addInvoiceRow()" class="btn btn-soft w-full sm:w-auto"><i data-lucide="plus" class="w-4 h-4"></i> Thêm dòng phát sinh hoặc giảm trừ</button>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                         <div>
@@ -58,8 +55,8 @@
                             <input type="text" id="note" name="note" maxlength="1000" value="{{ old('note', $invoice->note) }}" class="form-input" placeholder="Hiện trên phiếu thu">
                         </div>
                     </div>
-                    <div class="flex items-center justify-between gap-3 rounded-xl bg-slate-50 p-3">
-                        <p class="text-sm font-bold text-slate-600">Tổng cộng</p>
+                    <div class="flex items-center justify-between gap-3 rounded-lg bg-slate-50 p-3">
+                        <p class="text-sm font-semibold text-slate-600">Tổng cộng</p>
                         <p id="invoice-total" class="text-lg font-bold text-slate-900 tabular-nums">{{ $vnd($invoice->total) }}</p>
                     </div>
                 </form>
@@ -75,13 +72,10 @@
         {{-- Thông tin + thao tác --}}
         <div class="space-y-4 sm:space-y-5">
             <div class="card p-4 sm:p-5 space-y-3">
-                <div class="flex items-center gap-2">
-                    <i data-lucide="info" class="w-4 h-4 text-indigo-500"></i>
-                    <p class="section-label">Thông tin</p>
-                </div>
+                <p class="section-label">Thông tin</p>
                 <dl class="space-y-2 text-xs font-semibold text-slate-500">
-                    <div class="flex justify-between gap-3"><dt>Chủ hộ</dt><dd class="font-bold text-slate-800 text-right break-words min-w-0">{{ $owner?->full_name ?? '—' }}</dd></div>
-                    <div class="flex justify-between gap-3"><dt>Tính tiền</dt><dd class="font-bold text-slate-800 text-right">{{ $invoice->period_start->format('d/m') }} – {{ $invoice->period_end->format('d/m/Y') }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>Chủ hộ</dt><dd class="font-bold text-slate-800 text-right break-words min-w-0">{{ $owner?->full_name ?? '-' }}</dd></div>
+                    <div class="flex justify-between gap-3"><dt>Tính tiền</dt><dd class="font-bold text-slate-800 text-right">{{ $invoice->period_start->format('d/m') }} - {{ $invoice->period_end->format('d/m/Y') }}</dd></div>
                     <div class="flex justify-between gap-3"><dt>Hạn thu</dt><dd class="font-bold text-slate-800">{{ $invoice->due_date->format('d/m/Y') }}</dd></div>
                     @unless($isDraft || $isVoid)
                         <div class="flex justify-between gap-3"><dt>Đã thu</dt><dd class="font-bold text-emerald-600 tabular-nums">{{ $vnd($invoice->paid_amount) }}</dd></div>
@@ -89,12 +83,12 @@
                     @endunless
                 </dl>
                 @if($isVoid)
-                    <div class="rounded-xl bg-rose-50 border border-rose-100 p-3">
-                        <p class="text-[11px] font-bold text-rose-700 uppercase tracking-widest">Lý do hủy</p>
+                    <div class="rounded-lg bg-rose-50 border border-rose-100 p-3">
+                        <p class="text-xs font-semibold text-rose-700">Lý do hủy</p>
                         <p class="text-sm font-medium text-rose-800 mt-1 break-words">{{ $invoice->void_reason }}</p>
                     </div>
                 @endif
-                <a href="{{ route('manage.rooms.show', $invoice->room) }}" class="btn btn-outline border-2 w-full"><i data-lucide="door-open" class="w-4 h-4"></i> Chi tiết phòng</a>
+                <a href="{{ route('manage.rooms.show', $invoice->room) }}" class="btn btn-outline w-full"><i data-lucide="door-open" class="w-4 h-4"></i> Chi tiết phòng</a>
             </div>
 
             @unless($isVoid)
@@ -103,8 +97,8 @@
                         @include('partials.payment-qr', ['qr' => $qr])
                     @elseif($invoice->remaining() > 0)
                         <a href="{{ route('manage.payment-accounts.index') }}" class="card p-4 flex items-center gap-3 hover:border-indigo-200 transition-colors">
-                            <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-600 flex items-center justify-center shrink-0"><i data-lucide="qr-code" class="w-5 h-5"></i></span>
-                            <span class="min-w-0 flex-1 text-sm font-bold text-slate-800">Chưa có mã QR — cài tài khoản nhận tiền để phiếu thu có QR thanh toán.</span>
+                            <i data-lucide="qr-code" class="w-5 h-5 text-amber-600 shrink-0"></i>
+                            <span class="min-w-0 flex-1 text-sm font-semibold text-slate-800">Chưa có mã QR. Cài tài khoản nhận tiền để phiếu thu có QR.</span>
                             <i data-lucide="chevron-right" class="w-5 h-5 text-slate-300 shrink-0"></i>
                         </a>
                     @endif
@@ -112,15 +106,12 @@
                 @endunless
 
                 <div class="card p-4 sm:p-5 space-y-3">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-500"></i>
-                        <p class="section-label">Thao tác</p>
-                    </div>
+                    <p class="section-label">Thao tác</p>
                     <div class="grid grid-cols-1 gap-2">
                         @if($isDraft)
                             <button type="submit" form="invoice-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu bản nháp</button>
-                            <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Chốt phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Sau khi chốt không sửa được phiếu thu và chỉ số kỳ này bị khóa.</p>', confirmText: 'Chốt' })" class="btn btn-success"><i data-lucide="send" class="w-4 h-4"></i> Chốt phiếu</button>
-                            <button type="button" onclick="window.confirmSubmit('invoice-recalc-form', { title: 'Tính lại phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Các dòng tự tính được lập lại theo chỉ số và hợp đồng mới nhất; dòng phát sinh thêm tay được giữ, các chỉnh sửa chưa lưu sẽ mất.</p>', confirmText: 'Tính lại' })" class="btn btn-soft"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Tính lại từ chỉ số</button>
+                            <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Chốt phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Chốt xong không sửa được phiếu thu, chỉ số kỳ này cũng bị khóa.</p>', confirmText: 'Chốt' })" class="btn btn-success"><i data-lucide="send" class="w-4 h-4"></i> Chốt phiếu</button>
+                            <button type="button" onclick="window.confirmSubmit('invoice-recalc-form', { title: 'Tính lại phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Dòng tự tính được lập lại theo chỉ số và hợp đồng mới nhất. Dòng thêm tay được giữ, chỉnh sửa chưa lưu sẽ mất.</p>', confirmText: 'Tính lại' })" class="btn btn-soft"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Tính lại từ chỉ số</button>
                         @endif
                         @if($invoice->paid_amount === 0)
                             <button type="button" onclick="window.openOverlay('void-modal')" class="btn btn-danger-soft"><i data-lucide="ban" class="w-4 h-4"></i> Hủy phiếu thu</button>
@@ -138,11 +129,11 @@
         <div id="void-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('void-modal')"
              class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
             <form method="POST" action="{{ route('manage.invoices.void', $invoice) }}" data-panel onsubmit="window.showGlobalLoading()"
-                  class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+                  class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
                 @csrf
-                @include('partials.modal-header', ['modalId' => 'void-modal', 'icon' => 'ban', 'title' => 'Hủy phiếu thu', 'tone' => 'bg-rose-50 text-rose-600'])
+                @include('partials.modal-header', ['modalId' => 'void-modal', 'title' => 'Hủy phiếu thu'])
                 <div class="p-5 sm:p-6 space-y-4">
-                    <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Phiếu thu hủy vẫn được lưu để đối soát; sau đó bạn có thể lập lại phiếu thu kỳ này.</p>
+                    <p class="text-xs text-slate-500">Phiếu hủy vẫn được lưu để đối soát. Sau đó bạn lập lại được phiếu thu kỳ này.</p>
                     <div>
                         <label for="void_reason" class="form-label">Lý do hủy</label>
                         <textarea id="void_reason" name="void_reason" required maxlength="500" rows="3" class="form-input"></textarea>
@@ -150,7 +141,7 @@
                 </div>
                 <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
                     <button type="button" onclick="window.closeOverlay('void-modal')" class="btn btn-secondary">Đóng</button>
-                    <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy phiếu thu</button>
+                    <button type="submit" class="btn btn-primary !bg-rose-600 hover:!bg-rose-700">Hủy phiếu thu</button>
                 </div>
             </form>
         </div>

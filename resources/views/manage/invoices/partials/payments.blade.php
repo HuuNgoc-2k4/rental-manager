@@ -8,10 +8,7 @@
     $remaining = $invoice->remaining();
 @endphp
 <div class="card p-4 sm:p-5 space-y-4">
-    <div class="flex items-center gap-2">
-        <i data-lucide="hand-coins" class="w-4 h-4 text-indigo-500"></i>
-        <p class="section-label">Thu tiền</p>
-    </div>
+    <p class="section-label">Thu tiền</p>
 
     @if($remaining > 0)
         <form method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()" class="space-y-3">
@@ -22,7 +19,7 @@
                     <input type="number" inputmode="numeric" step="1" min="1" max="{{ $remaining }}" id="pay-amount" name="amount" required value="{{ old('amount', $remaining) }}" class="form-input tabular-nums flex-1 min-w-0">
                     <button type="button" onclick="document.getElementById('pay-amount').value = {{ $remaining }}" class="btn btn-soft shrink-0 px-4">Thu đủ</button>
                 </div>
-                <p class="text-[11px] text-slate-400 font-semibold mt-1 ml-1">Còn nợ {{ $vnd($remaining) }}</p>
+                <p class="text-xs text-slate-500 mt-1">Còn nợ {{ $vnd($remaining) }}</p>
             </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
@@ -40,12 +37,12 @@
             </div>
             <div>
                 <label for="pay-note" class="form-label">Ghi chú</label>
-                <input type="text" id="pay-note" name="note" maxlength="500" value="{{ old('note') }}" class="form-input" placeholder="VD: Chuyển khoản MB, nội dung...">
+                <input type="text" id="pay-note" name="note" maxlength="500" value="{{ old('note') }}" class="form-input" placeholder="VD: Chuyển khoản MB">
             </div>
             <button type="submit" class="btn btn-success w-full"><i data-lucide="check" class="w-4 h-4"></i> Lập biên lai</button>
         </form>
     @else
-        <p class="text-sm font-bold text-emerald-600 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> Phiếu thu đã thu đủ</p>
+        <p class="text-sm font-semibold text-emerald-600 flex items-center gap-2"><i data-lucide="circle-check" class="w-4 h-4"></i> Đã thu đủ</p>
     @endif
 
     @if($invoice->allPayments->isNotEmpty())
@@ -53,11 +50,11 @@
             <p class="section-label">Lịch sử thu</p>
             @foreach($invoice->allPayments as $payment)
                 @php $voided = $payment->isVoided(); @endphp
-                <div class="rounded-xl border border-slate-200 p-3 {{ $voided ? 'bg-slate-50 opacity-70' : 'bg-white' }}">
+                <div class="rounded-lg border border-slate-200 p-3 {{ $voided ? 'bg-slate-50 opacity-70' : 'bg-white' }}">
                     <div class="flex items-start justify-between gap-3">
                         <div class="min-w-0">
                             <p class="text-sm font-bold {{ $voided ? 'line-through text-slate-400' : 'text-slate-900' }} tabular-nums">{{ $vnd($payment->amount) }}</p>
-                            <p class="text-[11px] text-slate-500 font-semibold break-words">
+                            <p class="text-xs text-slate-500 break-words">
                                 {{ $payment->code }} · {{ $payment->paid_at->format('d/m/Y') }} · {{ \App\Enums\Payment\PaymentMethod::tryFrom($payment->method)?->label() }}
                             </p>
                             @if($payment->note)<p class="text-xs text-slate-500 font-medium break-words mt-0.5">{{ $payment->note }}</p>@endif
@@ -81,11 +78,11 @@
     <div id="payment-void-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('payment-void-modal')"
          class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-sm opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
         <form id="payment-void-form" method="POST" data-panel onsubmit="window.showGlobalLoading()"
-              class="bg-white rounded-t-3xl sm:rounded-3xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
+              class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-md max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
             @csrf
-            @include('partials.modal-header', ['modalId' => 'payment-void-modal', 'icon' => 'undo-2', 'title' => 'Hủy biên lai', 'tone' => 'bg-rose-50 text-rose-600'])
+            @include('partials.modal-header', ['modalId' => 'payment-void-modal', 'title' => 'Hủy biên lai'])
             <div class="p-5 sm:p-6 space-y-4">
-                <p class="text-xs text-slate-500 font-medium rounded-xl bg-slate-50 p-3">Phiếu bị hủy vẫn được lưu để đối soát; số tiền được cộng lại vào số còn nợ của phiếu thu.</p>
+                <p class="text-xs text-slate-500">Biên lai hủy vẫn được lưu để đối soát. Số tiền được cộng lại vào số còn nợ.</p>
                 <div>
                     <label for="payment-void-reason" class="form-label">Lý do hủy</label>
                     <textarea id="payment-void-reason" name="void_reason" required maxlength="500" rows="3" class="form-input"></textarea>
@@ -93,7 +90,7 @@
             </div>
             <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
                 <button type="button" onclick="window.closeOverlay('payment-void-modal')" class="btn btn-secondary">Đóng</button>
-                <button type="submit" class="btn btn-primary bg-rose-600 hover:bg-rose-700 shadow-rose-200">Hủy biên lai</button>
+                <button type="submit" class="btn btn-primary !bg-rose-600 hover:!bg-rose-700">Hủy biên lai</button>
             </div>
         </form>
     </div>

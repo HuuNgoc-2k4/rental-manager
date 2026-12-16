@@ -1,7 +1,9 @@
 @extends('layouts.app')
 
 @section('title', $onBehalf ? 'Khai hộ thông tin' : 'Hồ sơ của tôi')
-@section('subtitle', $onBehalf ? 'Bạn đang khai thông tin cho người ở cùng chưa có tài khoản.' : 'Khai báo thông tin cá nhân để chủ nhà xác minh và lập hợp đồng.')
+@if($onBehalf)
+    @section('subtitle', 'Khai cho người ở cùng chưa có tài khoản')
+@endif
 
 @use('App\Enums\Tenant\TenantInfoStatus')
 
@@ -15,7 +17,7 @@
     $status = $tenant ? TenantInfoStatus::tryFrom($tenant->info_status) : null;
     $locked = fn (string $field) => in_array($field, $lockedFields, true);
     $val = fn (string $field, $default = null) => old($field, $tenant?->{$field} instanceof \Carbon\CarbonInterface ? $tenant->{$field}->toDateString() : ($tenant?->{$field} ?? $default));
-    // Thanh tiến trình: bước hiện tại theo trạng thái khai báo (bị trả lại = quay về bước 2 màu đỏ)
+    // Bước hiện tại theo trạng thái khai báo, bị trả lại thì quay về bước 2 màu đỏ
     $currentStep = match ($status) {
         TenantInfoStatus::Verified => 3,
         TenantInfoStatus::Submitted, TenantInfoStatus::Rejected => 2,
@@ -31,62 +33,52 @@
 
 @section('content')
     @if(!$tenant)
-        <div class="card p-10 text-center">
-            <div class="w-16 h-16 rounded-3xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-                <i data-lucide="user-x" class="w-8 h-8 text-slate-400"></i>
-            </div>
-            <p class="text-base font-bold text-slate-800">Tài khoản của bạn chưa có hồ sơ khách thuê</p>
-            <p class="text-sm text-slate-500 font-medium mt-1">Liên hệ chủ nhà để được tạo hồ sơ.</p>
+        <div class="card">
+            @include('partials.empty-state', ['icon' => 'user-x', 'title' => 'Tài khoản chưa có hồ sơ khách thuê', 'text' => 'Liên hệ chủ nhà để được tạo hồ sơ.'])
         </div>
     @else
         <div class="max-w-3xl space-y-4">
             {{-- Tiến trình khai báo --}}
-            <div class="card p-4 sm:p-5">
+            <div class="card p-4">
                 <div class="flex items-center">
                     @foreach($steps as [$number, $label, $icon])
                         @php
                             $isDone = $number < $currentStep || ($number === 3 && $currentStep === 3);
                             $isCurrent = $number === $currentStep && !$isDone;
                             $isRejectedStep = $isCurrent && $status === TenantInfoStatus::Rejected;
-                            $circle = $isDone ? 'bg-emerald-500 text-white' : ($isRejectedStep ? 'bg-rose-500 text-white' : ($isCurrent ? 'bg-indigo-600 text-white ring-4 ring-indigo-100' : 'bg-slate-100 text-slate-400'));
+                            $circle = $isDone ? 'bg-emerald-500 text-white' : ($isRejectedStep ? 'bg-rose-500 text-white' : ($isCurrent ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-400'));
                         @endphp
                         <div class="flex flex-col items-center gap-1.5 shrink-0 w-20 sm:w-24">
-                            <span class="w-10 h-10 rounded-full flex items-center justify-center {{ $circle }}">
-                                <i data-lucide="{{ $isDone ? 'check' : $icon }}" class="w-5 h-5"></i>
+                            <span class="w-8 h-8 rounded-full flex items-center justify-center {{ $circle }}">
+                                <i data-lucide="{{ $isDone ? 'check' : $icon }}" class="w-4 h-4"></i>
                             </span>
-                            <span class="text-[11px] font-bold text-center leading-tight {{ $isDone || $isCurrent ? 'text-slate-800' : 'text-slate-400' }}">{{ $label }}</span>
+                            <span class="text-xs font-semibold text-center leading-tight {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">{{ $label }}</span>
                         </div>
                         @if(!$loop->last)
-                            <span class="flex-1 h-1 rounded-full -mt-6 {{ $number < $currentStep ? 'bg-emerald-400' : 'bg-slate-100' }}"></span>
+                            <span class="flex-1 h-0.5 rounded-full -mt-6 {{ $number < $currentStep ? 'bg-emerald-400' : 'bg-slate-200' }}"></span>
                         @endif
                     @endforeach
                 </div>
             </div>
 
             @if($tenant->info_reject_reason && $status === TenantInfoStatus::Rejected)
-                <div class="rounded-2xl bg-rose-50 border border-rose-100 p-4 flex gap-3">
-                    <i data-lucide="message-square-warning" class="w-5 h-5 text-rose-500 shrink-0"></i>
-                    <div class="min-w-0">
-                        <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Chủ nhà trả lại</p>
-                        <p class="text-sm font-semibold text-rose-700 break-words mt-0.5">{{ $tenant->info_reject_reason }}</p>
-                    </div>
+                <div class="rounded-lg bg-rose-50 border border-rose-100 p-3">
+                    <p class="text-xs font-bold text-rose-700">Chủ nhà trả lại</p>
+                    <p class="text-sm text-rose-700 break-words mt-0.5">{{ $tenant->info_reject_reason }}</p>
                 </div>
             @endif
             @if($tenant->isVerified())
-                <div class="rounded-2xl bg-emerald-50 border border-emerald-100 p-4 flex gap-3">
-                    <i data-lucide="shield-check" class="w-5 h-5 text-emerald-600 shrink-0"></i>
-                    <p class="text-sm font-semibold text-emerald-800 break-words">
-                        Thông tin định danh đã được xác minh nên bị khóa. Muốn đổi họ tên, CCCD, ngày sinh hãy liên hệ chủ nhà.
-                    </p>
-                </div>
+                <p class="rounded-lg bg-emerald-50 border border-emerald-100 p-3 text-sm text-emerald-800 break-words">
+                    Thông tin định danh đã xác minh và bị khóa. Muốn đổi họ tên, CCCD, ngày sinh hãy liên hệ chủ nhà.
+                </p>
             @endif
 
             <form method="POST" action="{{ $action }}" enctype="multipart/form-data" onsubmit="window.showGlobalLoading()" class="space-y-4">
                 @csrf
                 @method('PUT')
 
-                <div class="card p-4 sm:p-6 space-y-4">
-                    <div class="flex items-center gap-2"><i data-lucide="user" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Thông tin cá nhân</p></div>
+                <div class="card p-4 sm:p-5 space-y-4">
+                    <p class="text-sm font-bold text-slate-900">Thông tin cá nhân</p>
                     <div>
                         <label for="p-full_name" class="form-label">Họ và tên{!! $lockIcon('full_name') !!}</label>
                         <input type="text" id="p-full_name" name="full_name" required maxlength="255" value="{{ $val('full_name') }}" @disabled($locked('full_name')) class="form-input">
@@ -99,7 +91,7 @@
                         <div>
                             <label for="p-gender" class="form-label">Giới tính{!! $lockIcon('gender') !!}</label>
                             <select id="p-gender" name="gender" @disabled($locked('gender')) class="form-input">
-                                <option value="">—</option>
+                                <option value="">Chưa chọn</option>
                                 @foreach($genders as $g)<option value="{{ $g->value }}" @selected($val('gender') === $g->value)>{{ $g->label() }}</option>@endforeach
                             </select>
                         </div>
@@ -108,10 +100,14 @@
                         <label for="p-occupation" class="form-label">Nghề nghiệp</label>
                         <input type="text" id="p-occupation" name="occupation" value="{{ $val('occupation') }}" class="form-input">
                     </div>
+                    <div>
+                        <label for="p-email" class="form-label">Email</label>
+                        <input type="email" id="p-email" name="email" value="{{ $val('email') }}" placeholder="ban@example.com" class="form-input">
+                    </div>
                 </div>
 
-                <div class="card p-4 sm:p-6 space-y-4">
-                    <div class="flex items-center gap-2"><i data-lucide="id-card" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Giấy tờ tùy thân</p></div>
+                <div class="card p-4 sm:p-5 space-y-4">
+                    <p class="text-sm font-bold text-slate-900">Giấy tờ tùy thân</p>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label for="p-id_number" class="form-label">Số CCCD / CMND{!! $lockIcon('id_number') !!}</label>
@@ -145,23 +141,14 @@
                     @endunless
                 </div>
 
-                <div class="card p-4 sm:p-6 space-y-4">
-                    <div class="flex items-center gap-2"><i data-lucide="mail" class="w-4 h-4 text-indigo-500"></i><p class="section-label">Liên hệ</p></div>
-                    <div>
-                        <label for="p-email" class="form-label">Email</label>
-                        <input type="email" id="p-email" name="email" value="{{ $val('email') }}" placeholder="ban@example.com" class="form-input">
-                    </div>
-                </div>
-
                 @unless($tenant->isVerified())
-                    <label class="flex items-start gap-3 rounded-2xl border-2 border-indigo-100 bg-indigo-50/50 p-4 text-sm font-medium text-slate-600 cursor-pointer">
+                    <label class="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600 cursor-pointer min-h-[44px]">
                         <input type="checkbox" name="consent" value="1" class="mt-0.5 w-5 h-5 rounded accent-indigo-600 shrink-0">
                         <span class="break-words min-w-0">Tôi đồng ý cho chủ nhà xử lý dữ liệu cá nhân này để lập hợp đồng và đăng ký tạm trú (Nghị định 13/2023/NĐ-CP).</span>
                     </label>
                 @endunless
 
-                <button type="submit" class="btn btn-primary w-full min-h-[52px] text-base">
-                    <i data-lucide="{{ $tenant->isVerified() ? 'save' : 'send' }}" class="w-5 h-5"></i>
+                <button type="submit" class="btn btn-primary w-full">
                     {{ $tenant->isVerified() ? 'Lưu thông tin liên hệ' : 'Gửi khai báo' }}
                 </button>
             </form>

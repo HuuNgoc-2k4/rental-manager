@@ -1,4 +1,4 @@
-{{-- Flash message + lỗi validate render tự động ở đây — từng trang KHÔNG tự gọi Swal cho session. --}}
+{{-- Flash message + lỗi validate render tự động ở đây, từng trang KHÔNG tự gọi Swal cho session. --}}
 @if(session('success'))
     <script>
         document.addEventListener('DOMContentLoaded', function () {

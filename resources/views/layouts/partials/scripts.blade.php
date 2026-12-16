@@ -46,7 +46,7 @@
         return withSuffix ? formatted + ' đ' : formatted;
     };
 
-    /** Style Swal dùng chung — khai báo 1 lần, mọi trang tái dùng qua window.swalConfirm. */
+    /** Style Swal dùng chung, khai báo 1 lần, mọi trang tái dùng qua window.swalConfirm. */
     window.baseSwalClasses = {
         popup: 'rounded-[2rem] p-4 shadow-2xl',
         title: 'text-xl font-bold text-slate-800',
@@ -91,11 +91,11 @@
         }
         overlay.classList.add('opacity-0');
         sidebar.classList.add('-translate-x-full');
-        // Chỉ ẩn nếu chưa bị mở lại trong 300ms (bấm 2 lần nhanh) — tránh sidebar mở mà mất lớp phủ để đóng
+        // Chỉ ẩn nếu chưa bị mở lại trong 300ms (bấm 2 lần nhanh), tránh sidebar mở mà mất lớp phủ để đóng
         setTimeout(() => { if (sidebar.classList.contains('-translate-x-full')) overlay.classList.add('hidden'); }, 300);
     };
 
-    /** Dropdown tài khoản ở navbar — bấm ra ngoài thì đóng. */
+    /** Dropdown tài khoản ở navbar, bấm ra ngoài thì đóng. */
     window.toggleUserMenu = function (open = null) {
         const panel = document.getElementById('user-menu-panel');
         if (!panel) return;
@@ -111,7 +111,7 @@
         return String(v ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
     };
 
-    /** Avatar chữ cái đầu — cùng bảng màu + thuật toán với partials/avatar.blade.php. */
+    /** Avatar chữ cái đầu, cùng bảng màu + thuật toán với partials/avatar.blade.php. */
     window.avatarHtml = function (name, size = 'w-10 h-10 text-sm') {
         const palette = ['bg-indigo-100 text-indigo-700', 'bg-emerald-100 text-emerald-700', 'bg-amber-100 text-amber-700', 'bg-rose-100 text-rose-700', 'bg-sky-100 text-sky-700', 'bg-violet-100 text-violet-700'];
         const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
@@ -167,7 +167,7 @@
     };
 
     /**
-     * Modal / drawer chung: overlay có id, class hidden + opacity-0; drawer có thêm panel `[data-panel]` trượt theo translate-x-full.
+     * Modal / drawer chung: overlay có id, class hidden + opacity-0, drawer có thêm panel `[data-panel]` trượt theo translate-x-full.
      * Overlay khai báo data-close-fn="closeActiveModal" (modal z-50) hoặc "closeActiveDrawer" (drawer, data-drawer-overlay) để ESC đóng được.
      */
     window.openOverlay = function (id) {

@@ -13,12 +13,9 @@
     ];
 @endphp
 <div class="card p-4 sm:p-5 space-y-3">
-    <div class="flex items-center gap-2">
-        <i data-lucide="qr-code" class="w-4 h-4 text-indigo-500"></i>
-        <p class="section-label">Quét mã để thanh toán</p>
-    </div>
-    <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[240px] rounded-xl border border-slate-200">
-    <p class="text-center text-xs font-semibold text-slate-500">Mở app {{ $qr['bank_name'] }} hoặc app ngân hàng bất kỳ → quét QR. Số tiền và nội dung đã điền sẵn.</p>
+    <p class="section-label">Quét mã để thanh toán</p>
+    <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[240px] rounded-lg border border-slate-200">
+    <p class="text-center text-xs text-slate-500">Mở app ngân hàng và quét mã, số tiền và nội dung đã điền sẵn.</p>
     <dl class="space-y-1">
         <div class="flex justify-between gap-3 text-xs font-semibold text-slate-500"><dt>{{ $qr['account_type'] === 'wallet' ? 'Ví' : 'Ngân hàng' }}</dt><dd class="font-bold text-slate-800 text-right break-words min-w-0">{{ $qr['bank_name'] }}</dd></div>
         @foreach($rows as $row)

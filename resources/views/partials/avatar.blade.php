@@ -1,5 +1,5 @@
 {{--
-    Avatar chữ cái đầu (không gọi dịch vụ ảnh ngoài). Màu chọn theo tổng mã ký tự của tên — cùng thuật toán
+    Avatar chữ cái đầu, không gọi dịch vụ ảnh ngoài. Màu chọn theo tổng mã ký tự của tên, cùng thuật toán
     với window.avatarHtml() ở layouts/partials/scripts để avatar vẽ bằng JS trong drawer trùng màu.
 
     @param string|null $name

@@ -1,5 +1,5 @@
 <script>
-    // ESC đóng modal / drawer đang mở — handler chung, từng trang KHÔNG tự thêm keydown riêng.
+    // ESC đóng modal / drawer đang mở, handler chung, từng trang KHÔNG tự thêm keydown riêng.
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape') return;
 

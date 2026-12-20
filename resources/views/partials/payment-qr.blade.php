@@ -1,7 +1,12 @@
 {{--
     Mã QR thanh toán của phiếu thu (dùng chung admin và cổng hộ thuê).
+    Khi truyền $verifyUrl và $sepayEnabled = true, hiện thêm nút xác nhận chuyển khoản kéo API SePay (giới hạn 5 giây/lần).
 
     @param array{image: string, bank_name: string, account_type: string, account_number: string, account_name: string, amount: int, content: string} $qr
+    @param string|null $verifyUrl
+    @param bool $sepayEnabled
+    @param int $verifyCooldown
+    @param string $verifyLabel
 --}}
 @php
     $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
@@ -11,8 +16,12 @@
         ['label' => 'Số tiền', 'value' => $vnd($qr['amount']), 'copy' => (string) $qr['amount']],
         ['label' => 'Nội dung', 'value' => $qr['content'], 'copy' => $qr['content']]
     ];
+    $verifyUrl = $verifyUrl ?? null;
+    $sepayEnabled = (bool) ($sepayEnabled ?? false);
+    $verifyCooldown = (int) ($verifyCooldown ?? 0);
+    $verifyLabel = $verifyLabel ?? 'Xác nhận đã chuyển khoản';
 @endphp
-<div class="card p-4 sm:p-5 space-y-3">
+<div class="card p-4 sm:p-5 space-y-3" @if($verifyUrl && $sepayEnabled) data-sepay-box @endif>
     <p class="text-sm font-semibold text-slate-900">Quét mã thanh toán</p>
     <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[200px] rounded-lg border border-slate-200">
     <dl class="divide-y divide-slate-100 text-xs">
@@ -29,4 +38,142 @@
             </div>
         @endforeach
     </dl>
+
+    @if($verifyUrl && $sepayEnabled)
+        <div class="pt-3 border-t border-slate-100 space-y-2.5">
+            <button type="button"
+                    data-sepay-verify
+                    data-url="{{ $verifyUrl }}"
+                    data-cooldown="{{ $verifyCooldown }}"
+                    data-default-label="{{ $verifyLabel }}"
+                    data-retry-label="Xác nhận lại"
+                    class="btn btn-primary w-full">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                <span data-sepay-btn-text>{{ $verifyLabel }}</span>
+            </button>
+            <div data-sepay-status class="hidden rounded-lg border px-3 py-2 text-xs leading-relaxed break-words"></div>
+        </div>
+    @endif
 </div>
+
+@once
+    @push('scripts')
+        <script>
+            window.initSepayVerifyButton = function (btn, statusEl, options) {
+                if (!btn || btn.dataset.sepayBound === '1') return () => {};
+                btn.dataset.sepayBound = '1';
+
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const textEl = btn.querySelector('[data-sepay-btn-text]') || btn;
+                const defaultLabel = btn.dataset.defaultLabel || 'Xác nhận đã chuyển khoản';
+                const retryLabel = btn.dataset.retryLabel || 'Xác nhận lại';
+                let hasCheckedOnce = false;
+                let timer = null;
+                let pending = false;
+
+                const clearTimer = () => {
+                    if (timer) {
+                        clearInterval(timer);
+                        timer = null;
+                    }
+                };
+
+                const showStatus = (tone, message) => {
+                    if (!statusEl) return;
+                    const styles = {
+                        success: 'bg-emerald-50 border-emerald-200 text-emerald-800 font-medium',
+                        warning: 'bg-amber-50 border-amber-200 text-amber-900',
+                        error: 'bg-rose-50 border-rose-200 text-rose-700',
+                        info: 'bg-slate-50 border-slate-200 text-slate-600'
+                    };
+                    statusEl.className = 'rounded-lg border px-3 py-2 text-xs leading-relaxed break-words ' + (styles[tone] || styles.info);
+                    statusEl.textContent = message;
+                    statusEl.classList.remove('hidden');
+                };
+
+                const startCooldown = (seconds) => {
+                    clearTimer();
+                    let remaining = Math.max(0, parseInt(seconds, 10) || 0);
+                    const baseLabel = hasCheckedOnce ? retryLabel : defaultLabel;
+                    if (remaining <= 0) {
+                        btn.disabled = false;
+                        textEl.textContent = baseLabel;
+                        return;
+                    }
+                    btn.disabled = true;
+                    textEl.textContent = `${baseLabel} (${remaining}s)`;
+                    timer = setInterval(() => {
+                        remaining--;
+                        if (remaining <= 0) {
+                            clearTimer();
+                            btn.disabled = false;
+                            textEl.textContent = baseLabel;
+                        } else {
+                            textEl.textContent = `${baseLabel} (${remaining}s)`;
+                        }
+                    }, 1000);
+                };
+
+                const initialCooldown = parseInt(btn.dataset.cooldown || '0', 10);
+                if (initialCooldown > 0) {
+                    hasCheckedOnce = true;
+                    startCooldown(initialCooldown);
+                }
+
+                btn.addEventListener('click', async () => {
+                    if (pending || btn.disabled) return;
+                    pending = true;
+                    btn.disabled = true;
+                    textEl.textContent = 'Đang kiểm tra giao dịch...';
+                    showStatus('info', 'Đang đối chiếu giao dịch chuyển khoản từ SePay...');
+
+                    try {
+                        const res = await fetch(btn.dataset.url, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                        });
+                        const data = await res.json();
+                        hasCheckedOnce = true;
+
+                        if (data.paid) {
+                            showStatus('success', data.message || 'Đã nhận đủ tiền chuyển khoản.');
+                            textEl.textContent = 'Đã thanh toán đủ';
+                            if (typeof options?.onPaid === 'function') {
+                                options.onPaid(data);
+                            } else {
+                                setTimeout(() => window.location.reload(), 1000);
+                            }
+                            return;
+                        }
+
+                        if (data.matched > 0) {
+                            showStatus('success', data.message);
+                            if (typeof options?.onPartial === 'function') {
+                                options.onPartial(data);
+                            } else {
+                                setTimeout(() => window.location.reload(), 1400);
+                            }
+                            startCooldown(data.cooldown || 5);
+                            return;
+                        }
+
+                        showStatus(res.status >= 500 ? 'error' : 'warning', data.message || 'Chưa tìm thấy giao dịch, vui lòng thử lại sau vài giây.');
+                        startCooldown(data.cooldown || 5);
+                    } catch (e) {
+                        hasCheckedOnce = true;
+                        showStatus('error', 'Lỗi kết nối, vui lòng bấm xác nhận lại.');
+                        startCooldown(5);
+                    } finally {
+                        pending = false;
+                    }
+                });
+
+                return clearTimer;
+            };
+
+            document.querySelectorAll('[data-sepay-box]').forEach((box) => {
+                window.initSepayVerifyButton(box.querySelector('[data-sepay-verify]'), box.querySelector('[data-sepay-status]'));
+            });
+        </script>
+    @endpush
+@endonce

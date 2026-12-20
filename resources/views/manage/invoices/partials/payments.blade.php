@@ -6,20 +6,23 @@
 @php
     $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
     $remaining = $invoice->remaining();
+    $sepayEnabled = (bool) ($sepayEnabled ?? false);
 @endphp
 <div class="card p-4 sm:p-5 space-y-4">
-    <h2 class="text-sm font-bold text-slate-900">Xác nhận thanh toán</h2>
+    <h2 class="text-sm font-bold text-slate-900">{{ $sepayEnabled ? 'Thu tiền mặt / lịch sử' : 'Xác nhận thanh toán' }}</h2>
 
     @if($remaining > 0)
-        <form id="quick-pay-form" method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()">
-            @csrf
-            <button type="button" onclick="window.confirmSubmit('quick-pay-form', { title: 'Xác nhận đã thu đủ?', html: '<p class=&quot;text-sm text-slate-600&quot;>Số tiền: <b>{{ $vnd($remaining) }}</b></p>', confirmText: 'Đã nhận đủ' })" class="btn btn-success w-full">
-                <i data-lucide="check" class="w-4 h-4"></i> Đã thu đủ ({{ $vnd($remaining) }})
-            </button>
-        </form>
+        @unless($sepayEnabled)
+            <form id="quick-pay-form" method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()">
+                @csrf
+                <button type="button" onclick="window.confirmSubmit('quick-pay-form', { title: 'Xác nhận đã thu đủ?', html: '<p class=&quot;text-sm text-slate-600&quot;>Số tiền: <b>{{ $vnd($remaining) }}</b></p>', confirmText: 'Đã nhận đủ' })" class="btn btn-success w-full">
+                    <i data-lucide="check" class="w-4 h-4"></i> Đã thu đủ ({{ $vnd($remaining) }})
+                </button>
+            </form>
+        @endunless
 
         <details class="rounded-lg border border-slate-200 p-3">
-            <summary class="text-xs font-semibold text-slate-600 cursor-pointer">Thu một phần hoặc ghi chú thêm</summary>
+            <summary class="text-xs font-semibold text-slate-600 cursor-pointer">{{ $sepayEnabled ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần hoặc ghi chú thêm' }}</summary>
             <form method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()" class="space-y-3 mt-3">
                 @csrf
                 <div>
@@ -30,7 +33,7 @@
                     <div>
                         <label for="pay-method" class="form-label">Hình thức</label>
                         <select id="pay-method" name="method" class="form-input">
-                            @foreach([\App\Enums\Payment\PaymentMethod::Transfer, \App\Enums\Payment\PaymentMethod::Cash] as $method)
+                            @foreach([\App\Enums\Payment\PaymentMethod::Cash, \App\Enums\Payment\PaymentMethod::Transfer] as $method)
                                 <option value="{{ $method->value }}" @selected(old('method') === $method->value)>{{ $method->label() }}</option>
                             @endforeach
                         </select>

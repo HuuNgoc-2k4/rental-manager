@@ -30,7 +30,13 @@
 
         <div class="space-y-4">
             @if($qr)
-                @include('partials.payment-qr', ['qr' => $qr])
+                @include('partials.payment-qr', [
+                    'qr' => $qr,
+                    'verifyUrl' => route('member.invoices.verify-payment', $invoice),
+                    'sepayEnabled' => $sepayEnabled,
+                    'verifyCooldown' => $verifyCooldown,
+                    'verifyLabel' => 'Tôi đã chuyển khoản'
+                ])
             @endif
 
             <div class="card p-4 sm:p-5 space-y-3">

@@ -88,13 +88,17 @@
             </div>
         </div>
 
-        {{-- Cột phụ: Xác nhận thanh toán, QR, Thông tin --}}
+        {{-- Cột phụ: QR & đối soát SePay, Xác nhận thủ công, Thông tin --}}
         <div class="space-y-4">
             @unless($isVoid || $isDraft)
-                @include('manage.invoices.partials.payments', ['invoice' => $invoice])
-
                 @if($qr)
-                    @include('partials.payment-qr', ['qr' => $qr])
+                    @include('partials.payment-qr', [
+                        'qr' => $qr,
+                        'verifyUrl' => route('manage.invoices.verify-payment', $invoice),
+                        'sepayEnabled' => $sepayEnabled,
+                        'verifyCooldown' => $verifyCooldown,
+                        'verifyLabel' => 'Xác nhận đã chuyển khoản'
+                    ])
                 @elseif($invoice->remaining() > 0)
                     <a href="{{ route('manage.payment-accounts.index') }}" class="card p-4 flex items-center gap-3 hover:border-indigo-300 transition-colors">
                         <i data-lucide="qr-code" class="w-5 h-5 text-amber-600 shrink-0"></i>
@@ -102,6 +106,8 @@
                         <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0"></i>
                     </a>
                 @endif
+
+                @include('manage.invoices.partials.payments', ['invoice' => $invoice, 'sepayEnabled' => $sepayEnabled])
             @endunless
 
             <div class="card p-4 sm:p-5 space-y-3">

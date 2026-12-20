@@ -2,11 +2,9 @@
 
 @php
     $periodLabel = \App\Models\MeterReading::periodStart($period)->format('m/Y');
-    $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
     $rows = collect($sheet)->map(function ($row) {
         $meters = collect($row['meters']);
         $invoice = $row['invoice'];
-        $row['metersDone'] = $meters->every(fn ($m) => $m['reading'] || $m['locked']);
         $row['electric'] = $meters->where('meter.type', \App\Enums\Meter\MeterType::Electric->value)->values();
         $row['water'] = $meters->where('meter.type', \App\Enums\Meter\MeterType::Water->value)->values();
         $row['stage'] = match (true) {
@@ -25,6 +23,7 @@
             'show_url' => route('manage.invoices.show', $invoice),
             'pdf_url' => route('manage.invoices.pdf', $invoice),
             'pay_url' => route('manage.invoices.payments.store', $invoice),
+            'verify_url' => route('manage.invoices.verify-payment', $invoice),
             'issue_url' => route('manage.invoices.issue', $invoice)
         ] : null;
 
@@ -49,6 +48,11 @@
 @section('title', 'Thu tiền')
 
 @section('page_actions')
+    @if($sepayEnabled)
+        <button type="button" id="sepay-sync-btn" data-url="{{ route('manage.payments.sync-sepay') }}" class="btn btn-outline">
+            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ SePay
+        </button>
+    @endif
     <a href="{{ route('manage.invoices.export', ['period' => $period]) }}" class="btn btn-outline">
         <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel
     </a>
@@ -70,7 +74,7 @@
         {{-- Thanh tổng quan kỳ: chọn kỳ + tiến độ thu + tổng tiền --}}
         <div class="card p-4">
             <div class="flex flex-col lg:flex-row lg:items-center gap-4">
-                <div class="lg:w-72 shrink-0">
+                <div class="lg:w-68 shrink-0">
                     @include('partials.period-bar', ['routeName' => 'manage.meter-readings.index'])
                 </div>
 
@@ -81,12 +85,12 @@
                         </p>
                         <span id="progress-percent" class="text-xs font-semibold tabular-nums {{ $allPaid ? 'text-emerald-600' : 'text-slate-500' }}">{{ $percent }}%</span>
                     </div>
-                    <div class="mt-1.5 h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
+                    <div class="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
                         <div id="progress-bar" class="h-full rounded-full transition-all duration-300 {{ $allPaid ? 'bg-emerald-500' : 'bg-indigo-500' }}" style="width: {{ $percent }}%"></div>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-2 gap-4 pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0 lg:border-l lg:pl-5 shrink-0">
+                <div class="grid grid-cols-2 gap-5 pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0 lg:border-l lg:pl-5 shrink-0">
                     <div>
                         <p class="text-xs text-slate-400">Đã thu</p>
                         <p id="summary-paid" class="text-sm sm:text-base font-bold text-emerald-700 tabular-nums whitespace-nowrap">0 đ</p>
@@ -115,14 +119,14 @@
                 </div>
 
                 <div class="flex items-center gap-2 lg:ml-auto flex-1 lg:flex-none">
-                    <div class="relative flex-1 min-w-0 lg:w-60">
+                    <div class="relative flex-1 min-w-0 lg:w-56">
                         <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
                         <label for="room-search" class="sr-only">Tìm phòng</label>
                         <input type="search" id="room-search" placeholder="Tìm phòng, chủ hộ" autocomplete="off" class="form-input pl-9">
                     </div>
                     @if($properties->count() > 1)
                         <label for="property-filter" class="sr-only">Khu trọ</label>
-                        <select id="property-filter" class="form-input w-36 sm:w-44 shrink-0">
+                        <select id="property-filter" class="form-input w-36 sm:w-40 shrink-0">
                             <option value="">Tất cả khu</option>
                             @foreach($properties as $propertyId => $group)
                                 <option value="{{ $propertyId }}">{{ $group->first()['room']->property->name }}</option>
@@ -132,82 +136,82 @@
                 </div>
             </div>
 
-            <form id="sheet-form" method="POST" action="{{ route('manage.meter-readings.store') }}" enctype="multipart/form-data" class="space-y-4">
+            <form id="sheet-form" method="POST" action="{{ route('manage.meter-readings.store') }}" enctype="multipart/form-data">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
 
-                @foreach($properties as $propertyId => $group)
-                    <section data-property="{{ $propertyId }}" class="space-y-2">
-                        @if($properties->count() > 1)
-                            <h2 class="text-xs font-semibold text-slate-500 break-words">{{ $group->first()['room']->property->name }}</h2>
-                        @endif
+                {{-- Một bảng duy nhất cho toàn bộ kỳ, khu trọ phân tách bằng dòng tiêu đề mảnh --}}
+                <div id="sheet-card" class="card overflow-hidden">
+                    <div class="hidden lg:grid lg:grid-cols-[minmax(9rem,1fr)_minmax(19.5rem,1.4fr)_minmax(19.5rem,1.4fr)_minmax(14rem,1.2fr)] gap-4 px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 text-xs font-medium text-slate-500">
+                        <span>Phòng</span>
+                        <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>Điện (kWh)</span>
+                        <span class="flex items-center gap-1.5"><i data-lucide="droplet" class="w-3.5 h-3.5 text-sky-500"></i>Nước (m³)</span>
+                        <span class="text-right">Thanh toán</span>
+                    </div>
 
-                        <div class="card overflow-hidden">
-                            {{-- Tiêu đề cột trên desktop --}}
-                            <div class="hidden lg:grid lg:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)_minmax(0,2fr)_minmax(13.5rem,1.25fr)] gap-4 px-4 py-2.5 bg-slate-50/80 border-b border-slate-200/80 text-xs font-medium text-slate-500">
-                                <span>Phòng</span>
-                                <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>Điện (kWh)</span>
-                                <span class="flex items-center gap-1.5"><i data-lucide="droplet" class="w-3.5 h-3.5 text-sky-500"></i>Nước (m³)</span>
-                                <span class="text-right">Tiền phòng & Thanh toán</span>
-                            </div>
+                    @foreach($properties as $propertyId => $group)
+                        <div data-property="{{ $propertyId }}" class="divide-y divide-slate-100 {{ !$loop->first ? 'border-t border-slate-200/80' : '' }}">
+                            @if($properties->count() > 1)
+                                <div class="px-4 py-1.5 bg-slate-50/60 text-xs font-semibold text-slate-500 break-words">
+                                    {{ $group->first()['room']->property->name }}
+                                </div>
+                            @endif
 
-                            <div class="divide-y divide-slate-100">
-                                @foreach($group as $row)
-                                    @php $room = $row['room']; @endphp
-                                    <div id="room-{{ $room->id }}"
-                                         data-room
-                                         data-room-id="{{ $room->id }}"
-                                         data-room-name="{{ $room->name }}"
-                                         data-room-url="{{ route('manage.rooms.show', $room) }}"
-                                         data-generate-url="{{ $row['contract'] ? route('manage.contracts.invoices.store', $row['contract']) : '' }}"
-                                         data-has-doc="{{ $row['hasApprovedDocument'] ? '1' : '0' }}"
-                                         data-stage="{{ $row['stage'] }}"
-                                         data-invoice='@json($row['invoiceJson'])'
-                                         data-search="{{ mb_strtolower($room->name.' '.($row['owner'] ?? '')) }}"
-                                         class="grid grid-cols-1 lg:grid-cols-[minmax(10rem,1fr)_minmax(0,2fr)_minmax(0,2fr)_minmax(13.5rem,1.25fr)] gap-3 lg:gap-4 px-4 py-3.5 items-start transition-colors scroll-mt-4">
+                            @foreach($group as $row)
+                                @php $room = $row['room']; @endphp
+                                <div id="room-{{ $room->id }}"
+                                     data-room
+                                     data-room-id="{{ $room->id }}"
+                                     data-room-name="{{ $room->name }}"
+                                     data-room-url="{{ route('manage.rooms.show', $room) }}"
+                                     data-generate-url="{{ $row['contract'] ? route('manage.contracts.invoices.store', $row['contract']) : '' }}"
+                                     data-has-doc="{{ $row['hasApprovedDocument'] ? '1' : '0' }}"
+                                     data-stage="{{ $row['stage'] }}"
+                                     data-invoice='@json($row['invoiceJson'])'
+                                     data-search="{{ mb_strtolower($room->name.' '.($row['owner'] ?? '')) }}"
+                                     class="grid grid-cols-1 lg:grid-cols-[minmax(9rem,1fr)_minmax(19.5rem,1.4fr)_minmax(19.5rem,1.4fr)_minmax(14rem,1.2fr)] gap-2.5 lg:gap-4 px-4 py-3 lg:items-center hover:bg-slate-50/50 transition-colors scroll-mt-4">
 
-                                        {{-- Cột 1: Phòng và chủ hộ --}}
-                                        <div class="flex items-start justify-between gap-2 lg:block min-w-0 lg:pt-1">
-                                            <div class="min-w-0">
-                                                <a href="{{ route('manage.rooms.show', $room) }}" class="text-sm font-bold text-slate-900 hover:text-indigo-600 break-words">Phòng {{ $room->name }}</a>
-                                                <p class="text-xs text-slate-500 break-words mt-0.5">{{ $row['owner'] ?? 'Chưa có chủ hộ' }}</p>
-                                            </div>
-                                            <div class="lg:hidden shrink-0" data-mobile-badge></div>
+                                    {{-- Cột 1: Phòng và chủ hộ --}}
+                                    <div class="flex items-center justify-between gap-2 lg:block min-w-0">
+                                        <div class="min-w-0">
+                                            <a href="{{ route('manage.rooms.show', $room) }}" class="text-sm font-semibold text-slate-900 hover:text-indigo-600 break-words">Phòng {{ $room->name }}</a>
+                                            <p class="text-xs text-slate-500 break-words">{{ $row['owner'] ?? 'Chưa có chủ hộ' }}</p>
                                         </div>
-
-                                        {{-- Cột 2: Điện --}}
-                                        <div class="space-y-2.5 min-w-0">
-                                            @forelse($row['electric'] as $item)
-                                                @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
-                                            @empty
-                                                <p class="text-xs text-slate-400 lg:pt-2">Không có đồng hồ điện</p>
-                                            @endforelse
-                                        </div>
-
-                                        {{-- Cột 3: Nước --}}
-                                        <div class="space-y-2.5 min-w-0">
-                                            @forelse($row['water'] as $item)
-                                                @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
-                                            @empty
-                                                <p class="text-xs text-slate-400 lg:pt-2">Không có đồng hồ nước</p>
-                                            @endforelse
-                                        </div>
-
-                                        {{-- Cột 4: Tiền & Nút QR / Xác nhận đã thu / Lưu --}}
-                                        <div class="lg:text-right pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0" data-billing-slot></div>
+                                        <div class="lg:hidden shrink-0" data-mobile-badge></div>
                                     </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    </section>
-                @endforeach
 
-                <div id="no-match" class="card hidden">
+                                    {{-- Cột 2: Điện --}}
+                                    <div class="space-y-2 min-w-0">
+                                        @forelse($row['electric'] as $item)
+                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
+                                        @empty
+                                            <span class="text-xs text-slate-400">Không có đồng hồ điện</span>
+                                        @endforelse
+                                    </div>
+
+                                    {{-- Cột 3: Nước --}}
+                                    <div class="space-y-2 min-w-0">
+                                        @forelse($row['water'] as $item)
+                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
+                                        @empty
+                                            <span class="text-xs text-slate-400">Không có đồng hồ nước</span>
+                                        @endforelse
+                                    </div>
+
+                                    {{-- Cột 4: Tiền & Nút QR / Đã thu / Lưu --}}
+                                    <div class="pt-2 border-t border-slate-100 lg:pt-0 lg:border-t-0" data-billing-slot></div>
+                                </div>
+                            @endforeach
+                        </div>
+                    @endforeach
+                </div>
+
+                <div id="no-match" class="card hidden mt-4">
                     @include('partials.empty-state', ['icon' => 'search-x', 'title' => 'Không có phòng phù hợp'])
                 </div>
 
                 {{-- Thanh lưu hàng loạt nổi đáy màn hình --}}
-                <div id="save-bar" class="hidden sticky bottom-0 z-30 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 items-center justify-between gap-3">
+                <div id="save-bar" class="hidden sticky bottom-0 z-30 mt-4 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 items-center justify-between gap-3">
                     <p class="text-sm text-slate-700 min-w-0">
                         <b id="dirty-count" class="text-indigo-600 tabular-nums">0</b> chỉ số chưa lưu
                         <span class="text-slate-400 hidden sm:inline">(<span id="dirty-rooms-count" class="tabular-nums">0</span> phòng)</span>
@@ -260,15 +264,54 @@
 @push('scripts')
 <script>
 (function () {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const sepaySyncBtn = document.getElementById('sepay-sync-btn');
+    if (sepaySyncBtn) {
+        sepaySyncBtn.addEventListener('click', async () => {
+            if (sepaySyncBtn.disabled) return;
+            const icon = sepaySyncBtn.querySelector('svg');
+            sepaySyncBtn.disabled = true;
+            icon?.classList.add('animate-spin');
+            try {
+                const response = await fetch(sepaySyncBtn.dataset.url, {
+                    method: 'POST',
+                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                });
+                const result = await response.json();
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: result.status ? (result.matched > 0 ? 'success' : 'info') : 'error',
+                        title: result.message || 'Đã kiểm tra giao dịch SePay.',
+                        showConfirmButton: false,
+                        timer: 2600,
+                        customClass: { popup: 'rounded-xl' }
+                    });
+                }
+                if (result.status && result.matched > 0) {
+                    setTimeout(() => window.location.reload(), 900);
+                }
+            } catch (e) {
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ toast: true, position: 'top-end', icon: 'error', title: 'Lỗi kết nối, vui lòng thử lại.', showConfirmButton: false, timer: 2400, customClass: { popup: 'rounded-xl' } });
+                }
+            } finally {
+                sepaySyncBtn.disabled = false;
+                icon?.classList.remove('animate-spin');
+            }
+        });
+    }
+
     const form = document.getElementById('sheet-form');
     if (!form) return;
 
     const HIGH_FACTOR = 2;
     const LOW_FACTOR = 0.5;
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
     const period = form.querySelector('[name="period"]').value;
     const storeUrl = form.action;
 
+    const sheetCard = document.getElementById('sheet-card');
     const rooms = Array.from(form.querySelectorAll('[data-room]'));
     const meters = Array.from(form.querySelectorAll('[data-meter]'));
     const saveBar = document.getElementById('save-bar');
@@ -286,6 +329,8 @@
     const noMatch = document.getElementById('no-match');
     let currentFilter = 'all';
     let saving = false;
+    let modalVerifyTimer = null;
+    const sepayEnabled = @js($sepayEnabled);
 
     const num = (v) => (v === '' || v === null || v === undefined ? null : parseFloat(v));
     const round3 = (v) => Math.round(v * 1000) / 1000;
@@ -340,7 +385,7 @@
         const roomUrl = roomEl.dataset.roomUrl;
 
         roomEl.dataset.stage = stage;
-        roomEl.classList.toggle('bg-indigo-50/35', dirty);
+        roomEl.classList.toggle('bg-indigo-50/40', dirty);
 
         const mobileBadge = roomEl.querySelector('[data-mobile-badge]');
         if (mobileBadge) {
@@ -355,7 +400,7 @@
         if (dirty) {
             const label = inv ? 'Lưu cập nhật' : (hasDoc ? 'Lưu & tạo QR' : 'Lưu chỉ số');
             slot.innerHTML = `
-                <div class="flex items-center lg:justify-end gap-1.5 lg:pt-4">
+                <div class="flex items-center lg:justify-end gap-1.5">
                     <button type="button" onclick="window.resetRoom(this)" title="Hoàn tác" class="btn btn-outline btn-sm lg:w-9 lg:px-0 flex-1 lg:flex-none">
                         <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i><span class="lg:hidden">Hoàn tác</span>
                     </button>
@@ -368,10 +413,10 @@
 
         if (stage === 'paid' && inv) {
             slot.innerHTML = `
-                <div class="flex items-center justify-between lg:flex-col lg:items-end gap-2 lg:pt-1">
-                    <div>
-                        <p class="text-sm font-bold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
-                        <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20 mt-1"><i data-lucide="check" class="w-3 h-3"></i>Đã thu đủ</span>
+                <div class="flex items-center justify-between lg:justify-end gap-3">
+                    <div class="lg:text-right">
+                        <p class="text-sm font-semibold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
+                        <p class="text-[11px] font-medium text-emerald-600">Đã thu đủ</p>
                     </div>
                     <button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm">Chi tiết</button>
                 </div>`;
@@ -380,60 +425,58 @@
 
         if (stage === 'unpaid' && inv) {
             const partialNote = inv.paid_amount > 0
-                ? `<p class="text-[11px] text-slate-500 tabular-nums">Đã thu ${window.formatVnd(inv.paid_amount)} / ${window.formatVnd(inv.total)}</p>`
+                ? `<p class="text-[11px] text-slate-500 tabular-nums">Còn / ${window.formatVnd(inv.total)}</p>`
                 : `<p class="text-[11px] text-slate-400">Hạn ${esc(inv.due_date)}</p>`;
+            const actionButtons = sepayEnabled
+                ? `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-primary btn-sm px-3" title="Xem mã QR và kiểm tra chuyển khoản">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR &amp; Xác nhận
+                   </button>`
+                : `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm px-2.5" title="Xem mã QR và chi tiết">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
+                   </button>
+                   <button type="button" onclick="window.confirmQuickPay(${roomId})" class="btn btn-success btn-sm px-2.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i> Đã thu
+                   </button>`;
             slot.innerHTML = `
-                <div class="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-end justify-between gap-2">
-                    <div class="lg:text-right">
-                        <p class="text-base font-bold text-slate-900 tabular-nums">${window.formatVnd(inv.remaining)}</p>
+                <div class="flex items-center justify-between lg:justify-end gap-3">
+                    <div class="lg:text-right min-w-0">
+                        <p class="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">${window.formatVnd(inv.remaining)}</p>
                         ${partialNote}
                     </div>
-                    <div class="grid grid-cols-2 sm:flex items-center gap-1.5">
-                        <button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm">
-                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
-                        </button>
-                        <button type="button" onclick="window.confirmQuickPay(${roomId})" class="btn btn-success btn-sm">
-                            <i data-lucide="check" class="w-3.5 h-3.5"></i> Đã thu
-                        </button>
-                    </div>
+                    <div class="flex items-center gap-1.5 shrink-0">${actionButtons}</div>
                 </div>`;
             return;
         }
 
         if (!hasDoc) {
             slot.innerHTML = `
-                <div class="flex items-center justify-between lg:flex-col lg:items-end gap-1 lg:pt-2">
+                <div class="flex items-center justify-between lg:justify-end gap-2">
                     <span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chưa duyệt HĐ</span>
-                    <a href="${roomUrl}" class="text-xs font-medium text-indigo-600 hover:underline">Mở phòng ${esc(roomName)}</a>
+                    <a href="${roomUrl}" class="text-xs font-medium text-indigo-600 hover:underline">Mở phòng</a>
                 </div>`;
             return;
         }
 
-        // Phiếu nháp cũ (tạo trước khi đổi cơ chế) -> cho bấm Tạo QR ngay
         if (inv && inv.status === 'draft') {
             slot.innerHTML = `
-                <div class="flex flex-col sm:flex-row lg:flex-col sm:items-center lg:items-end justify-between gap-2">
+                <div class="flex items-center justify-between lg:justify-end gap-3">
                     <div class="lg:text-right">
-                        <p class="text-base font-bold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
+                        <p class="text-sm font-semibold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
                         <p class="text-[11px] text-slate-400">Bản nháp cũ</p>
                     </div>
-                    <div class="grid grid-cols-2 sm:flex items-center gap-1.5">
-                        <a href="${inv.show_url}" class="btn btn-outline btn-sm">Chi tiết</a>
-                        <button type="button" onclick="window.issueOldDraft(${roomId}, this)" class="btn btn-primary btn-sm">
-                            <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Tạo QR
-                        </button>
-                    </div>
+                    <button type="button" onclick="window.issueOldDraft(${roomId}, this)" class="btn btn-soft btn-sm">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Tạo QR
+                    </button>
                 </div>`;
             return;
         }
 
-        // Đã chốt đủ điện nước từ trước nhưng chưa có phiếu thu -> cho bấm Tạo QR 1 chạm
         const allSaved = roomMeters.every((box) => num(box.dataset.original) !== null);
         if (allSaved && roomEl.dataset.generateUrl) {
             slot.innerHTML = `
-                <div class="flex items-center justify-between lg:justify-end gap-2 lg:pt-2">
-                    <span class="text-xs text-slate-500 lg:hidden">Đã đủ chỉ số</span>
-                    <button type="button" onclick="window.generateRoomInvoice(${roomId}, this)" class="btn btn-primary btn-sm">
+                <div class="flex items-center justify-between lg:justify-end gap-2">
+                    <span class="text-xs text-slate-400 lg:hidden">Đã đủ chỉ số</span>
+                    <button type="button" onclick="window.generateRoomInvoice(${roomId}, this)" class="btn btn-soft btn-sm">
                         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Tạo phiếu & QR
                     </button>
                 </div>`;
@@ -441,8 +484,8 @@
         }
 
         slot.innerHTML = `
-            <div class="flex items-center justify-between lg:justify-end lg:pt-3">
-                <span class="text-xs text-slate-400">Nhập đủ điện nước để tạo QR</span>
+            <div class="flex items-center justify-between lg:justify-end">
+                <span class="text-xs text-slate-400">Chờ nhập đủ số</span>
             </div>`;
     };
 
@@ -504,7 +547,7 @@
 
     const refreshMeter = (box) => {
         const input = box.querySelector('[data-reading-input]');
-        const pill = box.querySelector('[data-consumption-pill]');
+        const group = box.querySelector('[data-input-group]');
         const out = box.querySelector('[data-consumption]');
         const hint = box.querySelector('[data-hint]');
         const value = num(input.value);
@@ -512,16 +555,14 @@
 
         if (value === null) {
             out.textContent = '-';
-            pill.className = 'inline-flex items-center justify-center min-w-[4.75rem] px-2 h-11 sm:h-10 rounded-lg bg-slate-100 text-slate-400 text-xs font-semibold tabular-nums whitespace-nowrap shrink-0';
+            out.className = 'text-xs font-medium tabular-nums text-slate-300';
             hint.classList.add('hidden');
         } else {
             const diff = round3(value - parseFloat(box.dataset.previous));
             out.textContent = (diff >= 0 ? '+' : '') + diff + ' ' + unit;
             const warning = hintOf(box, diff);
-            const pillTone = diff < 0
-                ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20'
-                : (warning ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-600/20' : 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20');
-            pill.className = 'inline-flex items-center justify-center min-w-[4.75rem] px-2 h-11 sm:h-10 rounded-lg text-xs font-semibold tabular-nums whitespace-nowrap shrink-0 ' + pillTone;
+            const tone = diff < 0 ? 'text-rose-600' : (warning ? 'text-amber-600' : 'text-slate-700');
+            out.className = 'text-xs font-semibold tabular-nums ' + tone;
 
             hint.classList.toggle('hidden', !warning);
             if (warning) {
@@ -531,9 +572,11 @@
         }
 
         const dirty = isDirty(box);
-        box.classList.toggle('border-indigo-200', dirty);
-        box.classList.toggle('bg-white', dirty);
-        box.classList.toggle('border-transparent', !dirty);
+        const hasErr = !box.querySelector('[data-error]').classList.contains('hidden');
+        if (group && !hasErr) {
+            group.classList.toggle('border-indigo-400', dirty);
+            group.classList.toggle('border-slate-200', !dirty);
+        }
 
         renderRoomBilling(box.closest('[data-room]'));
         updateSummary();
@@ -554,10 +597,13 @@
 
     const showMeterError = (box, message) => {
         const err = box.querySelector('[data-error]');
-        const input = box.querySelector('[data-reading-input]');
+        const group = box.querySelector('[data-input-group]');
         err.textContent = message || '';
         err.classList.toggle('hidden', !message);
-        input.classList.toggle('border-rose-400', !!message);
+        if (group) {
+            group.classList.toggle('border-rose-400', !!message);
+            if (message) group.classList.remove('border-slate-200', 'border-indigo-400');
+        }
     };
 
     const saveBoxes = async (targetBoxes, triggerBtn = null) => {
@@ -610,7 +656,7 @@
                     const file = box.querySelector('[data-image-input]');
                     if (file) file.value = '';
                     const photoBtn = box.querySelector('[data-photo-button]');
-                    photoBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+                    photoBtn.classList.remove('bg-emerald-50', 'text-emerald-700');
                     if (data.image_url) {
                         box.dataset.savedImage = data.image_url;
                         setThumb(box, data.image_url);
@@ -649,7 +695,7 @@
         const file = box.querySelector('[data-image-input]');
         if (file) file.value = '';
         const photoBtn = box.querySelector('[data-photo-button]');
-        photoBtn.classList.remove('bg-emerald-50', 'text-emerald-700', 'border-emerald-300');
+        photoBtn.classList.remove('bg-emerald-50', 'text-emerald-700');
         setThumb(box, box.dataset.savedImage || '');
         const recStatus = box.querySelector('[data-recognize-status]');
         if (recStatus) recStatus.classList.add('hidden');
@@ -657,7 +703,6 @@
         refreshMeter(box);
     };
 
-    /** Gửi xác nhận nhận tiền (đủ hoặc một phần) qua AJAX và khóa ô chỉ số của phòng. */
     const submitPayment = async (roomId, amount = null, note = '') => {
         const roomEl = document.getElementById('room-' + roomId);
         const inv = getInvoice(roomEl);
@@ -682,7 +727,6 @@
             Object.assign(inv, result.invoice);
             setInvoice(roomEl, inv);
 
-            // Khóa ô nhập chỉ số trên giao diện vì phòng đã có tiền thu
             roomEl.querySelectorAll('[data-meter] [data-reading-input]').forEach((el) => { el.disabled = true; });
             roomEl.querySelectorAll('[data-meter] [data-image-input]').forEach((el) => { el.disabled = true; });
 
@@ -716,7 +760,6 @@
         });
     };
 
-    /** Tạo phiếu thu & QR cho phòng đã có sẵn chỉ số từ trước. */
     window.generateRoomInvoice = async function (roomId, btn) {
         const roomEl = document.getElementById('room-' + roomId);
         const url = roomEl?.dataset.generateUrl;
@@ -747,7 +790,6 @@
         }
     };
 
-    /** Phát hành bản nháp cũ để tạo mã QR ngay. */
     window.issueOldDraft = async function (roomId, btn) {
         const roomEl = document.getElementById('room-' + roomId);
         const inv = getInvoice(roomEl);
@@ -781,6 +823,11 @@
         const roomEl = document.getElementById('room-' + roomId);
         const inv = getInvoice(roomEl);
         if (!inv) return;
+
+        if (modalVerifyTimer) {
+            clearInterval(modalVerifyTimer);
+            modalVerifyTimer = null;
+        }
 
         const titleEl = document.getElementById('qr-modal-title');
         const subEl = document.getElementById('qr-modal-sub');
@@ -822,17 +869,27 @@
                         <p class="text-sm font-bold text-emerald-900">Đã thu đủ ${window.formatVnd(data.total)}</p>
                    </div>`;
 
+            const primaryAction = data.sepay_enabled
+                ? `<button type="button" id="modal-verify-sepay" class="btn btn-primary w-full">
+                        <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                        <span id="modal-verify-text">Xác nhận đã chuyển khoản</span>
+                   </button>
+                   <div id="modal-verify-status" class="hidden rounded-lg border px-3 py-2 text-xs leading-relaxed break-words"></div>`
+                : `<button type="button" id="modal-pay-full" class="btn btn-success w-full">
+                        <i data-lucide="check" class="w-4 h-4"></i> Xác nhận đã thu đủ (${window.formatVnd(data.remaining)})
+                   </button>`;
+
+            const manualSummary = data.sepay_enabled ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần / ghi chú';
+
             const payActionBlock = data.remaining > 0 ? `
                 <div class="space-y-2.5 pt-3 border-t border-slate-100">
-                    <button type="button" id="modal-pay-full" class="btn btn-success w-full">
-                        <i data-lucide="check" class="w-4 h-4"></i> Xác nhận đã thu đủ (${window.formatVnd(data.remaining)})
-                    </button>
+                    ${primaryAction}
                     <details class="rounded-lg border border-slate-200 p-3">
-                        <summary class="text-xs font-semibold text-slate-600 cursor-pointer">Thu một phần / ghi chú</summary>
+                        <summary class="text-xs font-semibold text-slate-600 cursor-pointer">${manualSummary}</summary>
                         <div class="mt-3 space-y-2.5">
                             <input type="number" id="modal-partial-amount" min="1" max="${data.remaining}" value="${data.remaining}" class="form-input tabular-nums" placeholder="Số tiền thu">
                             <input type="text" id="modal-partial-note" maxlength="500" class="form-input" placeholder="Ghi chú (không bắt buộc)">
-                            <button type="button" id="modal-pay-partial" class="btn btn-primary btn-sm w-full">Lưu khoản thu</button>
+                            <button type="button" id="modal-pay-partial" class="btn btn-outline btn-sm w-full">Lưu khoản thu thủ công</button>
                         </div>
                     </details>
                 </div>` : '';
@@ -858,6 +915,108 @@
                 </div>`;
 
             if (typeof lucide !== 'undefined') lucide.createIcons();
+
+            const verifyBtn = document.getElementById('modal-verify-sepay');
+            const verifyText = document.getElementById('modal-verify-text');
+            const verifyStatus = document.getElementById('modal-verify-status');
+            if (verifyBtn && verifyText && verifyStatus) {
+                let checkedOnce = (data.verify_cooldown || 0) > 0;
+                const setStatus = (tone, msg) => {
+                    const styles = {
+                        success: 'bg-emerald-50 border-emerald-200 text-emerald-800 font-medium',
+                        warning: 'bg-amber-50 border-amber-200 text-amber-900',
+                        error: 'bg-rose-50 border-rose-200 text-rose-700',
+                        info: 'bg-slate-50 border-slate-200 text-slate-600'
+                    };
+                    verifyStatus.className = 'rounded-lg border px-3 py-2 text-xs leading-relaxed break-words ' + (styles[tone] || styles.info);
+                    verifyStatus.textContent = msg;
+                    verifyStatus.classList.remove('hidden');
+                };
+                const runCooldown = (seconds) => {
+                    if (modalVerifyTimer) {
+                        clearInterval(modalVerifyTimer);
+                        modalVerifyTimer = null;
+                    }
+                    let left = Math.max(0, parseInt(seconds, 10) || 0);
+                    const label = checkedOnce ? 'Xác nhận lại' : 'Xác nhận đã chuyển khoản';
+                    if (left <= 0) {
+                        verifyBtn.disabled = false;
+                        verifyText.textContent = label;
+                        return;
+                    }
+                    verifyBtn.disabled = true;
+                    verifyText.textContent = `${label} (${left}s)`;
+                    modalVerifyTimer = setInterval(() => {
+                        left--;
+                        if (left <= 0) {
+                            clearInterval(modalVerifyTimer);
+                            modalVerifyTimer = null;
+                            verifyBtn.disabled = false;
+                            verifyText.textContent = label;
+                        } else {
+                            verifyText.textContent = `${label} (${left}s)`;
+                        }
+                    }, 1000);
+                };
+
+                if ((data.verify_cooldown || 0) > 0) {
+                    runCooldown(data.verify_cooldown);
+                }
+
+                verifyBtn.addEventListener('click', async () => {
+                    if (verifyBtn.disabled) return;
+                    verifyBtn.disabled = true;
+                    verifyText.textContent = 'Đang kiểm tra giao dịch...';
+                    setStatus('info', 'Đang đối chiếu giao dịch chuyển khoản từ SePay...');
+
+                    try {
+                        const vRes = await fetch(data.verify_url, {
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
+                        });
+                        const vData = await vRes.json();
+                        checkedOnce = true;
+
+                        if (vData.invoice) {
+                            const updated = { ...getInvoice(roomEl), ...vData.invoice };
+                            setInvoice(roomEl, updated);
+                            if (updated.paid_amount > 0) {
+                                roomEl.querySelectorAll('[data-meter]').forEach((box) => {
+                                    const inp = box.querySelector('[data-reading-input]');
+                                    if (inp) inp.disabled = true;
+                                });
+                            }
+                            renderRoomBilling(roomEl);
+                            updateSummary();
+                            applyFilter();
+                            if (typeof lucide !== 'undefined') lucide.createIcons();
+                        }
+
+                        if (vData.paid) {
+                            setStatus('success', vData.message || 'Đã nhận đủ tiền chuyển khoản.');
+                            verifyText.textContent = 'Đã thanh toán đủ';
+                            toast('success', 'Đã nhận đủ tiền, phiếu thu cập nhật sang Đã thu đủ.');
+                            setTimeout(() => window.closeOverlay('qr-modal'), 900);
+                            return;
+                        }
+
+                        if (vData.matched > 0) {
+                            setStatus('success', vData.message);
+                            toast('success', vData.message);
+                            runCooldown(vData.cooldown || 5);
+                            setTimeout(() => window.openInvoiceModal(roomId), 1200);
+                            return;
+                        }
+
+                        setStatus(vRes.status >= 500 ? 'error' : 'warning', vData.message || 'Chưa tìm thấy giao dịch, vui lòng thử lại sau vài giây.');
+                        runCooldown(vData.cooldown || 5);
+                    } catch (e) {
+                        checkedOnce = true;
+                        setStatus('error', 'Lỗi kết nối, vui lòng bấm xác nhận lại.');
+                        runCooldown(5);
+                    }
+                });
+            }
 
             document.getElementById('modal-pay-full')?.addEventListener('click', async (e) => {
                 e.currentTarget.disabled = true;
@@ -927,7 +1086,6 @@
             const photoBtn = box.querySelector('[data-photo-button]');
             photoBtn.classList.toggle('bg-emerald-50', picked);
             photoBtn.classList.toggle('text-emerald-700', picked);
-            photoBtn.classList.toggle('border-emerald-300', picked);
             setThumb(box, picked ? URL.createObjectURL(fileInput.files[0]) : (box.dataset.savedImage || ''));
             refreshMeter(box);
         });
@@ -974,6 +1132,7 @@
         form.querySelectorAll('[data-property]').forEach((section) => {
             section.classList.toggle('hidden', !section.querySelector('[data-room]:not(.hidden)'));
         });
+        sheetCard?.classList.toggle('hidden', shown === 0);
         noMatch.classList.toggle('hidden', shown > 0);
 
         chips.forEach((chip) => {
@@ -999,7 +1158,7 @@
         const status = box.querySelector('[data-recognize-status]');
 
         const showStatus = (tone, lines) => {
-            status.className = 'text-xs rounded-md px-2 py-1.5 break-words space-y-0.5 ' + tone;
+            status.className = 'text-xs rounded-md px-2 py-1 break-words space-y-0.5 ' + tone;
             status.replaceChildren(...lines.map((text) => {
                 const p = document.createElement('p');
                 p.textContent = text;

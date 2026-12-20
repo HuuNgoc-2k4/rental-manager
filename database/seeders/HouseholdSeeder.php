@@ -18,15 +18,15 @@ class HouseholdSeeder extends Seeder
 {
     /**
      * 3 hộ đang ở, dùng lại tài khoản mẫu của UserSeeder:
-     * - Phòng 101: chủ hộ owner@rental.test + thành viên member@rental.test (đã xác minh)
+     * - Phòng 101: chủ hộ owner@gmail.com + thành viên member@gmail.com (đã xác minh)
      * - Phòng 102: chủ hộ chưa có tài khoản, 1 thành viên chờ chủ nhà duyệt
      * - Phòng 201: chủ hộ chưa có tài khoản, đã khai báo và chờ duyệt thông tin
      */
     public function run(): void
     {
-        $admin = User::query()->where('email', 'admin@rental.test')->firstOrFail();
-        $owner = User::query()->where('email', 'owner@rental.test')->firstOrFail();
-        $member = User::query()->where('email', 'member@rental.test')->firstOrFail();
+        $admin = User::query()->where('email', 'admin@gmail.com')->firstOrFail();
+        $owner = User::query()->where('email', 'owner@gmail.com')->firstOrFail();
+        $member = User::query()->where('email', 'member@gmail.com')->firstOrFail();
         $propertyId = Property::query()->where('name', 'Toà A')->value('id');
 
         $household1 = $this->rentOut($propertyId, '101', $this->tenantFor($owner, '012345678001'), $admin);

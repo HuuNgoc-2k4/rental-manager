@@ -10,7 +10,8 @@
                 toast: true,
                 position: 'top-end',
                 timer: 2500,
-                showConfirmButton: false
+                showConfirmButton: false,
+                customClass: { popup: 'rounded-xl' }
             });
         });
     </script>
@@ -20,11 +21,11 @@
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof Swal === 'undefined') return;
-            Swal.fire({
+            (window.swalDanger || Swal).fire({
                 icon: 'error',
                 title: 'Thất bại!',
                 text: @json(session('error')),
-                customClass: { popup: 'rounded-3xl' }
+                confirmButtonText: 'Đóng'
             });
         });
     </script>
@@ -35,18 +36,13 @@
         document.addEventListener('DOMContentLoaded', function () {
             if (typeof Swal === 'undefined') return;
             const messages = @json(collect($errors->all())->unique()->values());
-            Swal.fire({
+            (window.swalDanger || Swal).fire({
                 icon: 'error',
                 title: 'Dữ liệu không hợp lệ!',
                 html: '<div class="flex flex-col gap-2 mt-3">' + messages.map(m =>
-                    '<div class="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold border border-rose-100 text-left">' + m + '</div>'
+                    '<div class="px-4 py-2.5 rounded-lg bg-rose-50 text-rose-700 text-sm font-semibold border border-rose-100 text-left">' + m + '</div>'
                 ).join('') + '</div>',
-                confirmButtonText: 'Đóng',
-                customClass: {
-                    popup: 'rounded-3xl',
-                    confirmButton: 'bg-rose-500 text-white rounded-xl px-6 py-3 font-bold shadow-md hover:bg-rose-600 transition-all'
-                },
-                buttonsStyling: false
+                confirmButtonText: 'Đóng'
             });
         });
     </script>
@@ -62,19 +58,18 @@
                 ? 'Tài khoản: ' + c.login + '\nMật khẩu tạm: ' + c.password + '\n(Đăng nhập lần đầu sẽ phải đổi mật khẩu)'
                 : '';
             const esc = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[ch]));
-            Swal.fire({
+            (window.swalConfirm || Swal).fire({
                 icon: c.password ? 'success' : 'info',
                 title: c.password ? 'Mật khẩu tạm' : 'Tài khoản đã có sẵn',
                 html: c.password
                     ? '<p class="text-sm text-slate-600 break-words mb-3">' + esc(c.name) + ' đăng nhập bằng <b>' + esc(c.login) + '</b></p>'
-                      + '<p class="text-2xl font-bold tracking-widest text-slate-800 bg-slate-50 rounded-xl py-3 break-all select-all">' + esc(c.password) + '</p>'
+                      + '<p class="text-2xl font-bold tracking-widest text-slate-800 bg-slate-50 rounded-lg py-3 break-all select-all">' + esc(c.password) + '</p>'
                       + '<p class="text-xs text-rose-600 font-bold mt-3">Mật khẩu chỉ hiện một lần. Hãy gửi cho người dùng ngay.</p>'
                     : '<p class="text-sm text-slate-600 break-words">' + esc(c.name) + ' đã có tài khoản (' + esc(c.login) + '), giữ nguyên mật khẩu cũ.</p>',
                 showCancelButton: !!c.password,
                 confirmButtonText: 'Đã ghi lại',
                 cancelButtonText: 'Sao chép',
-                allowOutsideClick: false,
-                customClass: { popup: 'rounded-3xl' }
+                allowOutsideClick: false
             }).then(r => {
                 if (r.dismiss === Swal.DismissReason.cancel && navigator.clipboard) navigator.clipboard.writeText(text);
             });

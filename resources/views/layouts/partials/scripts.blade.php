@@ -48,28 +48,23 @@
 
     /** Style Swal dùng chung, khai báo 1 lần, mọi trang tái dùng qua window.swalConfirm. */
     window.baseSwalClasses = {
-        popup: 'rounded-[2rem] p-4 shadow-2xl',
-        title: 'text-xl font-bold text-slate-800',
-        htmlContainer: 'text-sm font-medium text-slate-500',
-        cancelButton: 'bg-slate-100 text-slate-600 rounded-xl px-6 py-3 font-bold hover:bg-slate-200 transition-all',
-        input: 'rounded-xl border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-50 text-sm font-medium p-3 outline-none transition-all mt-4'
+        popup: 'rounded-xl p-4',
+        title: 'text-lg font-bold text-slate-900',
+        htmlContainer: 'text-sm text-slate-500',
+        actions: 'gap-3',
+        cancelButton: 'btn btn-secondary',
+        input: 'form-input mt-4'
     };
 
     if (typeof Swal !== 'undefined') {
         window.swalConfirm = Swal.mixin({
-            customClass: {
-                ...window.baseSwalClasses,
-                confirmButton: 'bg-indigo-600 text-white rounded-xl px-6 py-3 font-bold shadow-md hover:bg-indigo-700 focus:ring-4 focus:ring-indigo-100 transition-all ml-3'
-            },
+            customClass: { ...window.baseSwalClasses, confirmButton: 'btn btn-primary' },
             buttonsStyling: false,
             reverseButtons: true
         });
 
         window.swalDanger = Swal.mixin({
-            customClass: {
-                ...window.baseSwalClasses,
-                confirmButton: 'bg-rose-500 text-white rounded-xl px-6 py-3 font-bold shadow-md hover:bg-rose-600 focus:ring-4 focus:ring-rose-100 transition-all ml-3'
-            },
+            customClass: { ...window.baseSwalClasses, confirmButton: 'btn btn-danger' },
             buttonsStyling: false,
             reverseButtons: true
         });

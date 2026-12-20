@@ -52,7 +52,7 @@
                 </div>
 
                 <label for="remember" class="flex items-center gap-3 min-h-[44px] cursor-pointer select-none">
-                    <input type="checkbox" id="remember" name="remember" class="w-5 h-5 rounded accent-indigo-600 cursor-pointer">
+                    <input type="checkbox" id="remember" name="remember" class="form-check">
                     <span class="text-sm text-slate-600">Ghi nhớ đăng nhập</span>
                 </label>
 

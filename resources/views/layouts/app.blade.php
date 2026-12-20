@@ -68,6 +68,7 @@
 
 @include('layouts.partials.ajax-helper')
 @include('layouts.partials.scripts')
+@include('layouts.partials.select-enhance')
 @include('partials.flash_messages_swal')
 @stack('scripts')
 @include('layouts.partials.global-esc')

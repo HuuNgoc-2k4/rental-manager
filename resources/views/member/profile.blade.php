@@ -143,7 +143,7 @@
 
                 @unless($tenant->isVerified())
                     <label class="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-600 cursor-pointer min-h-[44px]">
-                        <input type="checkbox" name="consent" value="1" class="mt-0.5 w-5 h-5 rounded accent-indigo-600 shrink-0">
+                        <input type="checkbox" name="consent" value="1" class="form-check mt-0.5">
                         <span class="break-words min-w-0">Tôi đồng ý cho chủ nhà xử lý dữ liệu cá nhân này để lập hợp đồng và đăng ký tạm trú (Nghị định 13/2023/NĐ-CP).</span>
                     </label>
                 @endunless

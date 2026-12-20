@@ -91,7 +91,7 @@
                         <input type="text" id="damage_note" name="damage_note" maxlength="500" value="{{ old('damage_note') }}" class="form-input" placeholder="VD: Hỏng khóa cửa, vỡ gương">
                     </div>
                     <label class="flex items-start gap-3 min-h-[44px] text-sm font-semibold text-slate-600">
-                        <input type="checkbox" name="lock_accounts" value="1" checked class="mt-1 w-4 h-4 rounded border-slate-300">
+                        <input type="checkbox" name="lock_accounts" value="1" checked class="form-check mt-0.5">
                         <span class="min-w-0">Khóa tài khoản cả hộ sau khi tất toán</span>
                     </label>
                     <div class="rounded-lg bg-slate-50 p-3 space-y-1 text-sm font-semibold">

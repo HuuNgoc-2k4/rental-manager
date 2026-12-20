@@ -6,8 +6,11 @@
     @param \App\Models\ContractDocument $document
     @param string $fontFamily  'freeserif' cho PDF, tên font thật cho Word / trình duyệt
     @param string $fontSize    '13pt' khi in, nhỏ hơn khi xem trên màn hình
+    @param bool $editable      true: trang sửa hợp đồng, các chỗ điền biến thành vùng gõ trực tiếp trên văn bản (xuất PDF / Word không bao giờ bật)
 --}}
 @php
+    $editable = $editable ?? false;
+    $errorBag = $errors ?? null;
     $blank = '…………………………';
     $date = fn ($value) => $value ? \Illuminate\Support\Carbon::parse($value)->format('d/m/Y') : $blank;
     $text = fn ($value) => filled($value) ? $value : $blank;
@@ -17,11 +20,51 @@
         ['BÊN CHO THUÊ (sau đây gọi là Bên A)', $document->landlord ?? []],
         ['BÊN THUÊ (sau đây gọi là Bên B)', $document->tenant ?? []]
     ];
-    $members = $document->members ?? [];
-    $services = $document->services ?? [];
+    $members = $editable ? array_values(old('members', $document->members ?? [])) : ($document->members ?? []);
+    $services = $editable ? array_values(old('services', $document->services ?? [])) : ($document->services ?? []);
     $area = $document->room_area ? rtrim(rtrim(number_format((float) $document->room_area, 2, ',', '.'), '0'), ',') : null;
-    // Điều khoản bổ sung chỉ chèn khi có, các điều sau tự đánh số lại.
+    // Điều khoản bổ sung chỉ chèn khi có (khi sửa thì luôn có để điền), các điều sau tự đánh số lại.
     $article = 8;
+
+    /**
+     * Một chỗ điền của văn bản. Xem / in: trả chuỗi đã escape (rỗng thì chấm chấm).
+     * Sửa: trả vùng gõ ngay trên văn bản, trang sửa đọc `data-name` khi lưu để gửi form.
+     * Tên có `[số]` là dòng của bảng, trang sửa tự đánh lại chỉ số theo thứ tự dòng.
+     *
+     * @param string $name tên field như form, vd landlord[full_name]
+     * @param mixed $value
+     * @param string $placeholder gợi ý khi để trống
+     * @param string $type text|name|date|money|int|day|area|multiline
+     */
+    $in = function (string $name, $value, string $placeholder = '', string $type = 'text') use ($editable, $errorBag, $blank, $date, $vnd) {
+        if (!$editable) {
+            return e(match ($type) {
+                'date' => $date($value),
+                'money' => $vnd($value),
+                'day' => str_pad((string) $value, 2, '0', STR_PAD_LEFT),
+                'name' => mb_strtoupper(filled($value) ? $value : $blank),
+                default => filled($value) ? $value : $blank
+            });
+        }
+
+        $dotted = str_replace(['[', ']'], ['.', ''], $name);
+        $current = old($dotted, $value);
+        $invalid = $errorBag && $errorBag->has($dotted) ? ' cd-invalid' : '';
+        if ($type === 'date') {
+            $iso = filled($current) ? \Illuminate\Support\Carbon::parse($current)->toDateString() : '';
+
+            return new \Illuminate\Support\HtmlString('<input type="date" data-name="'.e($name).'" value="'.e($iso).'" aria-label="'.e($placeholder).'" class="cd-edit cd-date'.$invalid.'">');
+        }
+        $shown = match ($type) {
+            'money' => filled($current) ? number_format((int) preg_replace('/\D/', '', (string) $current), 0, ',', '.') : '',
+            'area' => filled($current) ? str_replace('.', ',', rtrim(rtrim(number_format((float) $current, 2, '.', ''), '0'), '.')) : '',
+            default => (string) ($current ?? '')
+        };
+        $tag = $type === 'multiline' ? 'div' : 'span';
+        $class = 'cd-edit'.($type === 'name' ? ' cd-upper' : '').($type === 'multiline' ? ' cd-block' : '').$invalid;
+
+        return new \Illuminate\Support\HtmlString('<'.$tag.' class="'.$class.'" data-name="'.e($name).'" data-type="'.$type.'" data-placeholder="'.e($placeholder).'" role="textbox" aria-label="'.e($placeholder).'">'.e($shown).'</'.$tag.'>');
+    };
 @endphp
 <style>
     .cd-root { font-family: {!! $fontFamily !!}; font-size: {{ $fontSize }}; line-height: 1.5; color: #000; }
@@ -43,6 +86,21 @@
     .cd-sign-cell { font-size: {{ $fontSize }}; width: 50%; text-align: center; vertical-align: top; padding: 0; }
     .cd-sign-space { height: 6em; }
     .cd-scroll { overflow-x: auto; }
+    @if($editable)
+    .cd-edit { background: #eef2ff; border-bottom: 1px dashed #6366f1; border-radius: 3px; padding: 0 3px; outline: none; color: #1e1b4b; cursor: text; }
+    .cd-edit:hover { background: #e0e7ff; }
+    .cd-edit:focus { background: #fff; box-shadow: 0 0 0 2px #6366f1; }
+    .cd-edit:empty::before { content: attr(data-placeholder); color: #94a3b8; }
+    .cd-invalid { background: #fff1f2; box-shadow: 0 0 0 2px #f43f5e; }
+    .cd-upper { text-transform: uppercase; font-weight: bold; }
+    .cd-block { display: block; white-space: pre-wrap; min-height: 3em; padding: 0.3em 0.5em; margin-bottom: 0.35em; }
+    .cd-date { font: inherit; font-size: 0.93em; width: 9.5em; }
+    .cd-table-edit { min-width: 38em; }
+    .cd-add { font: inherit; font-size: 0.85em; margin: 0 0 0.8em; padding: 0.35em 0.8em; border: 1px dashed #6366f1; border-radius: 6px; background: #fff; color: #4338ca; cursor: pointer; }
+    .cd-add:hover { background: #eef2ff; }
+    .cd-del { border: 0; background: none; color: #e11d48; cursor: pointer; font-size: 1.1em; padding: 0.2em 0.4em; }
+    .cd-fixed { color: #64748b; font-size: 0.85em; font-style: italic; }
+    @endif
 </style>
 
 <div class="cd-root">
@@ -50,27 +108,61 @@
     <p class="cd-motto">Độc lập - Tự do - Hạnh phúc</p>
 
     <p class="cd-title">HỢP ĐỒNG THUÊ PHÒNG Ở</p>
-    <p class="cd-code">Số: {{ $document->code }}</p>
+    <p class="cd-code">Số: {!! $in('code', $document->code, 'Số hợp đồng') !!}</p>
 
     <p class="cd-basis">- Căn cứ Bộ luật Dân sự số 91/2015/QH13 ngày 24 tháng 11 năm 2015.</p>
     <p class="cd-basis">- Căn cứ Luật Nhà ở số 27/2023/QH15 ngày 27 tháng 11 năm 2023.</p>
     <p class="cd-basis">- Căn cứ nhu cầu và khả năng thực tế của các bên.</p>
 
     <p class="cd-p" style="margin-top: 0.8em;">
-        Hôm nay, ngày {{ $signed->format('d') }} tháng {{ $signed->format('m') }} năm {{ $signed->format('Y') }},
-        tại {{ $text($document->signed_place) }}, chúng tôi gồm:
+        @if($editable)
+            Hôm nay, ngày {!! $in('signed_date', $signed, 'Ngày lập') !!},
+            tại {!! $in('signed_place', $document->signed_place, 'Nơi lập hợp đồng') !!}, chúng tôi gồm:
+        @else
+            Hôm nay, ngày {{ $signed->format('d') }} tháng {{ $signed->format('m') }} năm {{ $signed->format('Y') }},
+            tại {{ $text($document->signed_place) }}, chúng tôi gồm:
+        @endif
     </p>
 
-    @foreach($parties as [$heading, $party])
+    @foreach($parties as $partyIndex => [$heading, $party])
+        @php $key = $partyIndex === 0 ? 'landlord' : 'tenant'; @endphp
         <p class="cd-party">{{ $heading }}:</p>
-        <p class="cd-p">Ông/Bà: <b>{{ mb_strtoupper($text($party['full_name'] ?? null)) }}</b> &nbsp;&nbsp; Sinh ngày: {{ $date($party['date_of_birth'] ?? null) }}</p>
-        <p class="cd-p">CCCD/CMND số: {{ $text($party['id_number'] ?? null) }} &nbsp;&nbsp; Cấp ngày: {{ $date($party['id_issued_date'] ?? null) }} &nbsp;&nbsp; Nơi cấp: {{ $text($party['id_issued_place'] ?? null) }}</p>
-        <p class="cd-p">Địa chỉ thường trú: {{ $text($party['permanent_address'] ?? null) }}</p>
-        <p class="cd-p">Điện thoại: {{ $text($party['phone'] ?? null) }}</p>
+        <p class="cd-p">Ông/Bà: <b>{!! $in($key.'[full_name]', $party['full_name'] ?? null, 'Họ và tên', 'name') !!}</b> &nbsp;&nbsp; Sinh ngày: {!! $in($key.'[date_of_birth]', $party['date_of_birth'] ?? null, 'Ngày sinh', 'date') !!}</p>
+        <p class="cd-p">CCCD/CMND số: {!! $in($key.'[id_number]', $party['id_number'] ?? null, 'Số CCCD') !!} &nbsp;&nbsp; Cấp ngày: {!! $in($key.'[id_issued_date]', $party['id_issued_date'] ?? null, 'Ngày cấp', 'date') !!} &nbsp;&nbsp; Nơi cấp: {!! $in($key.'[id_issued_place]', $party['id_issued_place'] ?? null, 'Nơi cấp') !!}</p>
+        <p class="cd-p">Địa chỉ thường trú: {!! $in($key.'[permanent_address]', $party['permanent_address'] ?? null, 'Địa chỉ thường trú') !!}</p>
+        <p class="cd-p">Điện thoại: {!! $in($key.'[phone]', $party['phone'] ?? null, 'Số điện thoại') !!}</p>
     @endforeach
 
-    <p class="cd-p" style="margin-top: 0.5em;">Những người cùng ở thuộc Bên B:@if(empty($members)) không có.@endif</p>
-    @if(!empty($members))
+    <p class="cd-p" style="margin-top: 0.5em;">Những người cùng ở thuộc Bên B:@if(empty($members) && !$editable) không có.@endif</p>
+    @if($editable)
+        @php
+            $memberRow = fn ($i, $m) => '<tr data-row>'
+                .'<td class="cd-td" style="text-align: center;" data-stt></td>'
+                .'<td class="cd-td">'.$in("members[$i][full_name]", $m['full_name'] ?? null, 'Họ và tên').'</td>'
+                .'<td class="cd-td">'.$in("members[$i][date_of_birth]", $m['date_of_birth'] ?? null, 'Ngày sinh', 'date').'</td>'
+                .'<td class="cd-td">'.$in("members[$i][id_number]", $m['id_number'] ?? null, 'CCCD').'</td>'
+                .'<td class="cd-td">'.$in("members[$i][phone]", $m['phone'] ?? null, 'Số điện thoại').'</td>'
+                .'<td class="cd-td" style="text-align: center;"><button type="button" class="cd-del" data-remove-row aria-label="Xóa người này">✕</button></td>'
+                .'</tr>';
+        @endphp
+        <div class="cd-scroll">
+            <table class="cd-table cd-table-edit">
+                <tr>
+                    <td class="cd-th">STT</td>
+                    <td class="cd-th">Họ và tên</td>
+                    <td class="cd-th">Ngày sinh</td>
+                    <td class="cd-th">CCCD/CMND</td>
+                    <td class="cd-th">Điện thoại</td>
+                    <td class="cd-th"></td>
+                </tr>
+                <tbody data-rows="members">
+                    @foreach($members as $index => $member){!! $memberRow($index, $member) !!}@endforeach
+                </tbody>
+            </table>
+        </div>
+        <template id="cd-members-template">{!! $memberRow('*', []) !!}</template>
+        <button type="button" class="cd-add" data-add-row="members">+ Thêm người ở cùng</button>
+    @elseif(!empty($members))
         <div class="cd-scroll">
             <table class="cd-table">
                 <tr>
@@ -96,11 +188,22 @@
     <p class="cd-p">Sau khi bàn bạc, hai bên thống nhất ký kết hợp đồng thuê phòng ở với các điều khoản sau:</p>
 
     <p class="cd-article">Điều 1. Đối tượng của hợp đồng</p>
-    <p class="cd-p">1.1. Bên A đồng ý cho Bên B thuê phòng số <b>{{ $document->room_name }}</b> tại địa chỉ {{ $document->property_address }}{{ $area ? ', diện tích sử dụng khoảng '.$area.' m²' : '' }}, để ở.</p>
-    <p class="cd-p">1.2. Số người ở tối đa: {{ $document->max_occupants }} người. Bên B không được cho thêm người ở khi chưa được Bên A đồng ý.</p>
+    @if($editable)
+        <p class="cd-p">1.1. Bên A đồng ý cho Bên B thuê phòng số <b>{!! $in('room_name', $document->room_name, 'Số phòng') !!}</b> tại địa chỉ {!! $in('property_address', $document->property_address, 'Địa chỉ phòng thuê') !!}, diện tích sử dụng khoảng {!! $in('room_area', $document->room_area, 'Diện tích', 'area') !!} m², để ở.</p>
+        <p class="cd-p">1.2. Số người ở tối đa: {!! $in('max_occupants', $document->max_occupants, 'Số người', 'int') !!} người. Bên B không được cho thêm người ở khi chưa được Bên A đồng ý.</p>
+    @else
+        <p class="cd-p">1.1. Bên A đồng ý cho Bên B thuê phòng số <b>{{ $document->room_name }}</b> tại địa chỉ {{ $document->property_address }}{{ $area ? ', diện tích sử dụng khoảng '.$area.' m²' : '' }}, để ở.</p>
+        <p class="cd-p">1.2. Số người ở tối đa: {{ $document->max_occupants }} người. Bên B không được cho thêm người ở khi chưa được Bên A đồng ý.</p>
+    @endif
     @php $items = $document->equipment_items ?? []; @endphp
     @if($items)
-        <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng, theo hiện trạng ghi dưới đây{{ filled($document->equipment) ? ', ghi chú thêm: '.$document->equipment : '' }}:</p>
+        <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng, theo hiện trạng ghi dưới đây
+            @if($editable)
+                <span class="cd-fixed">(danh sách chụp từ nội thất phòng, sửa ở trang phòng)</span>, ghi chú thêm: {!! $in('equipment', $document->equipment, 'Ghi chú thêm (nếu có)') !!}:
+            @else
+                {{ filled($document->equipment) ? ', ghi chú thêm: '.$document->equipment : '' }}:
+            @endif
+        </p>
         <div class="cd-scroll">
             <table class="cd-table">
                 <tr>
@@ -122,54 +225,104 @@
             </table>
         </div>
     @else
-        <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng: {{ filled($document->equipment) ? $document->equipment : 'theo hiện trạng thực tế khi bàn giao, có biên bản kèm theo (nếu có).' }}</p>
+        @if($editable)
+            <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng: {!! $in('equipment', $document->equipment, 'VD: 01 điều hòa, 01 bình nóng lạnh, 01 giường, 01 tủ quần áo') !!}</p>
+        @else
+            <p class="cd-p">1.3. Trang thiết bị bàn giao kèm phòng: {{ filled($document->equipment) ? $document->equipment : 'theo hiện trạng thực tế khi bàn giao, có biên bản kèm theo (nếu có).' }}</p>
+        @endif
     @endif
 
     <p class="cd-article">Điều 2. Thời hạn thuê</p>
-    <p class="cd-p">
-        2.1. Thời hạn thuê tính từ ngày {{ $date($document->start_date) }}
-        {{ $document->end_date ? 'đến ngày '.$date($document->end_date).'.' : '; hợp đồng không xác định thời hạn, chấm dứt theo Điều 7.' }}
-    </p>
+    @if($editable)
+        <p class="cd-p">2.1. Thời hạn thuê tính từ ngày {!! $in('start_date', $document->start_date, 'Ngày bắt đầu', 'date') !!} đến ngày {!! $in('end_date', $document->end_date, 'Ngày hết hạn', 'date') !!} <span class="cd-fixed">(để trống nếu không xác định thời hạn)</span>.</p>
+    @else
+        <p class="cd-p">
+            2.1. Thời hạn thuê tính từ ngày {{ $date($document->start_date) }}
+            {{ $document->end_date ? 'đến ngày '.$date($document->end_date).'.' : '; hợp đồng không xác định thời hạn, chấm dứt theo Điều 7.' }}
+        </p>
+    @endif
     <p class="cd-p">2.2. Khi hết hạn, nếu Bên B có nhu cầu thuê tiếp thì báo cho Bên A trước ít nhất 30 ngày để hai bên thỏa thuận gia hạn.</p>
 
     <p class="cd-article">Điều 3. Giá thuê, tiền đặt cọc và phương thức thanh toán</p>
-    <p class="cd-p">3.1. Giá thuê phòng: <b>{{ $vnd($document->rent) }} đồng/tháng</b> (Bằng chữ: {{ \App\Models\ContractDocument::amountInWords((int) $document->rent) }}). Giá thuê chưa gồm chi phí dịch vụ tại Điều 4 và được giữ nguyên trong thời hạn hợp đồng, trừ khi hai bên có thỏa thuận khác bằng văn bản.</p>
-    <p class="cd-p">3.2. Tiền đặt cọc: <b>{{ $vnd($document->deposit) }} đồng</b> (Bằng chữ: {{ \App\Models\ContractDocument::amountInWords((int) $document->deposit) }}), Bên B giao cho Bên A khi ký hợp đồng. Tiền đặt cọc không dùng để trừ vào tiền thuê hằng tháng.</p>
-    <p class="cd-p">3.3. Kỳ thanh toán: hằng tháng. Bên B thanh toán tiền thuê và chi phí dịch vụ của tháng trước từ ngày 01 đến hết ngày {{ str_pad((string) $document->payment_day, 2, '0', STR_PAD_LEFT) }} của tháng.</p>
-    <p class="cd-p">3.4. Phương thức thanh toán: {{ $text($document->payment_method) }}.</p>
+    <p class="cd-p">3.1. Giá thuê phòng: <b>{!! $in('rent', $document->rent, 'Giá thuê', 'money') !!} đồng/tháng</b> (Bằng chữ: @if($editable)<span class="cd-fixed">tự điền khi lưu</span>@else{{ \App\Models\ContractDocument::amountInWords((int) $document->rent) }}@endif). Giá thuê chưa gồm chi phí dịch vụ tại Điều 4 và được giữ nguyên trong thời hạn hợp đồng, trừ khi hai bên có thỏa thuận khác bằng văn bản.</p>
+    <p class="cd-p">3.2. Tiền đặt cọc: <b>{!! $in('deposit', $document->deposit, 'Tiền cọc', 'money') !!} đồng</b> (Bằng chữ: @if($editable)<span class="cd-fixed">tự điền khi lưu</span>@else{{ \App\Models\ContractDocument::amountInWords((int) $document->deposit) }}@endif), Bên B giao cho Bên A khi ký hợp đồng. Tiền đặt cọc không dùng để trừ vào tiền thuê hằng tháng.</p>
+    <p class="cd-p">3.3. Kỳ thanh toán: hằng tháng. Bên B thanh toán tiền thuê và chi phí dịch vụ của tháng trước từ ngày 01 đến hết ngày {!! $in('payment_day', $document->payment_day, 'Ngày', 'day') !!} của tháng.</p>
+    <p class="cd-p">3.4. Phương thức thanh toán: {!! $in('payment_method', $document->payment_method, 'VD: tiền mặt hoặc chuyển khoản') !!}.</p>
 
     <p class="cd-article">Điều 4. Chi phí dịch vụ</p>
     <p class="cd-p">4.1. Ngoài tiền thuê, Bên B thanh toán các chi phí sau:</p>
-    <div class="cd-scroll">
-        <table class="cd-table">
-            <tr>
-                <td class="cd-th">STT</td>
-                <td class="cd-th">Khoản chi phí</td>
-                <td class="cd-th">Đơn giá (đồng)</td>
-                <td class="cd-th">Đơn vị tính</td>
-            </tr>
-            <tr>
-                <td class="cd-td" style="text-align: center;">1</td>
-                <td class="cd-td">Điện sinh hoạt</td>
-                <td class="cd-td-num">{{ $vnd($document->electric_price) }}</td>
-                <td class="cd-td">kWh, theo chỉ số công tơ</td>
-            </tr>
-            <tr>
-                <td class="cd-td" style="text-align: center;">2</td>
-                <td class="cd-td">Nước sinh hoạt</td>
-                <td class="cd-td-num">{{ $vnd($document->water_price) }}</td>
-                <td class="cd-td">m³, theo chỉ số đồng hồ</td>
-            </tr>
-            @foreach($services as $index => $service)
+    @if($editable)
+        @php
+            $serviceRow = fn ($i, $r) => '<tr data-row>'
+                .'<td class="cd-td" style="text-align: center;" data-stt data-offset="2"></td>'
+                .'<td class="cd-td">'.$in("services[$i][name]", $r['name'] ?? null, 'Tên khoản phí').'</td>'
+                .'<td class="cd-td-num">'.$in("services[$i][amount]", $r['amount'] ?? null, 'Đơn giá', 'money').'</td>'
+                .'<td class="cd-td">'.$in("services[$i][unit]", $r['unit'] ?? null, 'VD: người/tháng').'</td>'
+                .'<td class="cd-td" style="text-align: center;"><button type="button" class="cd-del" data-remove-row aria-label="Xóa khoản phí">✕</button></td>'
+                .'</tr>';
+        @endphp
+        <div class="cd-scroll">
+            <table class="cd-table cd-table-edit">
                 <tr>
-                    <td class="cd-td" style="text-align: center;">{{ $index + 3 }}</td>
-                    <td class="cd-td">{{ $service['name'] ?? '' }}</td>
-                    <td class="cd-td-num">{{ $vnd($service['amount'] ?? 0) }}</td>
-                    <td class="cd-td">{{ $service['unit'] ?? '' }}</td>
+                    <td class="cd-th">STT</td>
+                    <td class="cd-th">Khoản chi phí</td>
+                    <td class="cd-th">Đơn giá (đồng)</td>
+                    <td class="cd-th">Đơn vị tính</td>
+                    <td class="cd-th"></td>
                 </tr>
-            @endforeach
-        </table>
-    </div>
+                <tr>
+                    <td class="cd-td" style="text-align: center;">1</td>
+                    <td class="cd-td">Điện sinh hoạt</td>
+                    <td class="cd-td-num">{!! $in('electric_price', $document->electric_price, 'Giá điện', 'money') !!}</td>
+                    <td class="cd-td">kWh, theo chỉ số công tơ</td>
+                    <td class="cd-td"></td>
+                </tr>
+                <tr>
+                    <td class="cd-td" style="text-align: center;">2</td>
+                    <td class="cd-td">Nước sinh hoạt</td>
+                    <td class="cd-td-num">{!! $in('water_price', $document->water_price, 'Giá nước', 'money') !!}</td>
+                    <td class="cd-td">m³, theo chỉ số đồng hồ</td>
+                    <td class="cd-td"></td>
+                </tr>
+                <tbody data-rows="services">
+                    @foreach($services as $index => $service){!! $serviceRow($index, $service) !!}@endforeach
+                </tbody>
+            </table>
+        </div>
+        <template id="cd-services-template">{!! $serviceRow('*', []) !!}</template>
+        <button type="button" class="cd-add" data-add-row="services">+ Thêm khoản phí</button>
+    @else
+    <div class="cd-scroll">
+            <table class="cd-table">
+                <tr>
+                    <td class="cd-th">STT</td>
+                    <td class="cd-th">Khoản chi phí</td>
+                    <td class="cd-th">Đơn giá (đồng)</td>
+                    <td class="cd-th">Đơn vị tính</td>
+                </tr>
+                <tr>
+                    <td class="cd-td" style="text-align: center;">1</td>
+                    <td class="cd-td">Điện sinh hoạt</td>
+                    <td class="cd-td-num">{{ $vnd($document->electric_price) }}</td>
+                    <td class="cd-td">kWh, theo chỉ số công tơ</td>
+                </tr>
+                <tr>
+                    <td class="cd-td" style="text-align: center;">2</td>
+                    <td class="cd-td">Nước sinh hoạt</td>
+                    <td class="cd-td-num">{{ $vnd($document->water_price) }}</td>
+                    <td class="cd-td">m³, theo chỉ số đồng hồ</td>
+                </tr>
+                @foreach($services as $index => $service)
+                    <tr>
+                        <td class="cd-td" style="text-align: center;">{{ $index + 3 }}</td>
+                        <td class="cd-td">{{ $service['name'] ?? '' }}</td>
+                        <td class="cd-td-num">{{ $vnd($service['amount'] ?? 0) }}</td>
+                        <td class="cd-td">{{ $service['unit'] ?? '' }}</td>
+                    </tr>
+                @endforeach
+            </table>
+        </div>
+    @endif
     <p class="cd-p">4.2. Chỉ số điện, nước được chốt vào cuối mỗi tháng, có ảnh chụp đồng hồ làm căn cứ; Bên B được xem và đối chiếu trước khi thanh toán.</p>
     <p class="cd-p">4.3. Khi Nhà nước điều chỉnh giá điện, nước, Bên A được điều chỉnh đơn giá tương ứng và phải thông báo cho Bên B trước kỳ thanh toán áp dụng.</p>
 
@@ -198,7 +351,10 @@
     <p class="cd-article">Điều 8. Hoàn trả tiền đặt cọc</p>
     <p class="cd-p">Khi hợp đồng chấm dứt đúng quy định, trong vòng 07 ngày kể từ ngày bàn giao lại phòng, Bên A hoàn trả tiền đặt cọc cho Bên B sau khi khấu trừ tiền thuê, chi phí dịch vụ còn nợ và chi phí khắc phục hư hỏng (nếu có) đã được hai bên xác nhận.</p>
 
-    @if(filled($document->extra_terms))
+    @if($editable)
+        <p class="cd-article">Điều {{ ++$article }}. Thỏa thuận khác <span class="cd-fixed" style="font-weight: normal;">(mỗi dòng một ý, để trống nếu không có)</span></p>
+        {!! $in('extra_terms', $document->extra_terms, 'VD: Không nuôi thú cưng', 'multiline') !!}
+    @elseif(filled($document->extra_terms))
         <p class="cd-article">Điều {{ ++$article }}. Thỏa thuận khác</p>
         @foreach(preg_split('/\R/', trim($document->extra_terms)) as $line)
             @if(trim($line) !== '')
@@ -226,8 +382,8 @@
             <td class="cd-sign-cell cd-sign-space"></td>
         </tr>
         <tr>
-            <td class="cd-sign-cell"><b>{{ $document->landlord['full_name'] ?? '' }}</b></td>
-            <td class="cd-sign-cell"><b>{{ $document->tenant['full_name'] ?? '' }}</b></td>
+            <td class="cd-sign-cell"><b>{{ ($editable ? old('landlord.full_name') : null) ?? $document->landlord['full_name'] ?? '' }}</b></td>
+            <td class="cd-sign-cell"><b>{{ ($editable ? old('tenant.full_name') : null) ?? $document->tenant['full_name'] ?? '' }}</b></td>
         </tr>
     </table>
 </div>

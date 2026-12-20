@@ -52,6 +52,17 @@ class ContractDocumentService extends BaseService
 
     const SERVICE_FIELDS = ['name', 'amount', 'unit'];
 
+    /** Nhóm giá trị hồ sơ theo dõi để tự cập nhật, kèm nhãn hiển thị cho admin. */
+    const PROFILE_LABELS = [
+        'tenant' => 'Bên B',
+        'members' => 'người ở cùng',
+        'property_address' => 'địa chỉ',
+        'room_name' => 'số phòng',
+        'room_area' => 'diện tích',
+        'max_occupants' => 'số người tối đa',
+        'equipment_items' => 'nội thất bàn giao'
+    ];
+
     /** Cột admin được sửa trực tiếp (ngoài landlord / tenant / members / services đã chuẩn hóa riêng). */
     const EDITABLE_FIELDS = [
         'code', 'signed_date', 'signed_place', 'start_date', 'end_date', 'property_address', 'room_name', 'room_area',
@@ -109,6 +120,7 @@ class ContractDocumentService extends BaseService
 
             $snapshot = $this->snapshotHousehold($contract);
             $document = $this->documentRepository->create($snapshot + [
+                'profile_snapshot' => $this->profileValues($snapshot),
                 'contract_id' => $contract->id,
                 // Số tạm, đổi thành số theo id ngay dưới khi đã có id.
                 'code' => (string) $contract->id,
@@ -187,36 +199,65 @@ class ContractDocumentService extends BaseService
     }
 
     /**
-     * Lấy lại Bên B, người ở cùng và thông tin phòng từ dữ liệu hiện tại (sau khi khách khai báo xong / thêm người).
+     * Tự cập nhật văn bản chưa duyệt theo hồ sơ hiện tại (Bên B, người ở cùng, phòng, nội thất).
+     * Chỉ chỗ nào hồ sơ đổi so với lần đồng bộ trước mới ghi đè, chỗ admin đã sửa tay mà hồ sơ không đổi được giữ nguyên.
+     * Có thay đổi thì đưa văn bản về nháp như mọi lần sửa. Hợp đồng không còn chủ hộ đang ở thì bỏ qua, không báo lỗi.
      *
      * @param ContractDocument $document
-     * @return array{status: bool, message: string}
+     * @return array<int, string> nhãn các mục vừa được cập nhật, rỗng nếu không có gì đổi
      */
-    public function refreshFromHousehold(ContractDocument $document): array
+    public function syncWithProfile(ContractDocument $document): array
     {
+        if ($document->isApproved()) {
+            return [];
+        }
+
         try {
             DB::beginTransaction();
 
-            $this->assertEditable($document);
-
             $contract = $this->contractRepository->findOrFail($document->contract_id);
-            $snapshot = $this->snapshotHousehold($contract);
-            // Giá thuê giữ theo bản admin đã sửa, chỉ làm mới thông tin người và phòng.
-            unset($snapshot['rent']);
-            $this->documentRepository->update($document, $snapshot + ['status' => ContractDocumentStatus::Draft->value]);
+            $current = $this->profileValues($this->snapshotHousehold($contract));
+            $last = $document->profile_snapshot;
+            // Không ghi khi hồ sơ không đổi: updated_at là phiên bản chủ hộ đang xem, đụng vào sẽ làm họ không duyệt được.
+            if ($last !== null && json_encode($current) === json_encode($last)) {
+                DB::rollBack();
+
+                return [];
+            }
+            $changes = [];
+            $labels = [];
+
+            // Văn bản lập trước khi có cơ chế này chưa có mốc, lấy hồ sơ hiện tại làm mốc và không đổi nội dung.
+            if ($last !== null) {
+                foreach ($current as $key => $value) {
+                    if (json_encode($value) === json_encode($last[$key] ?? null)) {
+                        continue;
+                    }
+                    $labels[self::PROFILE_LABELS[explode('.', $key)[0]]] = true;
+                    if (str_starts_with($key, 'tenant.')) {
+                        $changes['tenant'] ??= $document->tenant ?? [];
+                        $changes['tenant'][substr($key, strlen('tenant.'))] = $value;
+                    } else {
+                        $changes[$key] = $value;
+                    }
+                }
+            }
+
+            $this->documentRepository->update($document, $changes + ['profile_snapshot' => $current]
+                + ($changes ? ['status' => ContractDocumentStatus::Draft->value] : []));
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã cập nhật Bên B, người ở cùng và thông tin phòng theo hồ sơ hiện tại.'];
+            return array_keys($labels);
         } catch (BusinessException $e) {
             DB::rollBack();
 
-            return ['status' => false, 'message' => $e->getMessage()];
+            return [];
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('Refresh contract document error: '.$e->getMessage());
+            Log::error('Sync contract document with profile error: '.$e->getMessage());
 
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi cập nhật hợp đồng.'];
+            return [];
         }
     }
 
@@ -399,6 +440,22 @@ class ContractDocumentService extends BaseService
             'equipment_items' => $room->furniture ?? [],
             'rent' => (int) $room->base_rent
         ];
+    }
+
+    /**
+     * Các giá trị lấy từ hồ sơ, phẳng hóa Bên B theo từng trường (`tenant.full_name`...) để so sánh từng chỗ.
+     *
+     * @param array $snapshot kết quả snapshotHousehold
+     * @return array<string, mixed>
+     */
+    private function profileValues(array $snapshot): array
+    {
+        $values = [];
+        foreach ($snapshot['tenant'] as $field => $value) {
+            $values['tenant.'.$field] = $value;
+        }
+
+        return $values + array_intersect_key($snapshot, array_flip(array_diff(array_keys(self::PROFILE_LABELS), ['tenant'])));
     }
 
     /**

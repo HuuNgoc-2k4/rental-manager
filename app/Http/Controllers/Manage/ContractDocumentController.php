@@ -32,7 +32,7 @@ class ContractDocumentController extends Controller
     ) {}
 
     /**
-     * Lập văn bản tự động rồi mở trang sửa.
+     * Lập văn bản tự động rồi mở ra để xem và sửa tại chỗ.
      *
      * @param Contract $contract
      * @return RedirectResponse
@@ -47,29 +47,23 @@ class ContractDocumentController extends Controller
             return back()->with('error', $result['message']);
         }
 
-        return redirect()->route('manage.contracts.documents.edit', $result['document'])->with('success', $result['message']);
+        return redirect()->route('manage.contracts.documents.show', $result['document'])->with('success', $result['message']);
     }
 
     /**
+     * Xem và sửa tại chỗ (chỉ sửa được sau khi bấm Sửa nội dung, ?edit=1). Văn bản chưa duyệt tự cập nhật theo hồ sơ trước khi hiển thị, đã duyệt thì chỉ đọc.
+     *
+     * @param Request $request
      * @param ContractDocument $document
      * @return View
      */
-    public function show(ContractDocument $document)
+    public function show(Request $request, ContractDocument $document)
     {
-        return view('manage.contracts.show', compact('document'));
-    }
+        // 1. Gọi Service đồng bộ theo hồ sơ
+        $synced = $this->documentService->syncWithProfile($document);
 
-    /**
-     * @param ContractDocument $document
-     * @return View|RedirectResponse
-     */
-    public function edit(ContractDocument $document)
-    {
-        if ($document->isApproved()) {
-            return redirect()->route('manage.contracts.documents.show', $document)->with('error', 'Hợp đồng đã được chủ hộ duyệt, không sửa được nữa.');
-        }
-
-        return view('manage.contracts.edit', compact('document'));
+        // 2. Phản hồi
+        return view('manage.contracts.show', ['document' => $document->refresh(), 'synced' => $synced, 'editing' => $request->boolean('edit')]);
     }
 
     /**
@@ -96,16 +90,6 @@ class ContractDocumentController extends Controller
         }
 
         return redirect()->route('manage.contracts.documents.show', $document)->with('success', $result['message']);
-    }
-
-    /**
-     * @param ContractDocument $document
-     * @return RedirectResponse
-     */
-    public function refresh(ContractDocument $document)
-    {
-        // 1. Gọi Service xử lý và phản hồi
-        return $this->respond($this->documentService->refreshFromHousehold($document));
     }
 
     /**

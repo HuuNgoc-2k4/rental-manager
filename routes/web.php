@@ -73,9 +73,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::post('/{contract}/document', [ContractDocumentController::class, 'store'])->name('documents.store');
             Route::prefix('documents/{document}')->name('documents.')->group(function () {
                 Route::get('/', [ContractDocumentController::class, 'show'])->name('show');
-                Route::get('/edit', [ContractDocumentController::class, 'edit'])->name('edit');
                 Route::put('/', [ContractDocumentController::class, 'update'])->name('update');
-                Route::post('/refresh', [ContractDocumentController::class, 'refresh'])->name('refresh');
                 Route::post('/submit', [ContractDocumentController::class, 'submit'])->name('submit');
                 Route::get('/pdf', [ContractDocumentController::class, 'pdf'])->name('pdf');
                 Route::get('/word', [ContractDocumentController::class, 'word'])->name('word');

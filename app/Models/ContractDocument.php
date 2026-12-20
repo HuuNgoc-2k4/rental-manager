@@ -10,7 +10,7 @@ use NumberFormatter;
 
 #[Fillable([
     'contract_id', 'code', 'status', 'signed_date', 'signed_place', 'start_date', 'end_date', 'landlord', 'tenant', 'members',
-    'property_address', 'room_name', 'room_area', 'max_occupants', 'equipment', 'equipment_items', 'rent', 'deposit', 'electric_price', 'water_price',
+    'property_address', 'room_name', 'room_area', 'max_occupants', 'equipment', 'equipment_items', 'profile_snapshot', 'rent', 'deposit', 'electric_price', 'water_price',
     'services', 'payment_day', 'payment_method', 'extra_terms', 'reject_reason', 'submitted_at', 'approved_at', 'approved_by', 'created_by'
 ])]
 class ContractDocument extends Model
@@ -29,6 +29,7 @@ class ContractDocument extends Model
             'members' => 'array',
             'services' => 'array',
             'equipment_items' => 'array',
+            'profile_snapshot' => 'array',
             'submitted_at' => 'datetime',
             'approved_at' => 'datetime'
         ];

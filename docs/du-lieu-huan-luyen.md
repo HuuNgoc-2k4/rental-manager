@@ -51,6 +51,16 @@ Dùng băm này để kiểm tra file tải về (`sha256sum`).
 - Giấy phép: chỉ cho nhà nghiên cứu ở trường hoặc viện nghiên cứu, phi thương mại. Phải điền thoả thuận (PDF trong repo), do đại diện đơn vị ký, gửi Prof. David Menotti (menotti@inf.ufpr.br), thường nhận link tải sau 1 đến 5 ngày làm việc.
 - Chưa kiểm chứng: định dạng file nhãn (cần xem mẫu thật trước khi viết bộ chuyển đổi), và tỉ lệ công tơ tròn giống công tơ Việt Nam.
 
+### Roboflow "Automatic meter reading" (đã tải, ảnh thật)
+**Đã kiểm chứng** (xem `data.yaml`, `README.roboflow.txt`, ảnh mẫu trong bản xuất):
+- Bản xuất YOLOv8 từ workspace Roboflow của người dùng (project `automatic-meter-reading-0dk6k`, version 1, không tiền xử lý, không tăng cường): 2.198 ảnh chia sẵn train 1.458, valid 420, test 320. Giấy phép ghi trong `data.yaml`: CC BY 4.0.
+- Hai lớp: `kwh-rating` (khung ô số, 2.225 box) và `serial no.` (số seri, 2.066 box). Không có nhãn từng chữ số.
+- Ảnh thật, nhiều loại công tơ: công tơ cơ tròn có bánh số (Elster, Schlumberger), công tơ cơ vuông (FAE Cronos, Nansen), công tơ điện tử (ELO). Ảnh bẩn, kính phản chiếu, chụp nghiêng.
+- **Lưu ý nguồn gốc và giấy phép:** gần 2.000 ảnh có cạnh dài trên 4.000 px, nhiều ảnh cỡ 2.340x4.160 và 3.120x4.160, trùng cỡ ảnh của UFPR-AMR, và ảnh mẫu cũng giống công tơ Copel. Có thể bộ này chứa ảnh UFPR-AMR do người khác đăng lại. Nhãn CC BY 4.0 trên Roboflow chưa chắc thay được điều khoản UFPR-AMR (học thuật phi thương mại). Chưa xác minh được, báo cáo nên ghi thận trọng và không phát hành lại ảnh.
+
+### Ảnh công tơ Việt Nam đã có (archive.zip, 7 ảnh, chưa nhãn)
+7 ảnh JPG (cạnh từ 469 đến 893 px) công tơ cơ tròn 1 pha 2 dây của EMIC và Gelex, có chữ "Công tơ điện 1 pha 2 dây", ô số 5 chữ số đen và 1 chữ số đỏ cuối. Tên file kiểu ảnh tải từ mạng xã hội, nguồn và quyền sử dụng chưa rõ, không có file nhãn. Chỉ nên dùng làm ví dụ minh hoạ và kiểm tra định tính, không dùng để huấn luyện và không đưa nguyên ảnh vào báo cáo trước khi biết nguồn. Số ảnh quá ít để đo độ chính xác.
+
 ### Nguồn bổ sung tải được không cần đăng ký (chỉ ảnh từng chữ số, không có box)
 
 **Meter Digit Image Dataset** (Zenodo), đã tải về và kiểm tra: MD5 khớp `4e59580b5df1ffcc70ed0fc5d9ac25c1`, giải nén được 22.286 ảnh, đều là ảnh xám 80x100:
@@ -89,6 +99,8 @@ cd meter-reader
 # Tầng 1 (WMR)
 python -m training.prepare_wmr inspect Word-Wheel_Water_Meter_Dataset.zip
 python -m training.prepare_wmr build --images <thư mục ảnh> --masks <thư mục mask> --out data/counter-wmr --limit 5000
+# Tầng 1 (bộ Roboflow đã tải)
+python -m training.prepare_roboflow --src data/raw/rf-automatic-meter-reading --counter-class kwh-rating --prefix rfamr --out-counter data/counter-rf-automatic
 # Tầng 1 + 2 (UFPR-AMR)
 python -m training.prepare_ufpr --src <thư mục UFPR> --out-digits data/digits-ufpr --out-counter data/counter-ufpr
 # Huấn luyện (cần pip install ultralytics, chỉ khi train)
@@ -104,28 +116,28 @@ Mỗi lệnh `prepare_*` in và lưu `stats.json` (số ảnh tìm thấy, ghép
 **Chưa kiểm thử với dữ liệu thật:** bộ chuyển đổi WMR giả định ảnh và mask ghép theo tên file, bộ chuyển đổi UFPR giả định định dạng file `.txt` (khoá `counter`, `reading`, `digit_N`). Nếu sai định dạng, script dừng và in nội dung file mẫu. `train.py` chưa chạy được ở máy này (chưa cài torch/ultralytics).
 
 ### Bộ hàng chữ số giả lập từ bộ Zenodo
-`python -m training.prepare_digits_zenodo --src data/raw/digits-zenodo/digitsDataset --out data/digits-synthetic` ghép ngẫu nhiên 5 ảnh chữ số thành một hàng, box là ô ghép (không bó sát nét chữ). Chia tập theo ảnh gốc trước khi ghép nên không rò rỉ. Đã chạy với `--seed 0`:
+`python -m training.prepare_digits_zenodo --src data/raw/digits-zenodo/digitsDataset --out data/digits-synthetic` ghép ngẫu nhiên 5 ảnh chữ số thành một hàng, box là ô ghép (không bó sát nét chữ).
+
+**Cách chia tập (đã đo):** tên file `{chữ số}_{lần quay}_{số thứ tự}`. Ảnh cùng lần quay gần như giống hệt nhau (tương quan ảnh gần nhất ~0,99 kể cả khi chia theo khối ảnh liền nhau), nên chia từng ảnh sẽ làm tập test là bản sao của train. Các lần quay 3, 4, 5 cũng giống nhau (0,98), riêng lần 6 khác hẳn (0,69 đến 0,92). Vì vậy chia theo lần quay: train = lần 1, 3, 4; val = lần 5; test = lần 6. Chữ số 0 chỉ có ở lần quay 1 nên **không có chữ số 0 trong val và test**.
 
 | Tập | Ảnh chữ số gốc | Hàng đã ghép |
 |---|---|---|
-| train | 17.828 | 4.000 |
-| val | 2.228 | 500 |
-| test | 2.230 | 500 |
+| train | 12.386 | 4.000 |
+| val | 4.950 | 500 |
+| test | 4.950 | 500 |
 | Tổng | 22.286 | 5.000 (25.000 chữ số) |
 
-Số hàng và seed chỉnh được bằng `--train-rows`, `--val-rows`, `--test-rows`, `--seed`. Đã vẽ box lên 3 hàng mẫu để kiểm tra nhãn khớp chữ số. Số liệu mô hình đo trên bộ này **không** phản ánh ảnh thật, báo cáo phải ghi là "tập giả lập".
+Số hàng, seed và lần quay giữ lại chỉnh được trong `prepare_digits_zenodo.py`. Số ảnh gốc khác nhau thật sự rất ít (mỗi chữ số chỉ vài lần quay), nên số liệu đo trên tập này **không** phản ánh ảnh thật, báo cáo phải ghi là "tập giả lập" và không dùng làm kết quả chính của tầng 2.
 
-### Bộ ảnh nguyên đồng hồ giả lập (có nhãn ô số và từng chữ số)
-Bộ công khai tải được ngay chỉ có ảnh từng chữ số, nên `prepare_meters_synthetic` dựng ảnh nguyên đồng hồ từ chính các ảnh chữ số thật đó: ghép dãy 5 số vào ô số (nền tối chữ sáng, 30% đảo màu, 30% bánh cuối màu đỏ), đặt lên mặt đồng hồ tròn hoặc chữ nhật có chữ in và vạch gây nhiễu (kWh, 230V, 10(60)A, số seri...), rồi xoay ±12°, nghiêng phối cảnh, đổi sáng, làm mờ, thêm nhiễu và nén JPEG. Nhãn không vẽ tay: các góc ô số và từng chữ số được biến đổi qua đúng phép phối cảnh đã áp lên ảnh, rồi lấy hộp bao. Một lần chạy ra hai bộ đúng như đường ống thật:
+### Bộ Roboflow "Automatic meter reading" (ảnh thật, tầng 1)
+`python -m training.prepare_roboflow --src data/raw/rf-automatic-meter-reading --counter-class kwh-rating --prefix rfamr --out-counter data/counter-rf-automatic`. Giữ ảnh có đúng một box `kwh-rating` (vùng ô số, tên lớp trong bản xuất) làm lớp `counter`, bỏ lớp `serial no.`, đổi nhãn đa giác thành hộp bao, thu nhỏ ảnh về cạnh dài 1.280 px, giữ chia tập của bản xuất. Đã chạy:
 
-`python -m training.prepare_meters_synthetic --src data/raw/digits-zenodo/digitsDataset --out-counter data/counter-synthetic --out-digits data/digits-from-meters`
+| | Train | Val | Test | Tổng |
+|---|---|---|---|---|
+| Ảnh trong bản xuất | 1.458 | 420 | 320 | 2.198 |
+| Giữ lại làm tầng 1 | 1.439 | 416 | 313 | 2.168 |
 
-| Bộ | Nội dung ảnh | Lớp nhãn | Train / val / test |
-|---|---|---|---|
-| `counter-synthetic` (tầng 1) | Cả đồng hồ 640x640 | `counter` (1 box/ảnh) | 2.000 / 250 / 250 |
-| `digits-from-meters` (tầng 2) | Cắt theo box ô số, viền 5% như `pipeline.py` | 0-9 (5 box/ảnh) | 2.000 / 250 / 250 |
-
-Chia tập theo ảnh chữ số gốc trước khi ghép. Có thêm `readings.csv` (số đọc đúng của từng ảnh) để đánh giá cả chuỗi. Đã vẽ nhãn lên ảnh mẫu để kiểm tra, và đo độ chồng lấn giữa hai box số liền kề trên tập train: trung vị 0,056, lớn nhất 0,137, thấp hơn ngưỡng từ chối `MAX_NEIGHBOUR_IOU` = 0,3. Mặt đồng hồ là hình vẽ bằng code, nên đây là dữ liệu khởi động và kiểm thử đường ống, **không** thay cho ảnh thật (UFPR-AMR, WMR, ảnh tự chụp ở Việt Nam). Báo cáo phải ghi rõ "tập giả lập".
+Bỏ 30 ảnh: 2 ảnh không có box ô số, 28 ảnh có từ 2 box ô số trở lên (pipeline từ chối ảnh nhiều ô số). Toàn bộ 2.198 ảnh không có xoay EXIF. Đã vẽ box lên 8 ảnh mẫu kiểm tra nhãn khớp. Bộ này **không có nhãn từng chữ số**, nên chỉ dùng cho tầng 1.
 
 ## 4. Bảng số liệu điền sau khi chạy
 
@@ -134,8 +146,8 @@ Chia tập theo ảnh chữ số gốc trước khi ghép. Có thêm `readings.c
 | WMR: ảnh trong bộ / ghép được ảnh-mask / dùng để train | |
 | WMR: train / val / test | |
 | UFPR-AMR: train / val / test, số chữ số đã gán | |
-| Zenodo giả lập: 22.286 ảnh gốc, 5.000 hàng (4.000 / 500 / 500) | Đã có, xem mục 3 |
-| Nguyên đồng hồ giả lập: 2.500 ảnh (2.000 / 250 / 250), mỗi ảnh 1 ô số + 5 chữ số | Đã có, xem mục 3 |
+| Zenodo giả lập: 22.286 ảnh gốc, 5.000 hàng (4.000 / 500 / 500), chia theo lần quay | Đã có, xem mục 3 |
+| Roboflow Automatic meter reading: 2.198 ảnh, giữ 2.168 (1.439 / 416 / 313) cho tầng 1 | Đã có, xem mục 3 |
 | Tự chụp: số ảnh điện / nước | |
 | Tầng 1: mAP50 trên test | |
 | Tầng 2: mAP50 trên test | |
@@ -145,6 +157,7 @@ Chia tập theo ảnh chữ số gốc trước khi ghép. Có thêm `readings.c
 ## 5. Giấy phép cần ghi vào báo cáo
 - WMR: CC0, dùng tự do.
 - UFPR-AMR: học thuật phi thương mại, không phát hành lại.
+- Roboflow Automatic meter reading: nhãn CC BY 4.0 (ghi tác giả khi dùng), nhưng ảnh có thể là bản đăng lại của UFPR-AMR, xem mục 2.
 - `ultralytics`: AGPL-3.0, chỉ dùng lúc huấn luyện. Service chạy thật (`meter-reader/app`) chỉ dùng `onnxruntime`, `numpy`, `Pillow`, `FastAPI`.
 - Không commit ảnh dataset và file model vào repo (`meter-reader/.gitignore`).
 

@@ -7,8 +7,8 @@ from PIL import Image
 
 from training.common import random_split, yolo_line
 from training.evaluate import classify, summarize
-from training.prepare_digits_zenodo import build as build_digits
-from training.prepare_meters_synthetic import apply_homography, build as build_meters, solve_homography
+from training.prepare_digits_zenodo import build as build_digits, split_by_session
+from training.prepare_roboflow import build as build_roboflow, label_boxes
 from training.prepare_ufpr import parse_annotation
 from training.prepare_wmr import build, mask_box
 
@@ -52,17 +52,20 @@ class TrainingToolsTest(unittest.TestCase):
             self.assertEqual((10, 1, 9), (stats["paired"], stats["empty_masks"], stats["used"]))
             self.assertEqual(9, sum(stats["splits"].values()))
 
-    def test_synthetic_rows_keep_labels_aligned_and_split_by_source_crop(self):
+    def test_synthetic_rows_keep_labels_aligned_and_split_by_recording_session(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for d in range(10):
+            for d in range(10):  # chữ số 0 chỉ có ở lần quay 3, như bộ thật
                 (root / "src" / str(d)).mkdir(parents=True)
-                for i in range(10):
-                    Image.new("L", (80, 100), 100 + d * 10).save(root / "src" / str(d) / f"{d}_1_{i}.png")
+                sessions = {"3": 10} if d == 0 else {"3": 8, "5": 1, "6": 1}
+                for session, count in sessions.items():
+                    for i in range(count):
+                        Image.new("L", (80, 100), 100 + d * 10).save(root / "src" / str(d) / f"{d}_{session}_{i}.png")
             build_digits(root / "src", root / "out", 5, 0, {"train": 6, "val": 2, "test": 2})
             stats = __import__("json").loads((root / "out" / "stats.json").read_text())
             self.assertEqual(100, stats["source_crops"])
-            self.assertEqual({"train": 80, "val": 10, "test": 10}, stats["source_crops_per_split"])
+            self.assertEqual({"train": 82, "val": 9, "test": 9}, stats["source_crops_per_split"])
+            self.assertEqual({"train": [], "val": [0], "test": [0]}, stats["classes_missing_in_split"])
             label = (root / "out" / "labels" / "train" / "train_00000.txt").read_text().split("\n")
             self.assertEqual(5, len([l for l in label if l]))
             image = Image.open(root / "out" / "images" / "train" / "train_00000.jpg")
@@ -71,34 +74,37 @@ class TrainingToolsTest(unittest.TestCase):
                 px = image.convert("L").getpixel((int(float(cx) * image.width), int(float(cy) * image.height)))
                 self.assertAlmostEqual(100 + int(cls) * 10, px, delta=4)
 
-    def test_homography_maps_the_corners_it_was_solved_for(self):
-        src = [(0, 0), (640, 0), (640, 640), (0, 640)]
-        dst = [(30, 10), (610, 40), (630, 600), (20, 650)]
-        for got, want in zip(apply_homography(solve_homography(src, dst), src), dst):
-            self.assertAlmostEqual(want[0], got[0], places=6)
-            self.assertAlmostEqual(want[1], got[1], places=6)
+    def test_each_recording_session_lands_in_exactly_one_split(self):
+        paths = [Path(f"3_{session}_{frame}.png") for session in "1356" for frame in range(3)]
+        result = split_by_session(paths, {"5"}, {"6"})
+        self.assertEqual(sorted(p.stem for p in paths), sorted(p.stem for group in result.values() for p in group))
+        self.assertEqual({"1", "3"}, {p.stem.split("_")[1] for p in result["train"]})
+        self.assertEqual({"5"}, {p.stem.split("_")[1] for p in result["val"]})
+        self.assertEqual({"6"}, {p.stem.split("_")[1] for p in result["test"]})
 
-    def test_whole_meter_images_keep_counter_and_digit_labels_consistent(self):
+    def test_roboflow_export_keeps_one_counter_per_image_and_converts_polygons(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            for d in range(10):
-                (root / "src" / str(d)).mkdir(parents=True)
-                for i in range(10):
-                    Image.new("L", (80, 100), 100 + d * 10).save(root / "src" / str(d) / f"{d}_1_{i}.png")
-            build_meters(root / "src", root / "counter", root / "digits", 5, 0, {"train": 6, "val": 2, "test": 2})
-            rows = (root / "counter" / "readings.csv").read_text().split("\n")[1:]
-            rows = [r.split(",") for r in rows if r]
-            self.assertEqual(10, len(rows))
-            for split, name, reading in rows:
-                stem = Path(name).stem
-                counter = (root / "counter" / "labels" / split / f"{stem}.txt").read_text().split("\n")
-                self.assertEqual(1, len([l for l in counter if l]))
-                digits = [l.split() for l in (root / "digits" / "labels" / split / f"{stem}.txt").read_text().split("\n") if l]
-                self.assertEqual(5, len(digits))
-                self.assertEqual(reading, "".join(d[0] for d in sorted(digits, key=lambda d: float(d[1]))))
-                for _, cx, cy, w, h in digits:  # box chữ số nằm trọn trong ảnh cắt
-                    self.assertGreaterEqual(float(cx) - float(w) / 2, -1e-6)
-                    self.assertLessEqual(float(cx) + float(w) / 2, 1 + 1e-6)
+            (root / "data.yaml").write_text("nc: 2\nnames: ['kwh-rating', 'serial no.']\n")
+            cases = {  # tên ảnh -> dòng nhãn
+                "one": "0 0.5 0.5 0.2 0.1\n1 0.2 0.8 0.1 0.1\n",
+                "polygon": "0 0.4 0.4 0.6 0.4 0.6 0.5 0.4 0.5\n",
+                "two": "0 0.3 0.3 0.1 0.1\n0 0.7 0.7 0.1 0.1\n",
+                "none": "1 0.2 0.8 0.1 0.1\n",
+            }
+            for split in ("train", "valid", "test"):
+                (root / split / "images").mkdir(parents=True)
+                (root / split / "labels").mkdir(parents=True)
+            for name, label in cases.items():
+                Image.new("RGB", (400, 200)).save(root / "train" / "images" / f"{name}.jpg")
+                (root / "train" / "labels" / f"{name}.txt").write_text(label)
+            build_roboflow(root, root / "out", "kwh-rating", "t", 1280)
+            stats = __import__("json").loads((root / "out" / "stats.json").read_text())
+            self.assertEqual({"train": 2, "val": 0, "test": 0}, stats["kept"])
+            self.assertEqual((1, 1), (stats["dropped_no_counter"], stats["dropped_many_counters"]))
+            self.assertEqual([(0, (0.4, 0.4, 0.6, 0.5))], label_boxes(root / "train" / "labels" / "polygon.txt"))
+            kept = [(root / "out" / "labels" / "train" / f"t_train_{i:05d}.txt").read_text().split() for i in range(2)]
+            self.assertEqual(["0", "0.500000", "0.500000", "0.200000", "0.100000"], kept[0])
 
     def test_ufpr_parser_fails_loudly_on_an_unknown_format(self):
         with tempfile.TemporaryDirectory() as tmp:

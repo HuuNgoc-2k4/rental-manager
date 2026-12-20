@@ -36,8 +36,8 @@ def place(out: Path, split: str, name: str, image: Path | bytes, label_lines: li
 
 
 def write_dataset_files(out: Path, class_names: list[str], stats: dict) -> None:
-    """data.yaml cho ultralytics và stats.json (số liệu thật để chép vào báo cáo)."""
+    """data.yaml cho ultralytics (không ghi `path:` để ultralytics lấy thư mục chứa file, chép sang máy khác vẫn chạy) và stats.json (số liệu thật để chép vào báo cáo)."""
     names = "\n".join(f"  {i}: {n}" for i, n in enumerate(class_names))
-    (out / "data.yaml").write_text(f"path: {out.resolve()}\ntrain: images/train\nval: images/val\ntest: images/test\nnames:\n{names}\n")
+    (out / "data.yaml").write_text(f"train: images/train\nval: images/val\ntest: images/test\nnames:\n{names}\n")
     (out / "stats.json").write_text(json.dumps(stats, indent=2, ensure_ascii=False))
     print(json.dumps(stats, indent=2, ensure_ascii=False))

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
-PRETRAINED = "yolov8n.pt"
+PRETRAINED = "yolov8n.pt"  # máy mạnh hơn: --model yolov8s.pt hoặc yolov8m.pt (service chỉ đọc .onnx nên đổi cỡ model không phải sửa service)
 MODELS_DIR = Path(__file__).resolve().parent.parent / "models"
 
 
@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--imgsz", type=int, required=True)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--model", default=PRETRAINED)
     parser.add_argument("--project", default="runs", help="Trên Kaggle đặt /kaggle/working/runs để checkpoint không mất")
     args = parser.parse_args()
 
@@ -34,7 +35,8 @@ def main() -> None:
     if last.exists():
         YOLO(str(last)).train(resume=True)
     else:
-        YOLO(PRETRAINED).train(data=args.data, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch,
+        # fliplr=0: lật ngang làm chữ số và vùng ô số bị soi gương, thứ không bao giờ có ở ảnh thật
+        YOLO(args.model).train(data=args.data, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, fliplr=0.0,
                                project=args.project, name=args.stage, exist_ok=True, save_period=1)
 
     best = YOLO(str(run_dir / "weights" / "best.pt"))

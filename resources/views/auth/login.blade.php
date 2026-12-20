@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#4f46e5">
     <title>Đăng nhập | Quản lý nhà cho thuê</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="{{ asset('vendor/tailwind/tailwind-3.4.17.js') }}"></script>
     @include('layouts.partials.fonts')
-    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="{{ asset('vendor/lucide/lucide-1.94.0.min.js') }}"></script>
     @include('layouts.partials.mobile-viewport')
     @include('layouts.partials.ui-styles')
 </head>

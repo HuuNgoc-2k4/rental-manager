@@ -33,6 +33,14 @@ return [
         'bot_token' => env('TELEGRAM_BOT_TOKEN')
     ],
 
+    'meter_reader' => [
+        // Địa chỉ service nhận dạng chỉ số trong thư mục meter-reader/, để trống thì tắt tính năng đọc từ ảnh.
+        'url' => env('METER_READER_URL'),
+        'timeout' => (int) env('METER_READER_TIMEOUT', 30),
+        // Chữ số có độ tin cậy thấp hơn ngưỡng này thì từ chối cả chuỗi. Chọn theo đường cong ngưỡng khi đánh giá.
+        'min_confidence' => (float) env('METER_READER_MIN_CONFIDENCE', 0.6)
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

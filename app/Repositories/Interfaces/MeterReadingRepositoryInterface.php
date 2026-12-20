@@ -24,6 +24,16 @@ interface MeterReadingRepositoryInterface extends BaseRepositoryInterface
     public function findLatestBefore(int $meterId, string $period): ?MeterReading;
 
     /**
+     * Tiêu thụ của các kỳ gần nhất trước kỳ đã cho (kỳ mới nhất trước).
+     *
+     * @param int $meterId
+     * @param string $period
+     * @param int $limit
+     * @return array<int, float>
+     */
+    public function getRecentConsumptions(int $meterId, string $period, int $limit): array;
+
+    /**
      * Có chỉ số của kỳ sau kỳ đã cho không.
      *
      * @param int $meterId

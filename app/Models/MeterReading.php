@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
-#[Fillable(['room_meter_id', 'period', 'previous_reading', 'reading', 'consumption', 'image_path', 'created_by'])]
+#[Fillable(['room_meter_id', 'period', 'previous_reading', 'reading', 'suggested_reading', 'consumption', 'image_path', 'created_by'])]
 class MeterReading extends Model
 {
     /** Định dạng kỳ chốt YYYY-MM. */
@@ -18,7 +18,7 @@ class MeterReading extends Model
      */
     protected function casts(): array
     {
-        return ['previous_reading' => 'float', 'reading' => 'float', 'consumption' => 'float'];
+        return ['previous_reading' => 'float', 'reading' => 'float', 'suggested_reading' => 'float', 'consumption' => 'float'];
     }
 
     /**

@@ -39,6 +39,18 @@ class MeterReadingRepository extends BaseRepository implements MeterReadingRepos
     /**
      * @param int $meterId
      * @param string $period
+     * @param int $limit
+     * @return array<int, float>
+     */
+    public function getRecentConsumptions(int $meterId, string $period, int $limit): array
+    {
+        return $this->newQuery()->where('room_meter_id', $meterId)->where('period', '<', $period)
+            ->orderByDesc('period')->limit($limit)->pluck('consumption')->map(fn ($value) => (float) $value)->all();
+    }
+
+    /**
+     * @param int $meterId
+     * @param string $period
      * @return bool
      */
     public function existsAfter(int $meterId, string $period): bool

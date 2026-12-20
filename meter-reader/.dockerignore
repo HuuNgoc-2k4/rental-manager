@@ -1,0 +1,8 @@
+# Model và dữ liệu huấn luyện không commit (dataset có giấy phép riêng, model là sản phẩm huấn luyện)
+models/*
+!models/.gitkeep
+data/
+runs/
+report/
+__pycache__/
+.venv/

@@ -238,7 +238,7 @@
     @else
         <p class="cd-p">
             2.1. Thời hạn thuê tính từ ngày {{ $date($document->start_date) }}
-            {{ $document->end_date ? 'đến ngày '.$date($document->end_date).'.' : '; hợp đồng không xác định thời hạn, chấm dứt theo Điều 7.' }}
+            {{ $document->end_date ? 'đến ngày '.$date($document->end_date).'.' : ', hợp đồng không xác định thời hạn, chấm dứt theo Điều 7.' }}
         </p>
     @endif
     <p class="cd-p">2.2. Khi hết hạn, nếu Bên B có nhu cầu thuê tiếp thì báo cho Bên A trước ít nhất 30 ngày để hai bên thỏa thuận gia hạn.</p>
@@ -323,29 +323,29 @@
             </table>
         </div>
     @endif
-    <p class="cd-p">4.2. Chỉ số điện, nước được chốt vào cuối mỗi tháng, có ảnh chụp đồng hồ làm căn cứ; Bên B được xem và đối chiếu trước khi thanh toán.</p>
+    <p class="cd-p">4.2. Chỉ số điện, nước được chốt vào cuối mỗi tháng, có ảnh chụp đồng hồ làm căn cứ. Bên B được xem và đối chiếu trước khi thanh toán.</p>
     <p class="cd-p">4.3. Khi Nhà nước điều chỉnh giá điện, nước, Bên A được điều chỉnh đơn giá tương ứng và phải thông báo cho Bên B trước kỳ thanh toán áp dụng.</p>
 
     <p class="cd-article">Điều 5. Quyền và nghĩa vụ của Bên A</p>
     <p class="cd-p">5.1. Bàn giao phòng và trang thiết bị cho Bên B đúng thời hạn, đúng hiện trạng đã thỏa thuận.</p>
-    <p class="cd-p">5.2. Bảo đảm cho Bên B sử dụng ổn định phòng trong thời hạn thuê; sửa chữa kịp thời các hư hỏng về kết cấu, điện, nước không do lỗi của Bên B.</p>
+    <p class="cd-p">5.2. Bảo đảm cho Bên B sử dụng ổn định phòng trong thời hạn thuê, sửa chữa kịp thời các hư hỏng về kết cấu, điện, nước không do lỗi của Bên B.</p>
     <p class="cd-p">5.3. Đăng ký hoặc hỗ trợ Bên B và những người cùng ở đăng ký tạm trú theo quy định của pháp luật về cư trú.</p>
-    <p class="cd-p">5.4. Thu tiền thuê và chi phí dịch vụ đúng thỏa thuận; mỗi kỳ có phiếu thu ghi rõ từng khoản.</p>
+    <p class="cd-p">5.4. Thu tiền thuê và chi phí dịch vụ đúng thỏa thuận, mỗi kỳ có phiếu thu ghi rõ từng khoản.</p>
     <p class="cd-p">5.5. Hoàn trả tiền đặt cọc cho Bên B theo Điều 8.</p>
     <p class="cd-p">5.6. Được đơn phương chấm dứt hợp đồng trong các trường hợp nêu tại khoản 7.3 Điều 7.</p>
 
     <p class="cd-article">Điều 6. Quyền và nghĩa vụ của Bên B</p>
-    <p class="cd-p">6.1. Sử dụng phòng đúng mục đích để ở; giữ gìn phòng và trang thiết bị, bồi thường nếu làm hư hỏng, mất mát.</p>
+    <p class="cd-p">6.1. Sử dụng phòng đúng mục đích để ở, giữ gìn phòng và trang thiết bị, bồi thường nếu làm hư hỏng, mất mát.</p>
     <p class="cd-p">6.2. Thanh toán đầy đủ, đúng hạn tiền thuê và chi phí dịch vụ.</p>
-    <p class="cd-p">6.3. Chấp hành nội quy khu nhà, quy định về phòng cháy chữa cháy, an ninh trật tự và vệ sinh môi trường; không tàng trữ, sử dụng chất cấm, chất dễ cháy nổ.</p>
+    <p class="cd-p">6.3. Chấp hành nội quy khu nhà, quy định về phòng cháy chữa cháy, an ninh trật tự và vệ sinh môi trường. Không tàng trữ, sử dụng chất cấm, chất dễ cháy nổ.</p>
     <p class="cd-p">6.4. Cung cấp đầy đủ, trung thực thông tin cá nhân của Bên B và những người cùng ở để đăng ký tạm trú.</p>
-    <p class="cd-p">6.5. Không tự ý sửa chữa, cải tạo phòng; không cho thuê lại hoặc chuyển nhượng hợp đồng khi chưa có sự đồng ý bằng văn bản của Bên A.</p>
+    <p class="cd-p">6.5. Không tự ý sửa chữa, cải tạo phòng, không cho thuê lại hoặc chuyển nhượng hợp đồng khi chưa có sự đồng ý bằng văn bản của Bên A.</p>
     <p class="cd-p">6.6. Khi chấm dứt hợp đồng, trả lại phòng và trang thiết bị theo hiện trạng lúc nhận (trừ hao mòn tự nhiên).</p>
 
     <p class="cd-article">Điều 7. Chấm dứt hợp đồng</p>
     <p class="cd-p">7.1. Hợp đồng chấm dứt khi hết thời hạn mà không gia hạn, hoặc khi hai bên thỏa thuận chấm dứt.</p>
     <p class="cd-p">7.2. Bên muốn chấm dứt hợp đồng trước thời hạn phải thông báo cho bên kia trước ít nhất 30 ngày.</p>
-    <p class="cd-p">7.3. Bên A được đơn phương chấm dứt hợp đồng khi Bên B: không trả tiền thuê từ 03 tháng trở lên mà không có lý do chính đáng; sử dụng phòng sai mục đích; tự ý cải tạo, cho thuê lại phòng; hoặc vi phạm nghiêm trọng quy định về an ninh trật tự, phòng cháy chữa cháy.</p>
+    <p class="cd-p">7.3. Bên A được đơn phương chấm dứt hợp đồng khi Bên B không trả tiền thuê từ 03 tháng trở lên mà không có lý do chính đáng, sử dụng phòng sai mục đích, tự ý cải tạo hoặc cho thuê lại phòng, hoặc vi phạm nghiêm trọng quy định về an ninh trật tự, phòng cháy chữa cháy.</p>
     <p class="cd-p">7.4. Bên B tự ý chấm dứt hợp đồng trước thời hạn mà không thông báo theo khoản 7.2 thì không được hoàn trả tiền đặt cọc. Bên A đơn phương chấm dứt trái với khoản 7.3 thì phải hoàn trả tiền đặt cọc và bồi thường cho Bên B một khoản bằng tiền đặt cọc.</p>
 
     <p class="cd-article">Điều 8. Hoàn trả tiền đặt cọc</p>

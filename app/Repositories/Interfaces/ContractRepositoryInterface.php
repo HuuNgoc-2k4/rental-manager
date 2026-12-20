@@ -16,6 +16,15 @@ interface ContractRepositoryInterface extends BaseRepositoryInterface
     public function findForUpdate(int $id): Contract;
 
     /**
+     * Hợp đồng chạm vào kỳ của một phòng.
+     *
+     * @param int $roomId
+     * @param string $period YYYY-MM
+     * @return Contract|null
+     */
+    public function findForRoomInPeriod(int $roomId, string $period): ?Contract;
+
+    /**
      * Hợp đồng chạm vào kỳ chưa có phiếu thu hiệu lực của kỳ đó.
      *
      * @param string $period YYYY-MM

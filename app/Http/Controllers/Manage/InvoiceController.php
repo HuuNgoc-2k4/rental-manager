@@ -13,6 +13,7 @@ use App\Services\Manage\MeterReadingService;
 use App\Services\Manage\PropertyService;
 use App\Validators\Manage\InvoiceValidator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -91,11 +92,11 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Lập phiếu thu nháp một hợp đồng rồi mở luôn để kiểm tra.
+     * Lập và phát hành phiếu thu một hợp đồng (hỗ trợ JSON cho nút Tạo QR nhanh trên bảng Thu tiền).
      *
      * @param Request $request
      * @param Contract $contract
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
      */
     public function store(Request $request, Contract $contract)
     {
@@ -104,6 +105,10 @@ class InvoiceController extends Controller
         // 1. Validate dữ liệu
         $validator = $this->invoiceValidator->generateValidator($data);
         if ($validator->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => false, 'message' => $validator->errors()->first()], 422);
+            }
+
             return back()->withErrors($validator);
         }
 
@@ -111,6 +116,16 @@ class InvoiceController extends Controller
         $result = $this->invoiceService->generate($contract, $data['period'], $request->user());
 
         // 3. Phản hồi
+        if ($request->expectsJson()) {
+            $invoice = $result['invoice'] ?? null;
+
+            return response()->json([
+                'status' => $result['status'],
+                'message' => $result['message'],
+                'invoice' => $invoice ? $this->invoiceSummary($invoice) : null
+            ]);
+        }
+
         if (!$result['status']) {
             return back()->with('error', $result['message']);
         }
@@ -119,16 +134,50 @@ class InvoiceController extends Controller
     }
 
     /**
+     * @param Request $request
      * @param Invoice $invoice
-     * @return View
+     * @return View|JsonResponse
      */
-    public function show(Invoice $invoice)
+    public function show(Request $request, Invoice $invoice)
     {
         $invoice = $this->invoiceService->getDetail($invoice);
+        $qr = $this->invoiceService->getPaymentQr($invoice);
+
+        if ($request->expectsJson()) {
+            $owner = $invoice->contract->contractTenants->first()?->tenant;
+
+            return response()->json([
+                'id' => $invoice->id,
+                'code' => $invoice->code,
+                'period_label' => $invoice->periodLabel(),
+                'room_name' => $invoice->room->name,
+                'property_name' => $invoice->room->property->name,
+                'owner_name' => $owner?->full_name,
+                'status' => $invoice->status,
+                'due_date' => $invoice->due_date->format('d/m/Y'),
+                'total' => $invoice->total,
+                'paid_amount' => $invoice->paid_amount,
+                'remaining' => $invoice->remaining(),
+                'note' => $invoice->note,
+                'items' => $invoice->items->map(fn ($item) => [
+                    'description' => $item->description,
+                    'detail' => $item->detail,
+                    'quantity' => $item->quantity,
+                    'unit' => $item->unit,
+                    'unit_price' => $item->unit_price,
+                    'amount' => $item->amount
+                ])->values()->all(),
+                'qr' => $qr,
+                'show_url' => route('manage.invoices.show', $invoice),
+                'pdf_url' => route('manage.invoices.pdf', $invoice),
+                'pay_url' => route('manage.invoices.payments.store', $invoice),
+                'payment_account_url' => route('manage.payment-accounts.index')
+            ]);
+        }
 
         return view('manage.invoices.show', [
             'invoice' => $invoice,
-            'qr' => $this->invoiceService->getPaymentQr($invoice)
+            'qr' => $qr
         ]);
     }
 
@@ -166,14 +215,46 @@ class InvoiceController extends Controller
     }
 
     /**
+     * @param Request $request
      * @param Invoice $invoice
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
      */
-    public function issue(Invoice $invoice)
+    public function issue(Request $request, Invoice $invoice)
     {
         $result = $this->invoiceService->issue($invoice);
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'status' => $result['status'],
+                'message' => $result['message'],
+                'invoice' => $result['status'] ? $this->invoiceSummary($invoice->fresh()) : null
+            ]);
+        }
+
         return back()->with($result['status'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Dữ liệu tóm tắt một phiếu thu cho giao diện AJAX trên bảng Thu tiền.
+     *
+     * @param Invoice $invoice
+     * @return array<string, mixed>
+     */
+    private function invoiceSummary(Invoice $invoice): array
+    {
+        return [
+            'id' => $invoice->id,
+            'code' => $invoice->code,
+            'status' => $invoice->status,
+            'total' => $invoice->total,
+            'paid_amount' => $invoice->paid_amount,
+            'remaining' => $invoice->remaining(),
+            'due_date' => $invoice->due_date->format('d/m'),
+            'show_url' => route('manage.invoices.show', $invoice),
+            'pdf_url' => route('manage.invoices.pdf', $invoice),
+            'pay_url' => route('manage.invoices.payments.store', $invoice),
+            'issue_url' => route('manage.invoices.issue', $invoice)
+        ];
     }
 
     /**

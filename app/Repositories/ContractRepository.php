@@ -31,6 +31,28 @@ class ContractRepository extends BaseRepository implements ContractRepositoryInt
     }
 
     /**
+     * Hợp đồng chạm vào kỳ (đang thuê hoặc trả phòng trong kỳ) của một phòng, ưu tiên hợp đồng mới nhất.
+     *
+     * @param int $roomId
+     * @param string $period YYYY-MM
+     * @return Contract|null
+     */
+    public function findForRoomInPeriod(int $roomId, string $period): ?Contract
+    {
+        $start = MeterReading::periodStart($period)->toDateString();
+        $end = MeterReading::periodEnd($period)->toDateString();
+
+        return $this->newQuery()
+            ->where('room_id', $roomId)
+            ->where('start_date', '<=', $end)
+            ->where(fn ($q) => $q->whereNull('ended_at')->orWhere('ended_at', '>=', $start))
+            ->with(['room', 'document'])
+            ->orderByDesc('start_date')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
      * Hợp đồng chạm vào kỳ (đang thuê hoặc trả phòng trong kỳ) chưa có phiếu thu hiệu lực của kỳ đó.
      *
      * @param string $period YYYY-MM

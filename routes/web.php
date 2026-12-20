@@ -92,7 +92,8 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
 
         Route::prefix('meter-readings')->name('meter-readings.')->group(function () {
             Route::get('/', [MeterReadingController::class, 'index'])->name('index');
-            Route::post('/rooms/{room}', [MeterReadingController::class, 'store'])->name('store');
+            Route::post('/', [MeterReadingController::class, 'store'])->name('store');
+            Route::post('/meters/{meter}/recognize', [MeterReadingController::class, 'recognize'])->name('recognize');
             Route::get('/{reading}/image', [MeterReadingController::class, 'image'])->name('image');
         });
 

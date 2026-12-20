@@ -54,6 +54,7 @@ class RoomRepository extends BaseRepository implements RoomRepositoryInterface
                     ->where(fn ($w) => $w->whereNull('replaced_at')->orWhere('replaced_at', '>=', $start))
                     ->orderBy('type')->orderBy('installed_at'),
                 'contracts' => $overlapsPeriod,
+                'contracts.document',
                 'contracts.contractTenants' => fn ($q) => $q->where('is_primary', true),
                 'contracts.contractTenants.tenant'
             ])

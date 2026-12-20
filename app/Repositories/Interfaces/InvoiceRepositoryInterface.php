@@ -52,7 +52,15 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getRecentWithItems(int $contractId, int $limit): Collection;
 
     /**
-     * Id các phòng đã có phiếu thu chốt trong kỳ (khóa chỉ số của kỳ đó).
+     * Phiếu thu hiệu lực (không gồm đã hủy) của kỳ, khóa theo room_id.
+     *
+     * @param string $period YYYY-MM
+     * @return Collection<int, Invoice>
+     */
+    public function getActiveByPeriodKeyedByRoom(string $period): Collection;
+
+    /**
+     * Id các phòng đã có phiếu thu chốt trong kỳ.
      *
      * @param string $period YYYY-MM
      * @return array<int, int>
@@ -60,11 +68,28 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getBilledRoomIds(string $period): array;
 
     /**
+     * Id các phòng đã ghi nhận thanh toán trong kỳ (khóa chỉ số điện nước kỳ đó).
+     *
+     * @param string $period YYYY-MM
+     * @return array<int, int>
+     */
+    public function getPaidRoomIds(string $period): array;
+
+    /**
      * @param int $roomId
      * @param string $period YYYY-MM
      * @return bool
      */
     public function existsBilledForRoom(int $roomId, string $period): bool;
+
+    /**
+     * Phòng đã có khoản thu tiền nào cho phiếu thu kỳ này chưa.
+     *
+     * @param int $roomId
+     * @param string $period YYYY-MM
+     * @return bool
+     */
+    public function existsPaidForRoom(int $roomId, string $period): bool;
 
     /**
      * Nạp dòng phiếu thu, phòng, khu, văn bản hợp đồng và chủ hộ.

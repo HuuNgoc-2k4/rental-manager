@@ -93,6 +93,20 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
 
     /**
      * @param string $period
+     * @return Collection<int, Invoice>
+     */
+    public function getActiveByPeriodKeyedByRoom(string $period): Collection
+    {
+        return $this->newQuery()
+            ->where('period', $period)
+            ->where('status', '!=', InvoiceStatus::Void->value)
+            ->orderByDesc('id')
+            ->get()
+            ->keyBy('room_id');
+    }
+
+    /**
+     * @param string $period
      * @return array<int, int>
      */
     public function getBilledRoomIds(string $period): array
@@ -100,6 +114,20 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
         return $this->newQuery()
             ->where('period', $period)
             ->whereIn('status', InvoiceStatus::billedValues())
+            ->pluck('room_id')
+            ->all();
+    }
+
+    /**
+     * @param string $period
+     * @return array<int, int>
+     */
+    public function getPaidRoomIds(string $period): array
+    {
+        return $this->newQuery()
+            ->where('period', $period)
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->where('paid_amount', '>', 0)
             ->pluck('room_id')
             ->all();
     }
@@ -115,6 +143,21 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
             ->where('room_id', $roomId)
             ->where('period', $period)
             ->whereIn('status', InvoiceStatus::billedValues())
+            ->exists();
+    }
+
+    /**
+     * @param int $roomId
+     * @param string $period
+     * @return bool
+     */
+    public function existsPaidForRoom(int $roomId, string $period): bool
+    {
+        return $this->newQuery()
+            ->where('room_id', $roomId)
+            ->where('period', $period)
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->where('paid_amount', '>', 0)
             ->exists();
     }
 

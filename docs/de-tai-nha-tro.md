@@ -88,7 +88,8 @@ Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (m
 
 **Đã làm — menu "Chốt chỉ số"** (`manage.meter-readings.index`, tab "Chốt số" ở thanh dưới mobile):
 
-- Bảng theo kỳ tháng (mặc định tháng trước nếu hôm nay ≤ ngày 10): mỗi phòng có hợp đồng chạm vào kỳ (đang thuê hoặc vừa trả phòng trong kỳ) một thẻ, mỗi đồng hồ một ô nhập + ảnh bằng chứng (mở camera trên điện thoại), tiêu thụ hiện ngay khi gõ. Lưu theo từng phòng (đi tới đâu chốt tới đó, lỗi một phòng không ảnh hưởng phòng khác).
+- Bảng theo kỳ tháng (mặc định tháng trước nếu hôm nay ≤ ngày 10): đầu trang có thanh tiến độ "đã chốt x/y đồng hồ" và nút sang lập phiếu thu khi đủ. Có lọc Tất cả / Chưa chốt / Đã chốt, tìm theo phòng hoặc người thuê, lọc theo khu. Mỗi phòng có hợp đồng chạm vào kỳ (đang thuê hoặc vừa trả phòng trong kỳ) một thẻ, mỗi đồng hồ một ô nhập, nút camera chụp ảnh bằng chứng, tiêu thụ hiện ngay khi gõ kèm cảnh báo khi âm hoặc cao / thấp bất thường so với trung bình 3 kỳ gần nhất (ngưỡng như service nhận dạng ảnh). Enter nhảy sang ô kế tiếp.
+- **Lưu cả kỳ một lần** (`POST manage.meter-readings.store`): thanh lưu dính đáy hiện khi có ô đã sửa, trang chỉ gửi những dòng đã đổi. Mỗi đồng hồ một transaction: dòng nào vi phạm chốt chặn thì báo lỗi ngay dưới dòng đó (giữ lại số đã nhập), các dòng hợp lệ vẫn được lưu. Đồng hồ bị khóa (có kỳ sau hoặc phòng đã lập phiếu thu) hiện kèm lý do.
 - Bảng `meter_readings`: một dòng / đồng hồ / kỳ (`unique(room_meter_id, period)`), lưu bản chụp `previous_reading`, `reading`, `consumption`, `image_path`.
 - Chốt chặn: chỉ số không nhỏ hơn kỳ trước (kỳ đầu so với `initial_reading`), không vượt số chữ số nguyên / thập phân đã khai báo, không chốt kỳ tương lai, chỉ nhập / sửa được **kỳ mới nhất** của đồng hồ (để bản chụp kỳ trước của kỳ sau không lệch). So sánh bằng số nguyên phần nghìn, không dùng float.
 - Thay đồng hồ giữa kỳ: form "Thay đồng hồ" bắt buộc nhập chỉ số cuối của đồng hồ cũ, lưu như chỉ số của tháng thay; tiêu thụ của kỳ = tổng đoạn đồng hồ cũ + đoạn đồng hồ mới. Đồng hồ cũ vẫn hiện trong bảng chốt số của tháng thay.
@@ -198,6 +199,14 @@ Tách hai tầng, không làm một tầng, vì hai lý do: chữ số trên ả
 
 > **Điểm cốt lõi khi bảo vệ:** giá trị thật của tính năng không nằm ở chỗ "mô hình đọc được số", mà ở chỗ nó **biết khi nào mình không đọc được**. Một hệ thống đọc sai âm thầm rồi xuất hoá đơn sai còn tệ hơn nhập tay. Ngưỡng từ chối là thứ phải chọn bằng số liệu, không phải chọn bằng cảm tính — xem mục 7.
 
+**Đã làm — service nhận dạng và nối vào trang Chốt chỉ số** (thư mục `meter-reader/`, `MeterRecognitionService`, `POST manage/meter-readings/meters/{meter}/recognize`):
+
+- Service Python (FastAPI + `onnxruntime`, không cần torch / ultralytics khi chạy): `POST /read-meter` nhận ảnh, chạy hai model ONNX (`models/counter.onnx`, `models/digits.onnx`), trả `reading`, từng chữ số kèm độ tin cậy và box, `reject_reason`. Chưa có model thì trả 503 `model_not_ready`, không đoán. Service tự từ chối các lỗi hình học: không thấy ô số, nhiều ô số, chữ số lệch hàng, chữ số chồng nhau (ngưỡng khởi điểm ở `app/pipeline.py`, chỉnh theo tập đánh giá).
+- Laravel áp luật nghiệp vụ: số chữ số đọc được phải bằng `integer_digits + decimal_digits` của đồng hồ, mọi chữ số phải đạt `METER_READER_MIN_CONFIDENCE` (mặc định 0.6, chọn theo đường cong ngưỡng). Qua hết thì mới điền sẵn vào ô nhập, kèm **cảnh báo** (không chặn): nhỏ hơn kỳ trước, tiêu thụ 0 mà phòng có người ở, cao gấp đôi hoặc thấp dưới nửa so với 3-6 kỳ trước. Đồ án gốc ghi "chặn" khi tiêu thụ 0, hiện chỉ cảnh báo để không khoá nhầm phòng vắng chủ.
+- `meter_readings.suggested_reading` lưu số mô hình đọc, chỉ để đối chiếu với `reading`. Cột này do trình duyệt gửi lên, chỉ phục vụ thống kê sai sót, không tham gia tính tiền.
+- Bật bằng `METER_READER_URL` trong `.env` (để trống thì ẩn tính năng, nhập tay như cũ). Ảnh chụp xong tự gửi đi đọc, số điền sẵn và người dùng vẫn bấm Lưu. Ảnh để đọc chỉ nhận JPG / PNG / WEBP.
+- Chưa làm: `docker-compose` (chỉ có `meter-reader/Dockerfile`), gọi qua queue, đối chứng với API thương mại. Chưa có model huấn luyện nên chưa có số liệu độ chính xác.
+
 ### 4.4 Ràng buộc ở tầng dữ liệu
 
 Mô hình **không bao giờ ghi thẳng vào giá trị dùng để tính tiền**. Bảng chốt số có hai cột:
@@ -217,7 +226,7 @@ Không tự gán nhãn từ đầu — đã có dataset công khai có nhãn s�
 
 | Bộ | Loại | Số ảnh | Nhãn có sẵn | Dùng cho |
 |---|---|---|---|---|
-| **WMR (Hangzhou)** | Nước, bánh xe chữ | 50.000+ (2,62 GB) | mask vùng số, giá trị đọc 5–6 chữ số, **nhãn điều kiện khó** (mờ / loá / bị che) | Tầng 1 + đánh giá đầu-cuối |
+| **WMR (Giang Nam)** | Nước, bánh xe chữ | 50.000+ (2,62 GB) | mask vùng số, giá trị đọc 5–6 chữ số, **nhãn điều kiện khó** (mờ / loá / bị che) | Tầng 1 + đánh giá đầu-cuối |
 | **UFPR-AMR** | Điện | 2.000 | vùng ô số, giá trị, **vị trí từng chữ số**, chia sẵn train/val/test | Tầng 2 |
 | Water Meters (Yandex.Toloka) | Nước | 1.244 | mask + reading | Bổ sung tầng 1 |
 | Roboflow Universe (nhiều bộ) | Điện tử 7 đoạn | 121–1.943 mỗi bộ | bbox chữ số | Bổ sung, tải ngay |
@@ -229,7 +238,7 @@ Không tự gán nhãn từ đầu — đã có dataset công khai có nhãn s�
 - **Vẫn phải tự chụp 60–80 ảnh đồng hồ ở Việt Nam.** Không bộ công khai nào chụp ở VN. Cố tình đa dạng: đồng hồ cơ và điện tử, ngược sáng, chụp chéo, mặt kính bám bụi, chụp ban đêm. Đây là tập trả lời cho câu hỏi chắc chắn sẽ bị hỏi: "chạy trên đồng hồ Việt Nam thì sao".
 
 **Giấy phép — đọc kỹ và ghi vào chương 3 báo cáo:**
-- Phần lớn các bộ này là *academic / non-commercial*. Đồ án thì hợp lệ.
+- WMR là **CC0** (không giới hạn). UFPR-AMR và Yandex.Toloka là *academic / non-commercial*, đồ án thì hợp lệ. Nguồn, số liệu đã kiểm chứng và quy trình chạy: `docs/du-lieu-huan-luyen.md`.
 - **Đừng commit ảnh dataset vào repo.** Viết script tải, ghi rõ nguồn trong README.
 - Bộ Kaggle Yandex.Toloka là CC BY-NC-ND 4.0: được dùng và đánh giá, nhưng không phát hành lại bản đã chỉnh sửa.
 

@@ -2,14 +2,18 @@
 
 namespace App\Services\Manage;
 
+use App\Enums\Contract\ContractDocumentStatus;
 use App\Enums\Meter\MeterType;
 use App\Exceptions\BusinessException;
+use App\Models\Contract;
+use App\Models\Invoice;
 use App\Models\MeterReading;
 use App\Models\Room;
 use App\Models\RoomMeter;
 use App\Models\User;
 use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
+use App\Repositories\Interfaces\RoomMeterRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Services\BaseService;
 use Illuminate\Http\UploadedFile;
@@ -31,17 +35,29 @@ class MeterReadingService extends BaseService
     /** Từ ngày này trở xuống của tháng thì mặc định chốt kỳ tháng trước (chốt số thường làm vào đầu tháng sau). */
     const PREVIOUS_PERIOD_UNTIL_DAY = 10;
 
+    /** Số kỳ gần nhất dùng tính mức tiêu thụ trung bình để cảnh báo số bất thường ngay khi nhập. */
+    const AVERAGE_PERIODS = 3;
+
+    /** Lý do khóa một đồng hồ trong bảng chốt số. */
+    const LOCK_NEXT_PERIOD = 'next_period';
+
+    const LOCK_BILLED = 'billed';
+
     /**
      * @param MeterReading $model
      * @param MeterReadingRepositoryInterface $readingRepository
      * @param RoomRepositoryInterface $roomRepository
      * @param InvoiceRepositoryInterface $invoiceRepository
+     * @param RoomMeterRepositoryInterface $meterRepository
+     * @param InvoiceService $invoiceService
      */
     public function __construct(
         MeterReading $model,
         protected MeterReadingRepositoryInterface $readingRepository,
         protected RoomRepositoryInterface $roomRepository,
-        protected InvoiceRepositoryInterface $invoiceRepository
+        protected InvoiceRepositoryInterface $invoiceRepository,
+        protected RoomMeterRepositoryInterface $meterRepository,
+        protected InvoiceService $invoiceService
     ) {
         parent::__construct($model);
     }
@@ -59,10 +75,10 @@ class MeterReadingService extends BaseService
     }
 
     /**
-     * Bảng chốt số của kỳ: mỗi phòng một khối, mỗi đồng hồ kèm chỉ số kỳ trước và chỉ số đã chốt (nếu có).
+     * Bảng thu tiền của kỳ: mỗi phòng kèm hợp đồng, phiếu thu kỳ đó (nếu có) và các đồng hồ điện nước.
      *
      * @param string $period YYYY-MM
-     * @return array<int, array{room: Room, owner: string|null, meters: array<int, array>}>
+     * @return array<int, array{room: Room, contract: Contract|null, owner: string|null, hasApprovedDocument: bool, invoice: Invoice|null, meters: array<int, array>}>
      */
     public function getSheet(string $period): array
     {
@@ -70,26 +86,38 @@ class MeterReadingService extends BaseService
         $meterIds = $rooms->flatMap(fn (Room $room) => $room->meters->pluck('id'))->all();
         $readings = $this->readingRepository->getUpToPeriod($meterIds, $period);
         $latestPeriods = $this->readingRepository->getLatestPeriods($meterIds);
-        $billedRoomIds = $this->invoiceRepository->getBilledRoomIds($period);
+        $paidRoomIds = $this->invoiceRepository->getPaidRoomIds($period);
+        $invoicesByRoom = $this->invoiceRepository->getActiveByPeriodKeyedByRoom($period);
 
-        return $rooms->map(function (Room $room) use ($readings, $latestPeriods, $period, $billedRoomIds) {
+        return $rooms->map(function (Room $room) use ($readings, $latestPeriods, $period, $paidRoomIds, $invoicesByRoom) {
             $contract = $room->contracts->sortByDesc('start_date')->first();
+            $invoice = $invoicesByRoom->get($room->id);
+            $hasApprovedDocument = $contract?->document?->status === ContractDocumentStatus::Approved->value;
 
             return [
                 'room' => $room,
+                'contract' => $contract,
                 'owner' => $contract?->contractTenants->first()?->tenant?->full_name,
-                'meters' => $room->meters->map(function (RoomMeter $meter) use ($readings, $latestPeriods, $period, $billedRoomIds, $room) {
+                'hasApprovedDocument' => $hasApprovedDocument,
+                'invoice' => $invoice,
+                'meters' => $room->meters->map(function (RoomMeter $meter) use ($readings, $latestPeriods, $period, $paidRoomIds, $room) {
                     $history = $readings->get($meter->id, collect());
                     $current = $history->firstWhere('period', $period);
                     $previous = $history->first(fn (MeterReading $r) => $r->period < $period);
+
+                    $recent = $history->filter(fn (MeterReading $r) => $r->period < $period)->take(self::AVERAGE_PERIODS);
+                    $nextLocked = ($latestPeriods->get($meter->id) ?? $period) > $period;
+                    $paid = in_array($room->id, $paidRoomIds, true);
 
                     return [
                         'meter' => $meter,
                         'type' => MeterType::from($meter->type),
                         'previous' => $previous ? $previous->reading : (float) $meter->initial_reading,
+                        'average' => $recent->isEmpty() ? null : round($recent->avg('consumption'), 1),
                         'reading' => $current,
-                        // Đã có kỳ sau thì khóa để "chỉ số kỳ trước" của kỳ sau không lệch, đã chốt phiếu thu kỳ này cũng khóa.
-                        'locked' => ($latestPeriods->get($meter->id) ?? $period) > $period || in_array($room->id, $billedRoomIds, true)
+                        // Chỉ khóa khi đã sang kỳ sau hoặc phiếu thu kỳ này đã có thanh toán.
+                        'locked' => $nextLocked || $paid,
+                        'lock_reason' => $paid ? self::LOCK_BILLED : ($nextLocked ? self::LOCK_NEXT_PERIOD : null)
                     ];
                 })->all()
             ];
@@ -97,54 +125,72 @@ class MeterReadingService extends BaseService
     }
 
     /**
-     * Chốt số các đồng hồ của một phòng trong một kỳ, dòng bỏ trống thì bỏ qua.
+     * Chốt số nhiều đồng hồ của một kỳ trong một lần lưu. Lưu xong tự đồng bộ (tạo / tính lại) phiếu thu và QR cho các phòng đã chốt đủ.
      *
-     * @param Room $room
      * @param string $period YYYY-MM
-     * @param array<int|string, array{value?: mixed, image?: UploadedFile|null}> $entries Khóa là id đồng hồ
+     * @param array<int|string, array{value?: mixed, image?: UploadedFile|null, suggested?: mixed}> $entries Khóa là id đồng hồ
      * @param User $actor
-     * @return array{status: bool, message: string}
+     * @return array{status: bool, message: string, saved: int, errors: array<int, string>, readings: array<int, MeterReading>, invoices: array<int, Invoice>}
      */
-    public function recordForRoom(Room $room, string $period, array $entries, User $actor): array
+    public function recordForPeriod(string $period, array $entries, User $actor): array
     {
-        try {
-            DB::beginTransaction();
+        $saved = 0;
+        $errors = [];
+        $savedReadings = [];
+        $touchedRoomIds = [];
 
-            $meters = $room->meters()->get()->keyBy('id');
-            $saved = 0;
+        foreach ($entries as $meterId => $entry) {
+            $value = $entry['value'] ?? null;
+            if ($value === null || $value === '') {
+                continue;
+            }
 
-            foreach ($entries as $meterId => $entry) {
-                $value = $entry['value'] ?? null;
-                if ($value === null || $value === '') {
-                    continue;
-                }
+            $meter = $this->meterRepository->find((int) $meterId);
+            if (!$meter) {
+                continue;
+            }
 
-                $meter = $meters->get((int) $meterId);
-                if (!$meter) {
-                    throw new BusinessException('Đồng hồ không thuộc phòng này.', 'meter_not_in_room');
-                }
-
-                $this->saveReading($meter, $period, (string) $value, $entry['image'] ?? null, $actor);
+            try {
+                DB::beginTransaction();
+                $reading = $this->saveReading($meter, $period, (string) $value, $entry['image'] ?? null, $actor, $entry['suggested'] ?? null);
+                DB::commit();
                 $saved++;
+                $savedReadings[$meter->id] = $reading;
+                $touchedRoomIds[$meter->room_id] = true;
+            } catch (BusinessException $e) {
+                DB::rollBack();
+                $errors[$meter->id] = 'Phòng '.$meter->room->name.': '.$e->getMessage();
+            } catch (\Exception $e) {
+                DB::rollBack();
+                Log::error('Record meter reading error: '.$e->getMessage());
+                $errors[$meter->id] = 'Phòng '.$meter->room->name.': có lỗi xảy ra khi chốt chỉ số.';
             }
-
-            if ($saved === 0) {
-                throw new BusinessException('Chưa nhập chỉ số nào.', 'nothing_to_save');
-            }
-
-            DB::commit();
-
-            return ['status' => true, 'message' => "Đã chốt {$saved} chỉ số phòng {$room->name} kỳ ".$this->periodLabel($period).'.'];
-        } catch (BusinessException $e) {
-            DB::rollBack();
-
-            return ['status' => false, 'message' => $e->getMessage()];
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Record meter readings error: '.$e->getMessage());
-
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi chốt chỉ số.'];
         }
+
+        // Phòng đã chốt đủ điện nước (và có HĐ đã duyệt) sẽ tự tạo hoặc tự tính lại phiếu thu + mã QR
+        $syncedInvoices = [];
+        foreach (array_keys($touchedRoomIds) as $roomId) {
+            $invoice = $this->invoiceService->syncAfterReadings((int) $roomId, $period, $actor);
+            if ($invoice) {
+                $syncedInvoices[(int) $roomId] = $invoice;
+            }
+        }
+
+        $label = $this->periodLabel($period);
+        if ($saved === 0 && !$errors) {
+            return ['status' => false, 'message' => 'Chưa nhập chỉ số nào.', 'saved' => 0, 'errors' => [], 'readings' => [], 'invoices' => []];
+        }
+
+        $invoiceNote = count($syncedInvoices) > 0 ? ', đã cập nhật '.count($syncedInvoices).' phiếu thu' : '';
+
+        return [
+            'status' => $saved > 0,
+            'message' => $saved > 0 ? "Đã lưu {$saved} chỉ số kỳ {$label}{$invoiceNote}." : 'Không lưu được chỉ số nào.',
+            'saved' => $saved,
+            'errors' => $errors,
+            'readings' => $savedReadings,
+            'invoices' => $syncedInvoices
+        ];
     }
 
     /**
@@ -155,11 +201,12 @@ class MeterReadingService extends BaseService
      * @param string $value
      * @param UploadedFile|null $image
      * @param User $actor
+     * @param string|null $suggested Số mô hình đọc từ ảnh, chỉ lưu để đối chiếu, không ảnh hưởng `reading`
      * @return MeterReading
      *
      * @throws BusinessException
      */
-    public function saveReading(RoomMeter $meter, string $period, string $value, ?UploadedFile $image, User $actor): MeterReading
+    public function saveReading(RoomMeter $meter, string $period, string $value, ?UploadedFile $image, User $actor, ?string $suggested = null): MeterReading
     {
         $label = MeterType::from($meter->type)->label();
 
@@ -169,8 +216,8 @@ class MeterReadingService extends BaseService
         if ($period < $meter->installed_at->format(MeterReading::PERIOD_FORMAT)) {
             throw new BusinessException("Đồng hồ {$label} mới lắp từ ".$meter->installed_at->format('m/Y').', không chốt số cho kỳ trước đó.', 'before_installed');
         }
-        if ($this->invoiceRepository->existsBilledForRoom($meter->room_id, $period)) {
-            throw new BusinessException('Kỳ '.$this->periodLabel($period).' đã chốt phiếu thu, không sửa chỉ số nữa. Hủy phiếu thu trước nếu cần sửa.', 'period_billed');
+        if ($this->invoiceRepository->existsPaidForRoom($meter->room_id, $period)) {
+            throw new BusinessException('Phiếu thu kỳ '.$this->periodLabel($period).' đã có thanh toán, không sửa chỉ số nữa. Hủy biên lai trước nếu cần sửa.', 'period_billed');
         }
         if ($this->readingRepository->existsAfter($meter->id, $period)) {
             throw new BusinessException("Đồng hồ {$label} đã có chỉ số của kỳ sau, chỉ sửa được kỳ mới nhất.", 'not_latest_period');
@@ -192,6 +239,10 @@ class MeterReadingService extends BaseService
             'consumption' => $this->fromMilli($reading - $previous),
             'created_by' => $actor->id
         ];
+
+        if ($suggested !== null && $suggested !== '') {
+            $data['suggested_reading'] = $this->fromMilli($this->toMilli($suggested));
+        }
 
         $existing = $this->readingRepository->findByMeterPeriod($meter->id, $period);
 

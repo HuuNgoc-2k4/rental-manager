@@ -146,7 +146,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Lập phiếu thu nháp cho một hợp đồng trong kỳ.
+     * Lập và phát hành ngay phiếu thu (kèm QR) cho một hợp đồng trong kỳ.
      *
      * @param Contract $contract
      * @param string $period YYYY-MM
@@ -165,6 +165,7 @@ class InvoiceService extends BaseService
             }
 
             $built = $this->build($contract, $period);
+            $total = $this->sumItems($built['items']);
             $invoice = $this->invoiceRepository->create([
                 'contract_id' => $contract->id,
                 'room_id' => $contract->room_id,
@@ -172,8 +173,9 @@ class InvoiceService extends BaseService
                 'period_start' => $built['start'],
                 'period_end' => $built['end'],
                 'due_date' => $built['due_date'],
-                'status' => InvoiceStatus::Draft->value,
-                'total' => $this->sumItems($built['items']),
+                'status' => InvoiceStatus::Issued->value,
+                'issued_at' => now(),
+                'total' => $total,
                 'created_by' => $actor->id
             ]);
             $this->invoiceRepository->update($invoice, ['code' => $this->makeCode($invoice)]);
@@ -181,7 +183,7 @@ class InvoiceService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã lập phiếu thu nháp kỳ '.$this->periodLabel($period).'. Kiểm tra rồi chốt.', 'invoice' => $invoice];
+            return ['status' => true, 'message' => 'Đã lập phiếu thu kỳ '.$this->periodLabel($period).'.', 'invoice' => $invoice];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -195,7 +197,37 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Lập nháp hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ, hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
+     * Đồng bộ phiếu thu sau khi chốt hoặc sửa chỉ số điện nước của một phòng.
+     * Đủ điện nước + có hợp đồng đã duyệt -> tự tạo phiếu thu kèm QR (hoặc tự tính lại nếu chưa thu tiền).
+     *
+     * @param int $roomId
+     * @param string $period YYYY-MM
+     * @param User $actor
+     * @return Invoice|null
+     */
+    public function syncAfterReadings(int $roomId, string $period, User $actor): ?Invoice
+    {
+        $contract = $this->contractRepository->findForRoomInPeriod($roomId, $period);
+        if (!$contract || !$contract->document || $contract->document->status !== ContractDocumentStatus::Approved->value) {
+            return null;
+        }
+
+        $existing = $this->invoiceRepository->findActiveForPeriod($contract->id, $period);
+        if ($existing) {
+            if ($existing->paid_amount === 0) {
+                $this->recalculate($existing);
+            }
+
+            return $existing->fresh();
+        }
+
+        $result = $this->generate($contract, $period, $actor);
+
+        return $result['status'] ? ($result['invoice'] ?? null) : null;
+    }
+
+    /**
+     * Lập hàng loạt cho mọi hợp đồng chưa có phiếu thu trong kỳ, hợp đồng thiếu điều kiện được bỏ qua kèm lý do.
      *
      * @param string $period YYYY-MM
      * @param User $actor
@@ -218,13 +250,13 @@ class InvoiceService extends BaseService
 
         return [
             'status' => true,
-            'message' => "Đã lập {$created} phiếu thu nháp kỳ ".$this->periodLabel($period).($skipped ? ', bỏ qua '.count($skipped).' phòng (xem lý do bên dưới).' : '.'),
+            'message' => "Đã lập {$created} phiếu thu kỳ ".$this->periodLabel($period).($skipped ? ', bỏ qua '.count($skipped).' phòng (xem lý do bên dưới).' : '.'),
             'skipped' => array_slice($skipped, 0, self::MAX_SKIPPED_LISTED)
         ];
     }
 
     /**
-     * Tính lại các dòng hệ thống của bản nháp (sau khi sửa chỉ số / hợp đồng), dòng phát sinh thêm tay được giữ.
+     * Tính lại các dòng hệ thống của phiếu thu chưa thu tiền (sau khi sửa chỉ số / hợp đồng), dòng phát sinh thêm tay được giữ.
      *
      * @param Invoice $invoice
      * @return array{status: bool, message: string}
@@ -234,7 +266,7 @@ class InvoiceService extends BaseService
         try {
             DB::beginTransaction();
 
-            $invoice = $this->lockDraft($invoice);
+            $invoice = $this->lockEditable($invoice);
             $contract = $this->contractRepository->findForUpdate($invoice->contract_id);
             $built = $this->build($contract, $invoice->period);
 
@@ -263,7 +295,7 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Lưu chỉnh sửa bản nháp: hạn thu, ghi chú và toàn bộ dòng.
+     * Lưu chỉnh sửa phiếu thu chưa thu tiền: hạn thu, ghi chú và toàn bộ dòng.
      *
      * @param Invoice $invoice
      * @param array $data due_date, note, items[{type, description, detail, quantity, unit, unit_price}]
@@ -274,7 +306,7 @@ class InvoiceService extends BaseService
         try {
             DB::beginTransaction();
 
-            $invoice = $this->lockDraft($invoice);
+            $invoice = $this->lockEditable($invoice);
             $items = array_map(fn (array $item) => $this->makeItem(
                 $item['type'],
                 trim($item['description']),
@@ -298,7 +330,7 @@ class InvoiceService extends BaseService
 
             DB::commit();
 
-            return ['status' => true, 'message' => 'Đã lưu phiếu thu nháp.'];
+            return ['status' => true, 'message' => 'Đã lưu thay đổi phiếu thu.'];
         } catch (BusinessException $e) {
             DB::rollBack();
 
@@ -627,7 +659,25 @@ class InvoiceService extends BaseService
     }
 
     /**
-     * Khóa dòng phiếu thu và bảo đảm còn là bản nháp.
+     * Khóa dòng phiếu thu và bảo đảm còn sửa được (chưa hủy và chưa ghi nhận thanh toán nào).
+     *
+     * @param Invoice $invoice
+     * @return Invoice
+     *
+     * @throws BusinessException
+     */
+    private function lockEditable(Invoice $invoice): Invoice
+    {
+        $locked = $this->invoiceRepository->findForUpdate($invoice->id);
+        if (InvoiceStatus::isVoid($locked->status) || $locked->paid_amount > 0) {
+            throw new BusinessException('Phiếu thu đã thu tiền hoặc đã hủy, không sửa được.', 'invoice_locked');
+        }
+
+        return $locked;
+    }
+
+    /**
+     * Khóa dòng phiếu thu và bảo đảm còn là bản nháp (dùng cho thao tác chốt bản nháp cũ).
      *
      * @param Invoice $invoice
      * @return Invoice

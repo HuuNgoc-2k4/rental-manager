@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers\Manage;
 
+use App\Enums\Payment\PaymentMethod;
 use App\Exceptions\BusinessException;
 use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Manage\PaymentService;
 use App\Validators\Manage\PaymentValidator;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -24,11 +26,11 @@ class PaymentController extends Controller
     ) {}
 
     /**
-     * Lập biên lai cho phiếu thu.
+     * Xác nhận đã nhận tiền cho phiếu thu (mặc định thu đủ hôm nay nếu không nhập chi tiết).
      *
      * @param Request $request
      * @param Invoice $invoice
-     * @return RedirectResponse
+     * @return RedirectResponse|JsonResponse
      */
     public function store(Request $request, Invoice $invoice)
     {
@@ -37,13 +39,42 @@ class PaymentController extends Controller
         // 1. Validate dữ liệu
         $validator = $this->paymentValidator->storeValidator($data);
         if ($validator->fails()) {
+            if ($request->expectsJson()) {
+                return response()->json(['status' => false, 'message' => $validator->errors()->first()], 422);
+            }
+
             return back()->withErrors($validator)->withInput();
         }
 
-        // 2. Gọi Service xử lý
-        $result = $this->paymentService->record($invoice, $data, $request->user());
+        // 2. Điền mặc định cho thao tác xác nhận nhanh 1 chạm
+        $payload = [
+            'amount' => filled($data['amount'] ?? null) ? (int) $data['amount'] : $invoice->remaining(),
+            'method' => filled($data['method'] ?? null) ? $data['method'] : PaymentMethod::Transfer->value,
+            'paid_at' => filled($data['paid_at'] ?? null) ? $data['paid_at'] : now()->toDateString(),
+            'note' => $data['note'] ?? null
+        ];
 
-        // 3. Phản hồi
+        // 3. Gọi Service xử lý
+        $result = $this->paymentService->record($invoice, $payload, $request->user());
+
+        // 4. Phản hồi
+        if ($request->expectsJson()) {
+            $fresh = $invoice->fresh();
+
+            return response()->json([
+                'status' => $result['status'],
+                'message' => $result['message'],
+                'invoice' => [
+                    'id' => $fresh->id,
+                    'code' => $fresh->code,
+                    'status' => $fresh->status,
+                    'total' => $fresh->total,
+                    'paid_amount' => $fresh->paid_amount,
+                    'remaining' => $fresh->remaining()
+                ]
+            ]);
+        }
+
         return back()->with($result['status'] ? 'success' : 'error', $result['message']);
     }
 

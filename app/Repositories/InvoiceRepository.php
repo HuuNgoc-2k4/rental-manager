@@ -75,6 +75,23 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
+     * @param int $contractId
+     * @param int $limit
+     * @return Collection
+     */
+    public function getRecentWithItems(int $contractId, int $limit): Collection
+    {
+        return $this->newQuery()
+            ->with('items')
+            ->where('contract_id', $contractId)
+            ->where('status', '!=', InvoiceStatus::Void->value)
+            ->orderByDesc('period')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
      * @param string $period
      * @return array<int, int>
      */

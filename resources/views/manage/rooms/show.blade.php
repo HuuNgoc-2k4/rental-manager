@@ -17,6 +17,11 @@
         ['name' => 'Phòng trọ', 'url' => route('manage.rooms.index')],
         ['name' => 'Phòng '.$room->name, 'url' => '#']
     ];
+    $daysLeft = ($contract && $contract->end_date) ? (int) now()->startOfDay()->diffInDays($contract->end_date, false) : null;
+    $unpaidCount = $invoices->filter(fn ($invoice) => $invoice->remaining() > 0)->count();
+    $pendingMembers = $links->filter(fn ($link) => !\App\Enums\Contract\MemberApproval::isApproved($link->approval_status))->count();
+    $lastPeriod = now()->subMonthNoOverflow()->format('Y-m');
+    $furnitureItems = collect($room->furniture ?? []);
     $menuItem = 'flex w-full items-center gap-3 min-h-[44px] px-4 text-sm font-medium text-left hover:bg-slate-50';
 @endphp
 
@@ -24,85 +29,223 @@
 @section('subtitle', $room->property->name.' · '.$room->property->address)
 
 @section('content')
-    {{-- Tóm tắt phòng + việc chính theo trạng thái --}}
-    <div class="card p-4 sm:p-5 mb-4">
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-4">
-            <div>
-                <p class="section-label">Trạng thái</p>
-                @if($status)<span class="badge mt-1 {{ $status->color() }}">{{ $status->label() }}</span>@endif
+    {{-- Đầu trang: trạng thái và việc chính theo trạng thái --}}
+    <div class="card p-4 sm:p-5 mb-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+            <div class="flex items-center gap-2 flex-wrap min-w-0 sm:flex-1">
+                @if($status)<span class="badge {{ $status->color() }}">{{ $status->label() }}</span>@endif
+                @if($documentStatus)<span class="badge {{ $documentStatus->color() }}">Hợp đồng {{ mb_strtolower($documentStatus->label()) }}</span>@endif
+                <span class="text-sm text-slate-500 break-words min-w-0">{{ implode(' · ', array_filter([$room->room_type, $room->area ? str_replace('.', ',', (string) (float) $room->area).' m²' : null])) }}</span>
             </div>
-            <div class="min-w-0">
-                <p class="section-label">Chủ hộ</p>
-                <p class="text-sm font-bold text-slate-900 break-words mt-1">{{ $owner?->full_name ?? 'Chưa có' }}</p>
-                @if($contract)<p class="text-xs text-slate-500">{{ $residentCount }} người ở, từ {{ $contract->start_date->format('d/m/Y') }}</p>@endif
-            </div>
-            <div>
-                <p class="section-label">Giá thuê</p>
-                <p class="text-sm font-bold text-slate-900 tabular-nums mt-1">{{ $rentAmount }}<span class="text-xs font-medium text-slate-500">/tháng</span></p>
-            </div>
-            @if($contract)
-                <div>
-                    <p class="section-label">Công nợ</p>
-                    @if($debt > 0)
-                        <p class="text-sm font-bold tabular-nums mt-1 {{ $overdueDays > 0 ? 'text-rose-600' : 'text-amber-600' }}">{{ number_format($debt, 0, ',', '.') }} đ</p>
-                        @if($overdueDays > 0)<p class="text-xs text-rose-600">Quá hạn {{ $overdueDays }} ngày</p>@endif
+            <div class="flex flex-wrap items-center gap-2">
+                @if($contract)
+                    @if(!$document)
+                        <button type="button" onclick="window.generateDocument()" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Lập hợp đồng</button>
                     @else
-                        <p class="text-sm font-bold text-emerald-600 mt-1">Không nợ</p>
+                        <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-text" class="w-4 h-4"></i> Xem hợp đồng</a>
                     @endif
-                </div>
-            @endif
-        </div>
-
-        <div class="flex flex-wrap gap-2 mt-4 pt-4 border-t border-slate-100">
-            @if($contract)
-                @if(!$document)
-                    <button type="button" onclick="window.generateDocument()" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Lập hợp đồng</button>
-                @else
-                    <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-text" class="w-4 h-4"></i> Xem hợp đồng</a>
+                    <a href="#invoices" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="receipt-text" class="w-4 h-4"></i> Phiếu thu</a>
+                @elseif($isVacant)
+                    <button type="button" onclick="window.openOverlay('rent-modal')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="key-square" class="w-4 h-4"></i> Cho thuê phòng</button>
+                @elseif($isMaintenance)
+                    <button type="button" onclick="window.setRoomStatus('vacant')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="door-open" class="w-4 h-4"></i> Đánh dấu phòng trống</button>
                 @endif
-                <a href="#invoices" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="receipt-text" class="w-4 h-4"></i> Phiếu thu</a>
-            @elseif($isVacant)
-                <button type="button" onclick="window.openOverlay('rent-modal')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="key-square" class="w-4 h-4"></i> Cho thuê phòng</button>
-            @elseif($isMaintenance)
-                <button type="button" onclick="window.setRoomStatus('vacant')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="door-open" class="w-4 h-4"></i> Đánh dấu phòng trống</button>
-            @endif
 
-            <details id="room-actions" class="relative ml-auto">
-                <summary class="btn btn-outline cursor-pointer list-none [&::-webkit-details-marker]:hidden"><i data-lucide="ellipsis" class="w-4 h-4"></i> Thao tác</summary>
-                <div class="absolute right-0 top-full mt-1 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-30">
-                    @if($contract)
-                        <button type="button" onclick="window.openOverlay('member-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i> Thêm người ở cùng</button>
-                        @if($contract->end_date)
-                            <button type="button" onclick="window.openOverlay('extend-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="calendar-plus" class="w-4 h-4 text-slate-400"></i> Gia hạn hợp đồng</button>
+                <details id="room-actions" class="relative ml-auto">
+                    <summary class="btn btn-outline cursor-pointer list-none [&::-webkit-details-marker]:hidden"><i data-lucide="ellipsis" class="w-4 h-4"></i> Thao tác</summary>
+                    <div class="absolute right-0 top-full mt-1 w-64 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-30">
+                        @if($contract)
+                            <button type="button" onclick="window.openOverlay('member-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="user-plus" class="w-4 h-4 text-slate-400"></i> Thêm người ở cùng</button>
+                            @if($contract->end_date)
+                                <button type="button" onclick="window.openOverlay('extend-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="calendar-plus" class="w-4 h-4 text-slate-400"></i> Gia hạn hợp đồng</button>
+                            @endif
+                            <button type="button" onclick="window.openOverlay('transfer-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="arrow-right-left" class="w-4 h-4 text-slate-400"></i> Đổi phòng</button>
+                            <button type="button" onclick="window.checkoutRoom()" class="{{ $menuItem }} text-amber-700"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
+                            <div class="my-1 border-t border-slate-100"></div>
                         @endif
-                        <button type="button" onclick="window.openOverlay('transfer-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="arrow-right-left" class="w-4 h-4 text-slate-400"></i> Đổi phòng</button>
-                        <button type="button" onclick="window.checkoutRoom()" class="{{ $menuItem }} text-amber-700"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
-                        <div class="my-1 border-t border-slate-100"></div>
-                    @endif
-                    <button type="button" onclick="window.openOverlay('room-edit-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="pencil" class="w-4 h-4 text-slate-400"></i> Sửa phòng</button>
-                    <button type="button" onclick="window.openOverlay('furniture-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="armchair" class="w-4 h-4 text-slate-400"></i> Sửa nội thất</button>
-                    @if(!$contract && !$isMaintenance)
-                        <button type="button" onclick="window.setRoomStatus('maintenance')" class="{{ $menuItem }} text-slate-700"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i> Đánh dấu đang sửa</button>
-                    @endif
-                    <button type="button" onclick="window.deleteRoom()" class="{{ $menuItem }} text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa phòng</button>
-                </div>
-            </details>
+                        <button type="button" onclick="window.openOverlay('room-edit-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="pencil" class="w-4 h-4 text-slate-400"></i> Sửa phòng</button>
+                        <button type="button" onclick="window.openOverlay('furniture-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="armchair" class="w-4 h-4 text-slate-400"></i> Sửa nội thất</button>
+                        @if(!$contract && !$isMaintenance)
+                            <button type="button" onclick="window.setRoomStatus('maintenance')" class="{{ $menuItem }} text-slate-700"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i> Đánh dấu đang sửa</button>
+                        @endif
+                        <button type="button" onclick="window.deleteRoom()" class="{{ $menuItem }} text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa phòng</button>
+                    </div>
+                </details>
+            </div>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div class="lg:col-span-2 space-y-4 min-w-0">
+    {{-- Số liệu chính --}}
+    <div class="grid grid-cols-2 xl:grid-cols-4 gap-2 mb-3">
+        @if($contract)
+            @include('manage.rooms.partials.stat-tile', [
+                'icon' => 'wallet',
+                'label' => 'Công nợ',
+                'value' => $debt > 0 ? number_format($debt, 0, ',', '.').' đ' : 'Không nợ',
+                'sub' => $debt > 0 ? ($overdueDays > 0 ? 'Quá hạn '.$overdueDays.' ngày' : $unpaidCount.' phiếu chưa thu') : 'Đã thu đủ',
+                'tone' => $debt > 0 ? ($overdueDays > 0 ? 'rose' : 'amber') : 'emerald',
+                'href' => '#invoices'
+            ])
+            @include('manage.rooms.partials.stat-tile', [
+                'icon' => 'banknote',
+                'label' => 'Giá thuê',
+                'value' => $rentAmount.'/tháng',
+                'sub' => $document ? 'Cọc '.number_format((int) $document->deposit, 0, ',', '.').'đ' : null
+            ])
+            @include('manage.rooms.partials.stat-tile', [
+                'icon' => 'users',
+                'label' => 'Người ở',
+                'value' => $residentCount.' người',
+                'sub' => $owner ? 'Chủ hộ '.$owner->full_name : null
+            ])
+            @include('manage.rooms.partials.stat-tile', [
+                'icon' => 'calendar-clock',
+                'label' => 'Hết hạn hợp đồng',
+                'value' => $contract->end_date?->format('d/m/Y') ?? 'Không thời hạn',
+                'sub' => $daysLeft === null ? 'Từ '.$contract->start_date->format('d/m/Y') : ($daysLeft < 0 ? 'Đã quá hạn '.abs($daysLeft).' ngày' : 'Còn '.$daysLeft.' ngày'),
+                'tone' => $daysLeft !== null && $daysLeft <= 30 ? ($daysLeft < 0 ? 'rose' : 'amber') : 'slate'
+            ])
+        @else
+            @include('manage.rooms.partials.stat-tile', ['icon' => 'banknote', 'label' => 'Giá niêm yết', 'value' => $rentAmount.'/tháng'])
+            @include('manage.rooms.partials.stat-tile', ['icon' => 'ruler', 'label' => 'Diện tích', 'value' => $room->area ? str_replace('.', ',', (string) (float) $room->area).' m²' : 'Chưa có'])
+            @include('manage.rooms.partials.stat-tile', ['icon' => 'door-closed', 'label' => 'Loại phòng', 'value' => $room->room_type ?: 'Chưa có'])
+            @include('manage.rooms.partials.stat-tile', [
+                'icon' => 'armchair',
+                'label' => 'Nội thất',
+                'value' => $furnitureItems->isNotEmpty() ? $furnitureItems->count().' món' : 'Chưa khai báo',
+                'sub' => $furnitureItems->where('condition', 'broken')->count() ? $furnitureItems->where('condition', 'broken')->count().' món hỏng' : null,
+                'tone' => $furnitureItems->where('condition', 'broken')->count() ? 'rose' : 'slate'
+            ])
+        @endif
+    </div>
+
+    {{-- Cần xử lý --}}
+    @php
+        $alerts = [];
+        if ($contract) {
+            if (!$document) {
+                $alerts[] = ['amber', 'Chưa lập hợp đồng cho phòng này.', 'Lập hợp đồng', 'button', 'window.generateDocument()'];
+            } elseif ($documentStatus === \App\Enums\Contract\ContractDocumentStatus::Rejected) {
+                $alerts[] = ['rose', 'Chủ hộ yêu cầu sửa hợp đồng.', 'Sửa hợp đồng', 'link', route('manage.contracts.documents.show', $document)];
+            } elseif (!$document->isApproved()) {
+                $alerts[] = ['amber', 'Hợp đồng chưa được chủ hộ duyệt.', 'Xem hợp đồng', 'link', route('manage.contracts.documents.show', $document)];
+            }
+            if ($pendingMembers > 0) {
+                $alerts[] = ['amber', $pendingMembers.' người ở cùng đang chờ duyệt.', 'Duyệt', 'link', route('manage.tenants.index').'#approvals'];
+            }
+            if ($daysLeft !== null && $daysLeft <= 30) {
+                $alerts[] = [$daysLeft < 0 ? 'rose' : 'amber', $daysLeft < 0 ? 'Hợp đồng đã hết hạn '.abs($daysLeft).' ngày.' : 'Hợp đồng hết hạn sau '.$daysLeft.' ngày.', 'Gia hạn', 'button', "window.openOverlay('extend-modal')"];
+            }
+            if ($document?->isApproved() && $contract->start_date->lt(now()->startOfMonth()) && !$invoices->contains('period', $lastPeriod)) {
+                $alerts[] = ['slate', 'Chưa lập phiếu thu kỳ '.\App\Models\MeterReading::periodStart($lastPeriod)->format('m/Y').'.', 'Lập phiếu thu', 'link', '#invoices'];
+            }
+        }
+        $alertTone = [
+            'rose' => 'border-rose-200 bg-rose-50 text-rose-800',
+            'amber' => 'border-amber-200 bg-amber-50 text-amber-800',
+            'slate' => 'border-slate-200 bg-slate-50 text-slate-700'
+        ];
+    @endphp
+    @if($alerts)
+        <div class="space-y-2 mb-3">
+            @foreach($alerts as [$tone, $message, $label, $kind, $target])
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-3 py-2 text-sm {{ $alertTone[$tone] }}">
+                    <i data-lucide="{{ $tone === 'slate' ? 'info' : 'triangle-alert' }}" class="w-4 h-4 shrink-0"></i>
+                    <span class="flex-1 min-w-0 break-words font-medium">{{ $message }}</span>
+                    @if($kind === 'link')
+                        <a href="{{ $target }}" class="font-bold underline underline-offset-2 whitespace-nowrap">{{ $label }}</a>
+                    @else
+                        <button type="button" onclick="{{ $target }}" class="font-bold underline underline-offset-2 whitespace-nowrap">{{ $label }}</button>
+                    @endif
+                </div>
+            @endforeach
+        </div>
+    @endif
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 items-start">
+        <div class="xl:col-span-2 space-y-4 min-w-0">
             @if($contract)
-                {{-- Hợp đồng và người ở --}}
+                @include('manage.rooms.partials.trend-card', ['trend' => $trend])
+                @include('manage.rooms.partials.invoice-card', ['contract' => $contract, 'invoices' => $invoices])
+            @elseif($room->lastEndedContract && !$room->lastEndedContract->settlement)
+                <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div class="min-w-0 flex-1">
+                        <p class="font-bold text-slate-900">Hợp đồng gần nhất chưa tất toán</p>
+                        <p class="text-sm text-slate-500 break-words">Trả phòng {{ $room->lastEndedContract->ended_at?->format('d/m/Y') }}. Thu nợ và trả cọc ở bước tất toán.</p>
+                    </div>
+                    <a href="{{ route('manage.contracts.settlement.show', $room->lastEndedContract) }}" class="btn btn-primary"><i data-lucide="badge-check" class="w-4 h-4"></i> Tất toán</a>
+                </div>
+            @else
+                <div class="card">@include('partials.empty-state', ['icon' => $isMaintenance ? 'wrench' : 'door-open', 'title' => $isMaintenance ? 'Phòng đang sửa' : 'Phòng đang trống'])</div>
+            @endif
+
+            @include('manage.rooms.partials.meter-card', ['room' => $room, 'trend' => $trend])
+        </div>
+
+        <div class="space-y-4 min-w-0">
+            @if($contract)
+                {{-- Người ở --}}
+                <div class="card p-4 sm:p-5">
+                    <div class="flex items-center justify-between gap-3">
+                        <h2 class="font-bold text-slate-900">Người ở <span class="text-sm font-medium text-slate-500">{{ $links->count() }}</span></h2>
+                        <button type="button" onclick="window.openOverlay('member-modal')" class="btn btn-secondary px-3"><i data-lucide="user-plus" class="w-4 h-4"></i> Thêm</button>
+                    </div>
+                    <div class="divide-y divide-slate-100 mt-2">
+                        @foreach($links as $link)
+                            @php
+                                $tenant = $link->tenant;
+                                $approval = \App\Enums\Contract\MemberApproval::tryFrom($link->approval_status);
+                                $isApproved = \App\Enums\Contract\MemberApproval::isApproved($link->approval_status);
+                                $infoStatus = \App\Enums\Tenant\TenantInfoStatus::tryFrom($tenant->info_status);
+                                $personal = array_filter([
+                                    $tenant->phone ?: 'Chưa có SĐT',
+                                    $tenant->date_of_birth?->format('d/m/Y'),
+                                    $tenant->maskedIdNumber(),
+                                    $tenant->permanent_address
+                                ]);
+                            @endphp
+                            <div class="py-3 space-y-2">
+                                <div class="flex items-start gap-3 min-w-0">
+                                    @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-9 h-9 text-xs'])
+                                    <div class="min-w-0">
+                                        <p class="text-sm font-semibold text-slate-900 break-words">
+                                            {{ $tenant->full_name }}
+                                            <span class="text-xs font-medium text-slate-500">{{ $link->is_primary ? 'Chủ hộ' : 'Thành viên' }}</span>
+                                        </p>
+                                        <p class="text-xs text-slate-500 break-words">{{ implode(' · ', $personal) }}</p>
+                                        @if(($approval && !$isApproved) || $infoStatus || $tenant->user_id)
+                                            <div class="flex flex-wrap gap-1.5 mt-1.5">
+                                                @if($approval && !$isApproved)<span class="badge {{ $approval->color() }}">{{ $approval->label() }}</span>@endif
+                                                @if($infoStatus)<span class="badge {{ $infoStatus->color() }}">{{ $infoStatus->label() }}</span>@endif
+                                                @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                                <div class="flex gap-2 pl-12">
+                                    @if($isApproved && !$tenant->user_id && $tenant->phone)
+                                        <button type="button" onclick="window.issueAccount({{ $tenant->id }}, @js($tenant->full_name))" class="btn btn-soft px-3"><i data-lucide="key-round" class="w-4 h-4"></i> Cấp TK</button>
+                                    @endif
+                                    @if(!$link->is_primary)
+                                        <button type="button" onclick="window.leaveRoom({{ $link->id }})" class="btn btn-secondary px-3"><i data-lucide="log-out" class="w-4 h-4"></i> Rời đi</button>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                {{-- Hợp đồng --}}
                 <div class="card p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between gap-3">
-                        <h2 class="font-bold text-slate-900">Hợp đồng và người ở</h2>
+                        <h2 class="font-bold text-slate-900">Hợp đồng</h2>
                         @if($documentStatus)<span class="badge {{ $documentStatus->color() }}">{{ $documentStatus->label() }}</span>@endif
                     </div>
 
-                    <dl class="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-3 text-sm">
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                         @if($document)
                             <div class="min-w-0"><dt class="text-xs text-slate-500">Số hợp đồng</dt><dd class="font-semibold text-slate-900 break-words">{{ $document->code }}</dd></div>
+                            <div><dt class="text-xs text-slate-500">Hạn đóng tiền</dt><dd class="font-semibold text-slate-900">Ngày {{ $document->payment_day }} hằng tháng</dd></div>
                         @endif
                         <div><dt class="text-xs text-slate-500">Bắt đầu</dt><dd class="font-semibold text-slate-900">{{ $contract->start_date->format('d/m/Y') }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Hết hạn</dt><dd class="font-semibold text-slate-900">{{ $contract->end_date?->format('d/m/Y') ?? 'Không thời hạn' }}</dd></div>
@@ -121,103 +264,18 @@
                     @if($document)
                         <div class="flex flex-wrap gap-2">
                             @if($document->isApproved())
-                                <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
-                                <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
+                                <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-outline flex-1"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
+                                <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline flex-1"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
                             @else
-                                <a href="{{ route('manage.contracts.documents.edit', $document) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa hợp đồng</a>
+                                <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-outline flex-1"><i data-lucide="pencil" class="w-4 h-4"></i> Xem và sửa</a>
                             @endif
                         </div>
                     @endif
-
-                    <div class="divide-y divide-slate-100 border-t border-slate-100">
-                        @foreach($links as $link)
-                            @php
-                                $tenant = $link->tenant;
-                                $approval = \App\Enums\Contract\MemberApproval::tryFrom($link->approval_status);
-                                $isApproved = \App\Enums\Contract\MemberApproval::isApproved($link->approval_status);
-                                $infoStatus = \App\Enums\Tenant\TenantInfoStatus::tryFrom($tenant->info_status);
-                                $personal = array_filter([
-                                    $tenant->phone ?: 'Chưa có SĐT',
-                                    $tenant->date_of_birth?->format('d/m/Y'),
-                                    $tenant->maskedIdNumber(),
-                                    $tenant->permanent_address
-                                ]);
-                            @endphp
-                            <div class="flex flex-col sm:flex-row sm:items-center gap-3 py-3">
-                                <div class="flex items-start gap-3 min-w-0 flex-1">
-                                    @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-9 h-9 text-xs'])
-                                    <div class="min-w-0">
-                                        <p class="text-sm font-semibold text-slate-900 break-words">
-                                            {{ $tenant->full_name }}
-                                            <span class="text-xs font-medium text-slate-500">{{ $link->is_primary ? 'Chủ hộ' : 'Thành viên' }}</span>
-                                        </p>
-                                        <p class="text-xs text-slate-500 break-words">{{ implode(' · ', $personal) }}</p>
-                                        @if(($approval && !$isApproved) || $infoStatus || $tenant->user_id)
-                                            <div class="flex flex-wrap gap-1.5 mt-1.5">
-                                                @if($approval && !$isApproved)<span class="badge {{ $approval->color() }}">{{ $approval->label() }}</span>@endif
-                                                @if($infoStatus)<span class="badge {{ $infoStatus->color() }}">{{ $infoStatus->label() }}</span>@endif
-                                                @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
-                                            </div>
-                                        @endif
-                                    </div>
-                                </div>
-                                <div class="flex gap-2 shrink-0">
-                                    @if($isApproved && !$tenant->user_id && $tenant->phone)
-                                        <button type="button" onclick="window.issueAccount({{ $tenant->id }}, @js($tenant->full_name))" class="btn btn-soft flex-1 sm:flex-none px-3"><i data-lucide="key-round" class="w-4 h-4"></i> Cấp TK</button>
-                                    @endif
-                                    @if(!$link->is_primary)
-                                        <button type="button" onclick="window.leaveRoom({{ $link->id }})" class="btn btn-secondary flex-1 sm:flex-none px-3"><i data-lucide="log-out" class="w-4 h-4"></i> Rời đi</button>
-                                    @endif
-                                </div>
-                            </div>
-                        @endforeach
-                    </div>
                 </div>
-
-                @include('manage.rooms.partials.invoice-card', ['contract' => $contract, 'invoices' => $invoices])
-            @elseif($room->lastEndedContract && !$room->lastEndedContract->settlement)
-                <div class="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-3">
-                    <div class="min-w-0 flex-1">
-                        <p class="font-bold text-slate-900">Hợp đồng gần nhất chưa tất toán</p>
-                        <p class="text-sm text-slate-500 break-words">Trả phòng {{ $room->lastEndedContract->ended_at?->format('d/m/Y') }}. Thu nợ và trả cọc ở bước tất toán.</p>
-                    </div>
-                    <a href="{{ route('manage.contracts.settlement.show', $room->lastEndedContract) }}" class="btn btn-primary"><i data-lucide="badge-check" class="w-4 h-4"></i> Tất toán</a>
-                </div>
-            @else
-                <div class="card">@include('partials.empty-state', ['icon' => $isMaintenance ? 'wrench' : 'door-open', 'title' => $isMaintenance ? 'Phòng đang sửa' : 'Phòng đang trống'])</div>
             @endif
-        </div>
 
-        {{-- Việc ít dùng: thu gọn --}}
-        <div class="space-y-4 min-w-0">
-            <details class="card group">
-                <summary class="flex items-center gap-2 min-h-[52px] px-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                    <span class="flex-1 font-bold text-slate-900">Đồng hồ điện nước</span>
-                    <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
-                </summary>
-                <div class="px-4 pb-4 space-y-3 border-t border-slate-100 pt-3">
-                    @foreach($room->currentMeters as $meter)
-                        @php $meterLabel = \App\Enums\Meter\MeterType::tryFrom($meter->type)?->label(); @endphp
-                        <div class="flex items-center gap-3">
-                            <div class="min-w-0 flex-1">
-                                <p class="text-sm font-semibold text-slate-900">{{ $meterLabel }}</p>
-                                <p class="text-xs text-slate-500 break-words">
-                                    @if($meter->latestReading)
-                                        Kỳ {{ \App\Models\MeterReading::periodStart($meter->latestReading->period)->format('m/Y') }}: <b class="text-slate-700">{{ $meter->latestReading->reading }}</b>
-                                    @else
-                                        Chỉ số đầu <b class="text-slate-700">{{ (float) $meter->initial_reading }}</b>, chưa chốt kỳ nào
-                                    @endif
-                                </p>
-                            </div>
-                            <button type="button" onclick="window.openMeterModal(@js($meter->type), @js($meterLabel), {{ $meter->integer_digits }}, {{ $meter->decimal_digits }}, {{ (float) ($meter->latestReading?->reading ?? $meter->initial_reading) }})"
-                                    class="btn btn-secondary px-3" aria-label="Thay đồng hồ"><i data-lucide="refresh-cw" class="w-4 h-4"></i> Thay</button>
-                        </div>
-                    @endforeach
-                    <a href="{{ route('manage.meter-readings.index') }}#room-{{ $room->id }}" class="btn btn-soft w-full"><i data-lucide="clipboard-pen-line" class="w-4 h-4"></i> Chốt chỉ số</a>
-                </div>
-            </details>
-
-            <details class="card group">
+            {{-- Thông tin phòng và nội thất: phòng trống mở sẵn, phòng đang thuê thu gọn --}}
+            <details class="card group" @if(!$contract) open @endif>
                 <summary class="flex items-center gap-2 min-h-[52px] px-4 cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                     <span class="flex-1 font-bold text-slate-900">Thông tin phòng và nội thất</span>
                     <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180"></i>
@@ -351,7 +409,7 @@
                         </div>
                     </div>
                     <label class="flex items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm text-slate-600 cursor-pointer">
-                        <input type="checkbox" name="issue_account" value="1" checked class="mt-0.5 w-5 h-5 rounded accent-indigo-600 shrink-0">
+                        <input type="checkbox" name="issue_account" value="1" checked class="form-check mt-0.5">
                         <span class="break-words min-w-0">
                             <span class="block font-bold text-slate-800">Cấp tài khoản cho chủ hộ</span>
                             Cần số điện thoại. Mật khẩu tạm chỉ hiện một lần.
@@ -526,7 +584,9 @@
 
     window.addFurnitureRow = function () {
         const html = document.getElementById('furniture-row-template').innerHTML.replaceAll('__INDEX__', nextFurnitureIndex++);
-        document.getElementById('furniture-rows').insertAdjacentHTML('beforeend', html);
+        const rows = document.getElementById('furniture-rows');
+        rows.insertAdjacentHTML('beforeend', html);
+        window.enhanceSelects(rows.lastElementChild);
         document.getElementById('furniture-empty').classList.add('hidden');
         if (typeof lucide !== 'undefined') lucide.createIcons();
     };

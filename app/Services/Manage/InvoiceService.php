@@ -36,6 +36,9 @@ class InvoiceService extends BaseService
     /** Đơn vị phí tính theo đầu người, các đơn vị khác tính 1 đơn vị (xe, phòng...) và admin chỉnh số lượng ở bản nháp. */
     const PER_PERSON_UNIT_KEYWORD = 'người';
 
+    /** Số kỳ hiển thị trên biểu đồ chi phí của chi tiết phòng. */
+    const TREND_PERIODS = 6;
+
     /** Số phòng bị bỏ qua tối đa liệt kê trong thông báo khi lập hàng loạt. */
     const MAX_SKIPPED_LISTED = 30;
 
@@ -102,6 +105,44 @@ class InvoiceService extends BaseService
     public function getForContract(int $contractId): Collection
     {
         return $this->invoiceRepository->getForContract($contractId);
+    }
+
+    /**
+     * Chi phí và tiêu thụ điện nước các kỳ gần nhất của hợp đồng, kỳ cũ nhất trước (để vẽ biểu đồ).
+     * Một kỳ có nhiều phiếu thu thì cộng gộp.
+     *
+     * @param int $contractId
+     * @return array<int, array{period: string, label: string, rent: int, electric: int, water: int, other: int, total: int, remaining: int, electricQty: float, waterQty: float}>
+     */
+    public function getTrend(int $contractId): array
+    {
+        $periods = [];
+        foreach ($this->invoiceRepository->getRecentWithItems($contractId, self::TREND_PERIODS)->reverse() as $invoice) {
+            $row = $periods[$invoice->period] ?? [
+                'period' => $invoice->period,
+                'label' => $invoice->periodLabel(),
+                'rent' => 0, 'electric' => 0, 'water' => 0, 'other' => 0,
+                'total' => 0, 'remaining' => 0, 'electricQty' => 0.0, 'waterQty' => 0.0
+            ];
+            foreach ($invoice->items as $item) {
+                if ($item->type === InvoiceItemType::Rent->value) {
+                    $row['rent'] += $item->amount;
+                } elseif ($item->type === InvoiceItemType::Electric->value) {
+                    $row['electric'] += $item->amount;
+                    $row['electricQty'] += $item->quantity;
+                } elseif ($item->type === InvoiceItemType::Water->value) {
+                    $row['water'] += $item->amount;
+                    $row['waterQty'] += $item->quantity;
+                } else {
+                    $row['other'] += $item->amount;
+                }
+            }
+            $row['total'] += $invoice->total;
+            $row['remaining'] += $invoice->remaining();
+            $periods[$invoice->period] = $row;
+        }
+
+        return array_slice(array_values($periods), -self::TREND_PERIODS);
     }
 
     /**

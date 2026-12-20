@@ -77,8 +77,9 @@ class RoomController extends Controller
         $transferTargets = $room->activeContract ? $this->roomService->getTransferTargets($room) : collect();
 
         $invoices = $room->activeContract ? $this->invoiceService->getForContract($room->activeContract->id) : collect();
+        $trend = $room->activeContract ? $this->invoiceService->getTrend($room->activeContract->id) : [];
 
-        return view('manage.rooms.show', compact('room', 'availableTenants', 'invoices', 'transferTargets'));
+        return view('manage.rooms.show', compact('room', 'availableTenants', 'invoices', 'transferTargets', 'trend'));
     }
 
     /**

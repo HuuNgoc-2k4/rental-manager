@@ -43,6 +43,15 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getForContract(int $contractId): Collection;
 
     /**
+     * Các phiếu thu gần nhất của một hợp đồng kèm dòng chi tiết (không gồm đã hủy), kỳ mới nhất trước.
+     *
+     * @param int $contractId
+     * @param int $limit
+     * @return Collection
+     */
+    public function getRecentWithItems(int $contractId, int $limit): Collection;
+
+    /**
      * Id các phòng đã có phiếu thu chốt trong kỳ (khóa chỉ số của kỳ đó).
      *
      * @param string $period YYYY-MM

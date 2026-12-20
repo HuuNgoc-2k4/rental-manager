@@ -29,6 +29,15 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
+     * @param string $code
+     * @return Invoice|null
+     */
+    public function findByCode(string $code): ?Invoice
+    {
+        return $this->newQuery()->where('code', $code)->first();
+    }
+
+    /**
      * @param int $contractId
      * @param string $period
      * @return Invoice|null

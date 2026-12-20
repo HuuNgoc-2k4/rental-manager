@@ -16,6 +16,14 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function findForUpdate(int $id): Invoice;
 
     /**
+     * Tìm phiếu thu theo mã (vd: HD202611-0001) để đối soát giao dịch ngân hàng.
+     *
+     * @param string $code
+     * @return Invoice|null
+     */
+    public function findByCode(string $code): ?Invoice;
+
+    /**
      * Phiếu thu còn hiệu lực (không phải đã hủy) của hợp đồng trong kỳ.
      *
      * @param int $contractId

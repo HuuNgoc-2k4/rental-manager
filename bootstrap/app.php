@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/login');
+        $middleware->validateCsrfTokens(except: ['webhooks/sepay']);
         $middleware->alias([
             'check.status' => CheckUserStatus::class,
             'password.changed' => EnsurePasswordChanged::class,

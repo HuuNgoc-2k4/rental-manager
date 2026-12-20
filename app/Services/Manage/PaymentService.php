@@ -71,19 +71,20 @@ class PaymentService extends BaseService
     }
 
     /**
-     * Ghi biên lai trên phiếu thu ĐÃ KHÓA dòng (gọi trong transaction của người gọi, tất toán cọc cũng dùng đường này).
+     * Ghi biên lai trên phiếu thu ĐÃ KHÓA dòng (gọi trong transaction của người gọi, tất toán cọc và SePay cũng dùng đường này).
      *
      * @param Invoice $locked
      * @param int $amount
      * @param string $method
      * @param string $paidAt Y-m-d
      * @param string|null $note
-     * @param User $actor
+     * @param User|null $actor
+     * @param string|null $externalRef
      * @return Payment
      *
      * @throws BusinessException
      */
-    public function applyLocked(Invoice $locked, int $amount, string $method, string $paidAt, ?string $note, User $actor): Payment
+    public function applyLocked(Invoice $locked, int $amount, string $method, string $paidAt, ?string $note, ?User $actor = null, ?string $externalRef = null): Payment
     {
         if (InvoiceStatus::isDraft($locked->status)) {
             throw new BusinessException('Phiếu thu chưa chốt, chưa thu tiền được.', 'invoice_draft');
@@ -102,13 +103,14 @@ class PaymentService extends BaseService
         }
 
         $payment = $this->paymentRepository->create([
+            'external_ref' => filled($externalRef) ? trim($externalRef) : null,
             'invoice_id' => $locked->id,
             'contract_id' => $locked->contract_id,
             'amount' => $amount,
             'method' => $method,
             'paid_at' => $paidAt,
             'note' => filled($note) ? trim($note) : null,
-            'received_by' => $actor->id
+            'received_by' => $actor?->id
         ]);
         $this->paymentRepository->update($payment, ['code' => 'PT'.str_pad((string) $payment->id, 6, '0', STR_PAD_LEFT)]);
 

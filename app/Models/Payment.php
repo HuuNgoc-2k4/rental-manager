@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['code', 'invoice_id', 'contract_id', 'amount', 'method', 'paid_at', 'note', 'received_by', 'voided_at', 'voided_by', 'void_reason'])]
+#[Fillable(['code', 'external_ref', 'invoice_id', 'contract_id', 'amount', 'method', 'paid_at', 'note', 'received_by', 'voided_at', 'voided_by', 'void_reason'])]
 class Payment extends Model
 {
     /**

@@ -41,6 +41,15 @@ return [
         'min_confidence' => (float) env('METER_READER_MIN_CONFIDENCE', 0.6)
     ],
 
+    'sepay' => [
+        // Token lấy tại my.sepay.vn (Cấu hình Công ty -> API Access), để trống thì tắt đối soát tự động.
+        'api_token' => env('SEPAY_API_TOKEN'),
+        // Khóa bí mật xác thực header Authorization: Apikey <secret> khi nhận Webhook từ SePay.
+        'webhook_secret' => env('SEPAY_WEBHOOK_SECRET'),
+        'base_url' => env('SEPAY_BASE_URL', 'https://userapi.sepay.vn/v2'),
+        'timeout' => (int) env('SEPAY_TIMEOUT', 15)
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

@@ -27,6 +27,15 @@ class PaymentRepository extends BaseRepository implements PaymentRepositoryInter
     }
 
     /**
+     * @param string $externalRef
+     * @return bool
+     */
+    public function existsByExternalRef(string $externalRef): bool
+    {
+        return $this->newQuery()->where('external_ref', $externalRef)->exists();
+    }
+
+    /**
      * Tiền thực thu theo ngày trong một năm: bỏ phiếu đã hủy và bỏ phần trừ cọc (không phải tiền khách nộp).
      *
      * @param int $year

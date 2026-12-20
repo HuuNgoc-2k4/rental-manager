@@ -15,6 +15,14 @@ interface PaymentRepositoryInterface extends BaseRepositoryInterface
     public function findForUpdate(int $id): Payment;
 
     /**
+     * Kiểm tra mã giao dịch bên ngoài (vd: SePay) đã được ghi nhận chưa để chống ghi trùng.
+     *
+     * @param string $externalRef
+     * @return bool
+     */
+    public function existsByExternalRef(string $externalRef): bool;
+
+    /**
      * Tiền thực thu theo ngày trong một năm: bỏ phiếu đã hủy và bỏ phần trừ cọc (không phải tiền khách nộp).
      *
      * @param int $year

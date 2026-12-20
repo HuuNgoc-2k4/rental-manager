@@ -42,14 +42,14 @@
     </dl>
 
     <div>
-        <div class="flex items-center justify-between gap-2 mb-1">
-            <p class="text-sm font-semibold text-slate-700 min-w-0">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+            <p class="text-xs font-semibold text-slate-500 min-w-0">
                 Nội thất
-                @if($furniture->isNotEmpty())<span class="font-normal text-slate-500">{{ $furniture->count() }} món</span>@endif
+                @if($furniture->isNotEmpty())<span class="font-normal text-slate-400">({{ $furniture->count() }} món)</span>@endif
                 @if($brokenCount)<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20 ml-1">{{ $brokenCount }} hỏng</span>@endif
             </p>
             @if(!empty($canEditFurniture))
-                <button type="button" onclick="window.openOverlay('furniture-modal')" class="btn btn-secondary px-3 shrink-0"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa</button>
+                <button type="button" onclick="window.openOverlay('furniture-modal')" class="btn btn-outline btn-sm shrink-0"><i data-lucide="pencil" class="w-3.5 h-3.5"></i> Sửa</button>
             @endif
         </div>
         @if($furniture->isNotEmpty())
@@ -58,7 +58,7 @@
                     @php $condition = \App\Enums\Property\FurnitureCondition::tryFrom($item['condition'] ?? ''); @endphp
                     <li class="flex items-start gap-3 py-2">
                         <span class="flex-1 min-w-0">
-                            <span class="block text-sm text-slate-700 break-words">{{ $item['name'] ?? '' }}@if(($item['quantity'] ?? 1) > 1) <span class="text-slate-500">x{{ $item['quantity'] }}</span>@endif</span>
+                            <span class="block text-sm text-slate-800 break-words">{{ $item['name'] ?? '' }}@if(($item['quantity'] ?? 1) > 1) <span class="text-slate-500">x{{ $item['quantity'] }}</span>@endif</span>
                             @if(filled($item['note'] ?? null))<span class="block text-xs text-slate-500 break-words">{{ $item['note'] }}</span>@endif
                         </span>
                         @if($condition)<span class="badge shrink-0 {{ $condition->color() }}">{{ $condition->label() }}</span>@endif
@@ -66,23 +66,23 @@
                 @endforeach
             </ul>
         @else
-            <p class="text-sm text-slate-500">Chưa khai báo nội thất.</p>
+            <p class="text-sm text-slate-400">Chưa khai báo nội thất.</p>
         @endif
     </div>
 
     <div>
-        <p class="text-sm font-semibold text-slate-700 mb-1">Điện nước và dịch vụ</p>
+        <p class="text-xs font-semibold text-slate-500 mb-1.5">Điện nước và dịch vụ</p>
         @if($charges)
             <ul class="divide-y divide-slate-100">
                 @foreach($charges as [$name, $amount, $unit])
                     <li class="flex items-center gap-3 py-2">
-                        <span class="flex-1 min-w-0 text-sm text-slate-700 break-words">{{ $name }}</span>
+                        <span class="flex-1 min-w-0 text-sm text-slate-800 break-words">{{ $name }}</span>
                         <span class="text-sm font-semibold text-slate-900 whitespace-nowrap tabular-nums">{{ $amount }}<span class="text-xs font-normal text-slate-500">/{{ $unit }}</span></span>
                     </li>
                 @endforeach
             </ul>
         @else
-            <p class="text-sm text-slate-500">Hiện khi đã có hợp đồng.</p>
+            <p class="text-sm text-slate-400">Hiện khi có hợp đồng.</p>
         @endif
     </div>
 </div>

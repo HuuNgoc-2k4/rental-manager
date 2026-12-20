@@ -63,40 +63,57 @@
 </style>
 <style type="text/tailwindcss">
     @layer components {
-        .form-label { @apply block text-xs font-semibold text-slate-600 mb-1.5; }
+        .form-label { @apply block text-xs font-medium text-slate-600 mb-1.5; }
         .form-input {
-            @apply w-full min-h-[44px] px-3.5 py-2 bg-white border border-slate-300 rounded-lg text-sm text-slate-800
-                   placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500
+            @apply w-full min-h-[44px] sm:min-h-[40px] px-3 py-2 bg-white border border-slate-200 rounded-lg text-sm text-slate-900
+                   placeholder:text-slate-400 hover:border-slate-300 focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500
                    outline-none transition-colors disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-not-allowed;
         }
         .form-file {
-            @apply w-full text-xs text-slate-500 file:mr-3 file:min-h-[40px] file:px-4 file:rounded-lg file:border-0
-                   file:bg-slate-100 file:text-slate-700 file:font-semibold hover:file:bg-slate-200 file:cursor-pointer;
+            @apply w-full text-xs text-slate-500 file:mr-3 file:min-h-[40px] file:px-3.5 file:rounded-lg file:border-0
+                   file:bg-slate-100 file:text-slate-700 file:font-medium hover:file:bg-slate-200 file:cursor-pointer;
         }
 
+        /* Hệ nút 4 mức ngữ nghĩa: chính, phụ, xác nhận, nguy hiểm */
         .btn {
-            @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-lg text-sm font-semibold transition-colors
-                   active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap
+            @apply inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 rounded-lg text-sm font-medium transition-colors
+                   active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap
                    outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 focus-visible:ring-offset-1;
         }
+        .btn-sm { @apply min-h-[44px] sm:min-h-[34px] px-3 text-xs font-semibold; }
         .btn-primary { @apply bg-indigo-600 text-white hover:bg-indigo-700; }
-        .btn-dark { @apply bg-slate-900 text-white hover:bg-slate-700; }
-        .btn-secondary { @apply bg-slate-100 text-slate-700 hover:bg-slate-200; }
-        .btn-outline { @apply bg-white border border-slate-300 text-slate-700 hover:bg-slate-50; }
-        .btn-soft { @apply bg-indigo-50 text-indigo-700 hover:bg-indigo-100; }
+        .btn-dark { @apply bg-slate-900 text-white hover:bg-slate-800; }
+        .btn-secondary { @apply bg-slate-100 text-slate-700 hover:bg-slate-200/80; }
+        .btn-outline { @apply bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-slate-300; }
+        .btn-soft { @apply bg-indigo-50 text-indigo-700 hover:bg-indigo-100/80; }
         .btn-success { @apply bg-emerald-600 text-white hover:bg-emerald-700; }
-        .btn-warning-soft { @apply bg-amber-50 text-amber-700 hover:bg-amber-100; }
+        .btn-warning-soft { @apply bg-amber-50 text-amber-700 hover:bg-amber-100/80; }
         .btn-danger { @apply bg-rose-600 text-white hover:bg-rose-700 focus-visible:ring-rose-300; }
-        .btn-danger-soft { @apply bg-rose-50 text-rose-600 hover:bg-rose-100; }
-        .btn-icon { @apply inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-indigo-300; }
+        .btn-danger-soft { @apply bg-rose-50 text-rose-600 hover:bg-rose-100/80; }
+        .btn-icon { @apply inline-flex items-center justify-center w-11 h-11 sm:w-9 sm:h-9 shrink-0 rounded-lg transition-colors outline-none focus-visible:ring-2 focus-visible:ring-indigo-300; }
 
-        .card { @apply bg-white rounded-xl border border-slate-200; }
-        .section-label { @apply text-xs font-semibold text-slate-500; }
-        .badge { @apply inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md text-xs font-semibold ring-1 ring-inset; }
+        .card { @apply bg-white rounded-xl border border-slate-200/90; }
+        .card-header { @apply px-4 py-3 border-b border-slate-100 flex items-center justify-between gap-3; }
+        .section-label { @apply text-xs font-medium text-slate-500; }
+        .badge { @apply inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 rounded-md text-xs font-medium ring-1 ring-inset; }
 
-        .stat-value { @apply text-xl font-bold text-slate-900 tabular-nums break-words; }
-        .tab { @apply inline-flex items-center gap-2 min-h-[44px] px-3 sm:px-4 text-sm font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors outline-none focus-visible:bg-slate-50; }
-        .tab-idle { @apply border-transparent text-slate-500 hover:text-slate-800; }
-        .tab-active { @apply border-indigo-600 text-indigo-700; }
+        .stat-value { @apply text-lg sm:text-xl font-bold text-slate-900 tabular-nums tracking-tight break-words; }
+        .tab { @apply inline-flex items-center gap-2 min-h-[44px] px-3 sm:px-4 text-sm font-medium whitespace-nowrap border-b-2 -mb-px transition-colors outline-none focus-visible:bg-slate-50; }
+        .tab-idle { @apply border-transparent text-slate-500 hover:text-slate-900; }
+        .tab-active { @apply border-indigo-600 text-indigo-700 font-semibold; }
+
+        /* Bảng dữ liệu chuẩn cho desktop */
+        .data-table { @apply w-full text-sm text-left border-collapse; }
+        .data-th { @apply py-2.5 px-3 text-xs font-medium text-slate-500 bg-slate-50/80 border-b border-slate-200/80 whitespace-nowrap; }
+        .data-th:first-child { @apply pl-4; }
+        .data-th:last-child { @apply pr-4; }
+        .data-td { @apply py-3 px-3 align-middle; }
+        .data-td:first-child { @apply pl-4; }
+        .data-td:last-child { @apply pr-4; }
+
+        /* Chip lọc trạng thái gọn */
+        .chip { @apply inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border text-sm font-medium whitespace-nowrap transition-colors; }
+        .chip-active { @apply bg-slate-900 text-white border-slate-900; }
+        .chip-idle { @apply bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900; }
     }
 </style>

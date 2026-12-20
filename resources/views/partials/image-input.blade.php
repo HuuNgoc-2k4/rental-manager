@@ -1,6 +1,6 @@
 {{--
     Ô chọn hoặc chụp ảnh có xem trước (ảnh CCCD). Input file ẩn, bấm ô trống hoặc Đổi ảnh để chọn.
-    Xem trước ảnh mới do listener chung ở layouts/partials/scripts xử lý; JS trang đổi ảnh hiện có bằng window.setImageField().
+    Xem trước ảnh mới do listener chung ở layouts/partials/scripts xử lý, JS trang đổi ảnh hiện có bằng window.setImageField().
 
     @param string $inputId
     @param string $name

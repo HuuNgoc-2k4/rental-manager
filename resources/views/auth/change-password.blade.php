@@ -2,7 +2,7 @@
 
 @section('title', 'Đổi mật khẩu')
 @if($forced)
-    @section('subtitle', 'Bạn đang dùng mật khẩu tạm, hãy đặt mật khẩu mới để tiếp tục.')
+    @section('subtitle', 'Đặt mật khẩu mới để tiếp tục sử dụng.')
 @endif
 
 @section('content')
@@ -14,15 +14,15 @@
             <div>
                 <label for="{{ $name }}" class="form-label">{{ $label }}</label>
                 <div class="relative">
-                    <input type="password" id="{{ $name }}" name="{{ $name }}" required autocomplete="{{ $autocomplete }}" class="form-input pr-12">
+                    <input type="password" id="{{ $name }}" name="{{ $name }}" required autocomplete="{{ $autocomplete }}" class="form-input pr-11">
                     <button type="button" onclick="window.togglePassword('{{ $name }}', this)" aria-label="Hiện mật khẩu"
-                            class="absolute inset-y-0 right-0 w-12 flex items-center justify-center text-slate-400 hover:text-slate-600">
-                        <i data-lucide="eye" class="w-5 h-5"></i>
+                            class="absolute inset-y-0 right-0 w-11 flex items-center justify-center text-slate-400 hover:text-slate-600">
+                        <i data-lucide="eye" class="w-4 h-4"></i>
                     </button>
                 </div>
             </div>
         @endforeach
-        <p class="text-xs text-slate-500">Tối thiểu 8 ký tự, khác mật khẩu hiện tại.</p>
+        <p class="text-xs text-slate-500">Tối thiểu 8 ký tự, khác mật khẩu cũ.</p>
 
         <button type="submit" class="btn btn-primary w-full">Đổi mật khẩu</button>
     </form>

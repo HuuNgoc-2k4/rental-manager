@@ -16,7 +16,7 @@
     /* 2) iOS Safari tự PHÓNG TO trang khi focus vào ô nhập có `font-size` < 16px, và KHÔNG thu lại sau đó.
           Form trong app dùng `text-sm`/`text-xs` (14/12px) nên chạm ô nào cũng nhảy zoom, rõ nhất ở ô ngày
           (flatpickr `disableMobile` nên là input text thật, không phải lịch hệ điều hành).
-          Ép 16px CHỈ dưới `md` (điện thoại), máy tính bảng/desktop giữ nguyên cỡ chữ thiết kế; iPad vốn
+          Ép 16px CHỈ dưới `md` (điện thoại), máy tính bảng/desktop giữ nguyên cỡ chữ thiết kế, iPad vốn
           không auto-zoom. Cần `!important` vì Tailwind đặt cỡ chữ bằng CLASS (`.text-sm`), thắng selector
           thẻ về độ ưu tiên. Loại checkbox/radio/range vì cỡ chữ không đổi gì mà có thể làm lệch ô. */
     @media (max-width: 767px) {

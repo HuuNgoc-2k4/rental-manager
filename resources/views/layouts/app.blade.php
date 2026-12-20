@@ -30,22 +30,20 @@
     <div class="flex-1 flex flex-col overflow-hidden min-w-0">
         @include('layouts.navbar')
 
-        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50 px-4 py-4 sm:p-6">
+        <main class="flex-1 overflow-x-hidden overflow-y-auto bg-slate-50/70 px-4 py-4 sm:px-6 sm:py-5">
             <div>
                 @include('layouts.breadcrumb')
 
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between mb-4 sm:mb-5 gap-3 min-w-0">
                     <div class="min-w-0">
-                        <div class="flex items-center gap-3 flex-wrap">
-                            <h1 class="text-xl font-bold text-slate-900 break-words min-w-0">@yield('title')</h1>
+                        <div class="flex items-center gap-2.5 flex-wrap">
+                            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight break-words min-w-0">@yield('title')</h1>
                             @yield('title_action')
                         </div>
-                        {{-- Chỉ dùng cho ngữ cảnh ngắn (khu, kỳ), không viết câu hướng dẫn --}}
                         @hasSection('subtitle')
                             <p class="text-sm text-slate-500 mt-0.5 break-words">@yield('subtitle')</p>
                         @endif
                     </div>
-                    {{-- Chỉ render khi có nội dung: div rỗng vẫn ăn gap của cha, tạo khoảng trắng thừa trên mobile --}}
                     @hasSection('page_actions')
                         <div class="flex flex-wrap gap-2 items-center shrink-0">
                             @yield('page_actions')

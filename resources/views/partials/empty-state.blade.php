@@ -5,10 +5,10 @@
     @param string $title
     @param string|null $text
 --}}
-<div class="px-5 py-10 text-center">
-    <i data-lucide="{{ $icon }}" class="w-8 h-8 text-slate-300 mx-auto mb-2"></i>
-    <p class="text-sm font-semibold text-slate-700">{{ $title }}</p>
+<div class="px-5 py-8 text-center">
+    <i data-lucide="{{ $icon }}" class="w-7 h-7 text-slate-300 mx-auto mb-2"></i>
+    <p class="text-sm font-medium text-slate-600">{{ $title }}</p>
     @if(!empty($text))
-        <p class="text-xs text-slate-500 mt-1 break-words">{{ $text }}</p>
+        <p class="text-xs text-slate-400 mt-1 break-words">{{ $text }}</p>
     @endif
 </div>

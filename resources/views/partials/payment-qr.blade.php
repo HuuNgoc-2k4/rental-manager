@@ -13,18 +13,17 @@
     ];
 @endphp
 <div class="card p-4 sm:p-5 space-y-3">
-    <p class="section-label">Quét mã để thanh toán</p>
-    <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[240px] rounded-lg border border-slate-200">
-    <p class="text-center text-xs text-slate-500">Mở app ngân hàng và quét mã, số tiền và nội dung đã điền sẵn.</p>
-    <dl class="space-y-1">
-        <div class="flex justify-between gap-3 text-xs font-semibold text-slate-500"><dt>{{ $qr['account_type'] === 'wallet' ? 'Ví' : 'Ngân hàng' }}</dt><dd class="font-bold text-slate-800 text-right break-words min-w-0">{{ $qr['bank_name'] }}</dd></div>
+    <p class="text-sm font-semibold text-slate-900">Quét mã thanh toán</p>
+    <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[200px] rounded-lg border border-slate-200">
+    <dl class="divide-y divide-slate-100 text-xs">
+        <div class="flex justify-between gap-3 py-2 text-slate-500"><dt>{{ $qr['account_type'] === 'wallet' ? 'Ví' : 'Ngân hàng' }}</dt><dd class="font-semibold text-slate-900 text-right break-words min-w-0">{{ $qr['bank_name'] }}</dd></div>
         @foreach($rows as $row)
-            <div class="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500 min-h-[36px]">
+            <div class="flex items-center justify-between gap-2 py-1 text-slate-500 min-h-[38px]">
                 <dt class="shrink-0">{{ $row['label'] }}</dt>
                 <dd class="flex items-center gap-1 min-w-0">
-                    <span class="font-bold text-slate-800 text-right break-words min-w-0">{{ $row['value'] }}</span>
+                    <span class="font-semibold text-slate-900 text-right break-words min-w-0 tabular-nums">{{ $row['value'] }}</span>
                     @if($row['copy'])
-                        <button type="button" onclick="window.copyText(@js($row['copy']))" aria-label="Sao chép {{ $row['label'] }}" class="btn-icon shrink-0 text-slate-400 hover:text-indigo-600"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                        <button type="button" onclick="window.copyText(@js($row['copy']))" aria-label="Sao chép {{ $row['label'] }}" class="btn-icon shrink-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
                     @endif
                 </dd>
             </div>

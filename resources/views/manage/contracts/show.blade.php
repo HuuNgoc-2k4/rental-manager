@@ -18,56 +18,59 @@
 @endphp
 
 @section('title', 'Hợp đồng phòng '.$document->room_name)
-@section('subtitle', 'Số '.$document->code.' · Bên thuê: '.($document->tenant['full_name'] ?? 'Chưa có'))
+@section('subtitle', 'Số '.$document->code.' · '.($document->tenant['full_name'] ?? 'Chưa có bên thuê'))
+
+@section('title_action')
+    @if($status)<span class="badge {{ $status->color() }}">{{ $status->label() }}</span>@endif
+@endsection
+
+@section('page_actions')
+    @if($document->isApproved())
+        <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
+        <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-primary"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
+    @elseif($editing)
+        <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-outline">Hủy</a>
+        <button type="submit" form="document-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
+    @else
+        <a href="{{ route('manage.contracts.documents.show', [$document, 'edit' => 1]) }}" class="btn {{ $canSubmit ? 'btn-outline' : 'btn-primary' }}"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
+        @if($canSubmit)
+            <button type="button" class="btn btn-primary" onclick="window.confirmSubmit('document-submit-form', { title: 'Gửi chủ hộ duyệt?', html: '<p class=\'text-sm text-slate-600 break-words\'>Chủ hộ sẽ thấy toàn văn hợp đồng để duyệt.</p>', confirmText: 'Gửi duyệt' })"><i data-lucide="send" class="w-4 h-4"></i> Gửi duyệt</button>
+        @endif
+    @endif
+@endsection
 
 @section('content')
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        {{-- Trạng thái và thao tác: lên đầu trên mobile, cột phải trên desktop --}}
-        <div class="space-y-4 lg:order-2 lg:sticky lg:top-0">
-            <div class="card p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between gap-3">
-                    <p class="section-label">Trạng thái</p>
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-4 xl:col-span-3 space-y-4 lg:order-2 lg:sticky lg:top-0">
+            <div class="card p-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-sm font-bold text-slate-900">Trạng thái</h2>
                     @if($status)<span class="badge {{ $status->color() }}">{{ $status->label() }}</span>@endif
                 </div>
 
                 @if($status === \App\Enums\Contract\ContractDocumentStatus::Rejected && $document->reject_reason)
                     <div class="rounded-lg bg-rose-50 border border-rose-100 p-3">
                         <p class="text-xs font-semibold text-rose-700">Chủ hộ yêu cầu sửa</p>
-                        <p class="text-sm text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
+                        <p class="text-xs text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
                     </div>
                 @elseif($status === \App\Enums\Contract\ContractDocumentStatus::Pending)
-                    <p class="text-sm text-amber-700 rounded-lg bg-amber-50 p-3 break-words">Chờ chủ hộ duyệt. Sửa lúc này sẽ đưa hợp đồng về bản nháp.</p>
+                    <p class="text-xs text-amber-800 rounded-lg bg-amber-50 p-2.5 break-words">Đang chờ chủ hộ duyệt. Sửa lúc này sẽ đưa về bản nháp.</p>
                 @elseif($status === \App\Enums\Contract\ContractDocumentStatus::Approved)
-                    <p class="text-sm text-emerald-700 rounded-lg bg-emerald-50 p-3 break-words">Đã duyệt và khóa. Thành viên trong phòng xem được bản này.</p>
+                    <p class="text-xs text-emerald-800 rounded-lg bg-emerald-50 p-2.5 break-words">Đã duyệt và khóa.</p>
                 @endif
 
                 @if($synced)
-                    <p class="text-sm text-indigo-700 rounded-lg bg-indigo-50 p-3 break-words">Đã tự cập nhật theo hồ sơ: {{ implode(', ', $synced) }}.</p>
+                    <p class="text-xs text-indigo-700 rounded-lg bg-indigo-50 p-2.5 break-words">Đã tự cập nhật theo hồ sơ: {{ implode(', ', $synced) }}.</p>
                 @endif
 
-                <ul class="space-y-1.5 text-sm text-slate-500">
+                <ul class="space-y-1.5 text-xs text-slate-500 pt-1 border-t border-slate-100">
                     @foreach($timeline as [$icon, $label, $time])
-                        <li class="break-words">{{ $label }} <b class="text-slate-700">{{ $time->format('H:i d/m/Y') }}</b></li>
+                        <li class="flex justify-between gap-2"><span>{{ $label }}</span><b class="text-slate-700 tabular-nums">{{ $time->format('H:i d/m/Y') }}</b></li>
                     @endforeach
                 </ul>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
-                    @if($document->isApproved())
-                        <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-primary"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
-                        <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
-                    @elseif($editing)
-                        <button type="submit" form="document-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
-                        <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-outline"><i data-lucide="x" class="w-4 h-4"></i> Hủy</a>
-                    @else
-                        @if($canSubmit)
-                            <button type="button" class="btn btn-primary" onclick="window.confirmSubmit('document-submit-form', { title: 'Gửi chủ hộ duyệt?', html: '<p class=\'text-sm text-slate-600 break-words\'>Chủ hộ sẽ thấy toàn văn hợp đồng ở trang Hợp đồng của họ.</p>', confirmText: 'Gửi duyệt' })"><i data-lucide="send" class="w-4 h-4"></i> Gửi chủ hộ duyệt</button>
-                        @endif
-                        <a href="{{ route('manage.contracts.documents.show', [$document, 'edit' => 1]) }}" class="btn {{ $canSubmit ? 'btn-outline' : 'btn-primary' }}"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
-                    @endif
-                </div>
-
                 @if($editing)
-                    <p class="text-xs text-slate-500 break-words">Bấm vào chỗ có nền tím trên văn bản để sửa. Bên B, người ở cùng và thông tin phòng tự điền theo hồ sơ, đổi hồ sơ thì văn bản tự cập nhật.</p>
+                    <p class="text-xs text-slate-500 pt-2 border-t border-slate-100 break-words">Bấm vào vùng nền tím trên văn bản để sửa trực tiếp.</p>
                 @endif
             </div>
 
@@ -76,18 +79,18 @@
             @endif
         </div>
 
-        {{-- Toàn văn hợp đồng, chỉ sửa ngay trên văn bản sau khi bấm Sửa nội dung --}}
         @if($editing)
-            <form id="document-form" method="POST" action="{{ route('manage.contracts.documents.update', $document) }}" class="lg:col-span-2 lg:order-1 card p-4 sm:p-8 min-w-0">
+            <form id="document-form" method="POST" action="{{ route('manage.contracts.documents.update', $document) }}" class="lg:col-span-8 xl:col-span-9 lg:order-1 card p-4 sm:p-8 min-w-0">
                 @csrf @method('PUT')
                 @include('contracts.document', ['document' => $document, 'fontFamily' => "'Times New Roman', Times, serif", 'fontSize' => '15px', 'editable' => true])
 
-                <div class="flex justify-end mt-8 pt-4 border-t border-slate-100">
-                    <button type="submit" class="btn btn-primary w-full sm:w-auto"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
+                <div class="flex justify-end gap-2 mt-8 pt-4 border-t border-slate-100">
+                    <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-secondary">Hủy</a>
+                    <button type="submit" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
                 </div>
             </form>
         @else
-            <div class="lg:col-span-2 lg:order-1 card p-4 sm:p-8 min-w-0">
+            <div class="lg:col-span-8 xl:col-span-9 lg:order-1 card p-4 sm:p-8 min-w-0">
                 @include('contracts.document', ['document' => $document, 'fontFamily' => "'Times New Roman', Times, serif", 'fontSize' => '15px', 'editable' => false])
             </div>
         @endif

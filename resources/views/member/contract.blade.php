@@ -7,6 +7,10 @@
     $awaitingOwner = $isOwner && $status === \App\Enums\Contract\ContractDocumentStatus::Pending;
 @endphp
 
+@section('title_action')
+    @if($status)<span class="badge {{ $status->color() }}">{{ $status->label() }}</span>@endif
+@endsection
+
 @section('content')
     @if(!$household)
         <div class="card">
@@ -21,10 +25,10 @@
             ])
         </div>
     @else
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-            <div class="space-y-4 lg:order-2 lg:sticky lg:top-0">
-                <div class="card p-4 sm:p-5 space-y-4">
-                    <div class="flex items-center justify-between gap-3">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            <div class="lg:col-span-4 xl:col-span-3 space-y-4 lg:order-2 lg:sticky lg:top-0">
+                <div class="card p-4 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0">
                             <p class="section-label">Số hợp đồng</p>
                             <p class="text-sm font-bold text-slate-900 break-words mt-0.5">{{ $document->code }}</p>
@@ -33,10 +37,10 @@
                     </div>
 
                     @if($awaitingOwner)
-                        <p class="text-xs text-slate-600 rounded-lg bg-amber-50 p-3 break-words">Đọc kỹ toàn văn trước khi đồng ý. Bạn xác nhận thay cho cả hộ.</p>
+                        <p class="text-xs text-amber-800 rounded-lg bg-amber-50 p-3 break-words">Đọc kỹ nội dung trước khi xác nhận thay cho cả hộ.</p>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2">
                             <button type="button" class="btn btn-success"
-                                    onclick="window.confirmSubmit('contract-approve-form', { title: 'Đồng ý hợp đồng?', html: '<p class=&quot;text-sm text-slate-600 break-words&quot;>Hợp đồng sẽ bị khóa để chủ nhà in ra cho hai bên ký.</p>', confirmText: 'Đồng ý' })">
+                                    onclick="window.confirmSubmit('contract-approve-form', { title: 'Đồng ý hợp đồng?', html: '<p class=&quot;text-sm text-slate-600 break-words&quot;>Hợp đồng sẽ khóa để hai bên ký bản in.</p>', confirmText: 'Đồng ý' })">
                                 Đồng ý hợp đồng
                             </button>
                             <button type="button" onclick="window.openOverlay('contract-reject-modal')" class="btn btn-danger-soft">
@@ -49,17 +53,16 @@
                         </form>
                     @elseif($status === \App\Enums\Contract\ContractDocumentStatus::Rejected)
                         <div class="rounded-lg bg-rose-50 border border-rose-100 p-3">
-                            <p class="text-xs font-bold text-rose-700">Bạn đã yêu cầu sửa</p>
-                            <p class="text-sm font-medium text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
-                            <p class="text-xs text-rose-600 mt-2">Chờ chủ nhà cập nhật.</p>
+                            <p class="text-xs font-semibold text-rose-700">Đã yêu cầu sửa</p>
+                            <p class="text-xs text-rose-800 mt-1 break-words whitespace-pre-line">{{ $document->reject_reason }}</p>
                         </div>
                     @elseif($document->approved_at)
-                        <p class="text-xs text-emerald-700 rounded-lg bg-emerald-50 p-3 break-words">Chủ hộ đã đồng ý lúc {{ $document->approved_at->format('H:i d/m/Y') }}.</p>
+                        <p class="text-xs text-emerald-800 rounded-lg bg-emerald-50 p-3 break-words">Đã đồng ý lúc {{ $document->approved_at->format('H:i d/m/Y') }}.</p>
                     @endif
                 </div>
             </div>
 
-            <div class="lg:col-span-2 lg:order-1 card p-4 sm:p-8 min-w-0">
+            <div class="lg:col-span-8 xl:col-span-9 lg:order-1 card p-4 sm:p-8 min-w-0">
                 @include('contracts.document', ['document' => $document, 'fontFamily' => "'Times New Roman', Times, serif", 'fontSize' => '15px'])
             </div>
         </div>
@@ -73,10 +76,10 @@
                     <input type="hidden" name="version" value="{{ $document->updated_at?->timestamp }}">
                     @include('partials.modal-header', ['modalId' => 'contract-reject-modal', 'title' => 'Yêu cầu sửa hợp đồng'])
                     <div class="p-5 sm:p-6 space-y-3">
-                        <label for="reject-reason" class="form-label">Cần sửa gì?</label>
-                        <textarea id="reject-reason" name="reject_reason" rows="4" required maxlength="500" placeholder="VD: Sai ngày sinh của tôi, giá gửi xe đã thỏa thuận là 80.000đ" class="form-input">{{ old('reject_reason') }}</textarea>
+                        <label for="reject-reason" class="form-label">Nội dung cần sửa</label>
+                        <textarea id="reject-reason" name="reject_reason" rows="4" required maxlength="500" placeholder="VD: Sai ngày sinh, giá gửi xe là 80.000đ" class="form-input">{{ old('reject_reason') }}</textarea>
                     </div>
-                    <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-3">
+                    <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-2">
                         <button type="button" onclick="window.closeOverlay('contract-reject-modal')" class="btn btn-secondary">Đóng</button>
                         <button type="submit" class="btn btn-primary">Gửi yêu cầu</button>
                     </div>

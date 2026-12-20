@@ -64,7 +64,7 @@
                     <label for="edit-password" class="form-label">Mật khẩu mới</label>
                     <input type="password" id="edit-password" name="password" placeholder="Để trống nếu không đổi" autocomplete="new-password" class="form-input">
                 </div>
-                <button type="button" onclick="window.resetUserPassword()" class="btn btn-warning-soft w-full">Đặt lại bằng mật khẩu tạm</button>
+                <button type="button" onclick="window.resetUserPassword()" class="btn btn-outline w-full">Đặt lại bằng mật khẩu tạm</button>
             </div>
         </form>
 

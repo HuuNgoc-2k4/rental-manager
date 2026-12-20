@@ -30,7 +30,6 @@
         'status_color' => \App\Enums\Tenant\TenantInfoStatus::tryFrom($t->info_status)?->color(),
         'reject_reason' => $t->info_reject_reason
     ]]);
-    // Vai trò suy từ chỗ ở hiện tại, không phải users.role: người chưa có tài khoản vẫn có vai trò
     $roleOf = function ($tenant) {
         $link = $tenant->liveLink;
 
@@ -50,52 +49,110 @@
         @endif
 
         <form method="GET" action="{{ route('manage.tenants.index') }}" class="flex flex-col sm:flex-row gap-2">
-            <div class="relative flex-1">
-                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
-                <input type="text" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm theo tên, SĐT, CCCD" aria-label="Tìm thành viên" class="form-input pl-10">
+            <div class="relative flex-1 min-w-0">
+                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
+                <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm tên, SĐT, CCCD" aria-label="Tìm thành viên" class="form-input pl-9">
             </div>
-            <select name="info_status" onchange="this.form.submit()" aria-label="Trạng thái khai báo" class="form-input sm:w-52">
-                <option value="">Mọi trạng thái</option>
+            <select name="info_status" onchange="this.form.submit()" aria-label="Trạng thái khai báo" class="form-input sm:w-48">
+                <option value="">Tất cả trạng thái</option>
                 @foreach($infoStatuses as $st)
                     <option value="{{ $st->value }}" @selected(request('info_status') === $st->value)>{{ $st->label() }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="btn btn-dark sm:hidden">Tìm</button>
+            <button type="submit" class="btn btn-outline shrink-0">Tìm</button>
         </form>
 
-        <div class="card divide-y divide-slate-100 overflow-hidden">
-            @forelse($tenants as $tenant)
-                @php
-                    $st = \App\Enums\Tenant\TenantInfoStatus::tryFrom($tenant->info_status);
-                    [$roleLabel, $roleColor] = $roleOf($tenant);
-                    $room = $tenant->liveLink?->contract?->room;
-                @endphp
-                <div>
-                <button type="button" onclick="window.openTenantDrawer({{ $tenant->id }})" class="w-full text-left px-4 py-3 min-h-[64px] flex items-center gap-3 hover:bg-slate-50 transition-colors">
-                    @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-10 h-10 text-xs'])
-                    <span class="min-w-0 flex-1">
-                        <span class="block text-sm font-semibold text-slate-900 break-words">{{ $tenant->full_name }}</span>
-                        <span class="block text-xs text-slate-500 break-words">
-                            {{ $tenant->phone ?? 'Chưa có SĐT' }}@if($room) · Phòng {{ $room->name }}, {{ $room->property?->name }}@endif
-                        </span>
-                    </span>
-                    <span class="hidden sm:flex flex-wrap justify-end gap-1.5 shrink-0">
-                        <span class="badge {{ $roleColor }}">{{ $roleLabel }}</span>
-                        @if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif
-                        @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
-                    </span>
-                    <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0"></i>
-                </button>
-                {{-- Mobile: badge xuống dòng riêng để dòng chính không chật --}}
-                <div class="sm:hidden px-4 pb-3 -mt-1 flex flex-wrap gap-1.5 pl-[4.25rem]">
-                    <span class="badge {{ $roleColor }}">{{ $roleLabel }}</span>
-                    @if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif
-                    @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
-                </div>
-                </div>
-            @empty
+        <div class="card overflow-hidden">
+            @if($tenants->isEmpty())
                 @include('partials.empty-state', ['icon' => 'contact', 'title' => 'Chưa có thành viên nào', 'text' => null])
-            @endforelse
+            @else
+                {{-- Mobile --}}
+                <div class="divide-y divide-slate-100 lg:hidden">
+                    @foreach($tenants as $tenant)
+                        @php
+                            $st = \App\Enums\Tenant\TenantInfoStatus::tryFrom($tenant->info_status);
+                            [$roleLabel, $roleColor] = $roleOf($tenant);
+                            $room = $tenant->liveLink?->contract?->room;
+                        @endphp
+                        <div class="px-4 py-3 hover:bg-slate-50 transition-colors">
+                            <button type="button" onclick="window.openTenantDrawer({{ $tenant->id }})" class="w-full text-left flex items-center gap-3 min-h-[48px]">
+                                @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-9 h-9 text-xs'])
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-semibold text-slate-900 break-words">{{ $tenant->full_name }}</span>
+                                    <span class="block text-xs text-slate-500 break-words mt-0.5">
+                                        {{ $tenant->phone ?? 'Chưa có SĐT' }}@if($room) · Phòng {{ $room->name }}, {{ $room->property?->name }}@endif
+                                    </span>
+                                </span>
+                                <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0"></i>
+                            </button>
+                            <div class="mt-2 pl-12 flex flex-wrap gap-1.5">
+                                <span class="badge {{ $roleColor }}">{{ $roleLabel }}</span>
+                                @if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif
+                                @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+
+                {{-- Desktop --}}
+                <div class="hidden lg:block overflow-x-auto">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th class="data-th">Thành viên</th>
+                                <th class="data-th">Liên hệ</th>
+                                <th class="data-th">Phòng</th>
+                                <th class="data-th">Vai trò</th>
+                                <th class="data-th">Khai báo</th>
+                                <th class="data-th">Tài khoản</th>
+                                <th class="data-th w-8"><span class="sr-only">Mở</span></th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @foreach($tenants as $tenant)
+                                @php
+                                    $st = \App\Enums\Tenant\TenantInfoStatus::tryFrom($tenant->info_status);
+                                    [$roleLabel, $roleColor] = $roleOf($tenant);
+                                    $room = $tenant->liveLink?->contract?->room;
+                                @endphp
+                                <tr onclick="window.openTenantDrawer({{ $tenant->id }})" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
+                                    <td class="data-td">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-8 h-8 text-xs'])
+                                            <div class="min-w-0">
+                                                <p class="font-semibold text-slate-900 break-words group-hover:text-indigo-600">{{ $tenant->full_name }}</p>
+                                                @if($tenant->id_number)<p class="text-xs text-slate-400 tabular-nums">{{ $tenant->maskedIdNumber() }}</p>@endif
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="data-td">
+                                        <p class="text-slate-800 tabular-nums">{{ $tenant->phone ?? '-' }}</p>
+                                        @if($tenant->email)<p class="text-xs text-slate-500 break-all">{{ $tenant->email }}</p>@endif
+                                    </td>
+                                    <td class="data-td">
+                                        @if($room)
+                                            <a href="{{ route('manage.rooms.show', $room) }}" onclick="event.stopPropagation()" class="font-medium text-indigo-600 hover:underline break-words">Phòng {{ $room->name }}</a>
+                                            <p class="text-xs text-slate-500 break-words">{{ $room->property?->name }}</p>
+                                        @else
+                                            <span class="text-slate-400">-</span>
+                                        @endif
+                                    </td>
+                                    <td class="data-td"><span class="badge {{ $roleColor }}">{{ $roleLabel }}</span></td>
+                                    <td class="data-td">@if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif</td>
+                                    <td class="data-td">
+                                        @if($tenant->user_id)
+                                            <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>
+                                        @else
+                                            <span class="text-xs text-slate-400">Chưa cấp</span>
+                                        @endif
+                                    </td>
+                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
         </div>
 
         @if($tenants->hasPages())
@@ -107,38 +164,33 @@
 
     <div id="tenant-drawer" data-drawer-overlay data-close-fn="closeActiveDrawer" onclick="if (event.target === this) window.closeOverlay('tenant-drawer')"
          class="hidden fixed inset-0 z-[100] bg-slate-900/40 opacity-0 transition-opacity duration-300">
-        <div data-panel class="absolute right-0 top-0 h-full w-full lg:w-[52vw] xl:w-[44vw] bg-white shadow-2xl z-[101] translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
-            <div class="px-5 sm:px-6 py-3 border-b border-slate-200 flex items-center gap-3 bg-white shrink-0">
+        <div data-panel class="absolute right-0 top-0 h-full w-full lg:w-[50vw] xl:w-[44vw] bg-white shadow-2xl z-[101] translate-x-full transition-transform duration-300 ease-in-out flex flex-col">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center gap-3 bg-white shrink-0">
                 <span id="tenant-drawer-avatar" class="shrink-0"></span>
                 <div class="min-w-0 flex-1">
-                    <p id="tenant-drawer-sub" class="text-xs text-slate-500"></p>
                     <h3 id="tenant-drawer-title" class="text-base font-bold text-slate-900 break-words min-w-0"></h3>
+                    <p id="tenant-drawer-sub" class="text-xs text-slate-500"></p>
                 </div>
-                <button type="button" onclick="window.closeOverlay('tenant-drawer')" aria-label="Đóng" class="btn-icon -mr-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100">
+                <button type="button" onclick="window.closeOverlay('tenant-drawer')" aria-label="Đóng" class="btn-icon -mr-1 text-slate-400 hover:text-slate-600 hover:bg-slate-100">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <form id="tenant-form" method="POST" enctype="multipart/form-data" onsubmit="window.showGlobalLoading()" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6">
+            <form id="tenant-form" method="POST" enctype="multipart/form-data" onsubmit="window.showGlobalLoading()" class="flex-1 overflow-y-auto p-5 space-y-5">
                 @csrf
                 <input type="hidden" name="_method" id="tenant-method" value="POST">
 
                 <div id="tenant-reject" class="hidden rounded-lg bg-rose-50 border border-rose-100 text-rose-700 text-sm p-3 break-words"></div>
 
-                <div class="space-y-4">
-                    <p class="text-sm font-bold text-slate-900">Thông tin cơ bản</p>
+                <div class="space-y-3.5">
+                    <p class="text-xs font-semibold text-slate-500">Thông tin cơ bản</p>
                     <div>
                         <label for="t-full_name" class="form-label">Họ và tên</label>
                         <input type="text" id="t-full_name" name="full_name" required maxlength="255" class="form-input">
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div><label for="t-phone" class="form-label">Số điện thoại</label><input type="text" id="t-phone" name="phone" inputmode="numeric" class="form-input"></div>
                         <div><label for="t-email" class="form-label">Email</label><input type="email" id="t-email" name="email" class="form-input"></div>
-                        <div class="sm:col-span-2">
-                            <label for="t-telegram_chat_id" class="form-label">Chat ID Telegram (nhận nhắc nợ)</label>
-                            <input type="text" id="t-telegram_chat_id" name="telegram_chat_id" inputmode="numeric" maxlength="21" class="form-input" placeholder="VD: 123456789">
-                            <p class="text-xs text-slate-500 mt-1 break-words">Để trống thì chỉ nhắc qua email.</p>
-                        </div>
                         <div><label for="t-date_of_birth" class="form-label">Ngày sinh</label><input type="date" id="t-date_of_birth" name="date_of_birth" class="form-input"></div>
                         <div>
                             <label for="t-gender" class="form-label">Giới tính</label>
@@ -147,13 +199,14 @@
                                 @foreach($genders as $g)<option value="{{ $g->value }}">{{ $g->label() }}</option>@endforeach
                             </select>
                         </div>
+                        <div><label for="t-occupation" class="form-label">Nghề nghiệp</label><input type="text" id="t-occupation" name="occupation" class="form-input"></div>
+                        <div><label for="t-telegram_chat_id" class="form-label">Telegram Chat ID</label><input type="text" id="t-telegram_chat_id" name="telegram_chat_id" inputmode="numeric" maxlength="21" class="form-input" placeholder="Nhận nhắc nợ"></div>
                     </div>
-                    <div><label for="t-occupation" class="form-label">Nghề nghiệp</label><input type="text" id="t-occupation" name="occupation" class="form-input"></div>
                 </div>
 
-                <div class="space-y-4">
-                    <p class="text-sm font-bold text-slate-900">Giấy tờ tùy thân</p>
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="space-y-3.5 pt-4 border-t border-slate-100">
+                    <p class="text-xs font-semibold text-slate-500">Giấy tờ tùy thân</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div><label for="t-id_number" class="form-label">Số CCCD / CMND</label><input type="text" id="t-id_number" name="id_number" inputmode="numeric" class="form-input"></div>
                         <div><label for="t-id_issued_date" class="form-label">Ngày cấp</label><input type="date" id="t-id_issued_date" name="id_issued_date" class="form-input"></div>
                     </div>
@@ -162,7 +215,6 @@
 
                     <div class="grid grid-cols-2 gap-3">
                         @foreach(['front' => 'CCCD mặt trước', 'back' => 'CCCD mặt sau'] as $side => $label)
-                            {{-- Ảnh riêng tư: src chỉ gán khi mở drawer, không tải sẵn cho mọi dòng --}}
                             <div id="t-{{ $side }}-field">
                                 @include('partials.image-input', ['inputId' => 't-id_'.$side, 'name' => 'id_'.$side, 'label' => $label, 'url' => null])
                             </div>
@@ -170,19 +222,18 @@
                     </div>
                 </div>
 
-                <div class="space-y-3">
-                    <p class="text-sm font-bold text-slate-900">Ghi chú nội bộ</p>
-                    <textarea id="t-note" name="note" rows="2" maxlength="2000" placeholder="Khách không thấy ghi chú này" class="form-input"></textarea>
+                <div class="space-y-2 pt-4 border-t border-slate-100">
+                    <label for="t-note" class="form-label">Ghi chú nội bộ</label>
+                    <textarea id="t-note" name="note" rows="2" maxlength="2000" placeholder="Chỉ chủ nhà thấy" class="form-input"></textarea>
                 </div>
-
             </form>
 
-            <div class="px-4 sm:px-6 py-3 border-t border-slate-200 bg-white shrink-0 flex gap-2 pb-safe">
+            <div class="px-5 py-3 border-t border-slate-200 bg-white shrink-0 flex gap-2 pb-safe">
                 <button type="button" id="tenant-delete-btn" onclick="window.deleteTenant()" class="hidden btn-icon btn-danger-soft" aria-label="Xóa hồ sơ" title="Xóa hồ sơ">
                     <i data-lucide="trash-2" class="w-4 h-4"></i>
                 </button>
                 <button type="button" onclick="window.closeOverlay('tenant-drawer')" class="btn btn-secondary flex-1 sm:flex-none">Đóng</button>
-                <button type="submit" form="tenant-form" class="btn btn-primary flex-1 sm:ml-auto">Lưu hồ sơ</button>
+                <button type="submit" form="tenant-form" class="btn btn-primary flex-1 sm:flex-none sm:ml-auto">Lưu hồ sơ</button>
             </div>
         </div>
     </div>
@@ -199,14 +250,13 @@
     const tenantFields = ['full_name', 'phone', 'email', 'telegram_chat_id', 'date_of_birth', 'gender', 'id_number', 'id_issued_date', 'id_issued_place', 'permanent_address', 'occupation', 'note'];
     let currentTenantId = null;
 
-    /** Không truyền id = thêm khách mới. */
     window.openTenantDrawer = function (id = null) {
         const t = id ? tenants[id] : null;
         currentTenantId = id;
 
-        document.getElementById('tenant-drawer-avatar').innerHTML = window.avatarHtml(t ? t.full_name : '+', 'w-11 h-11 text-sm');
+        document.getElementById('tenant-drawer-avatar').innerHTML = window.avatarHtml(t ? t.full_name : '+', 'w-10 h-10 text-xs');
         document.getElementById('tenant-drawer-title').textContent = t ? t.full_name : 'Thêm thành viên';
-        document.getElementById('tenant-drawer-sub').textContent = t ? (t.status_label + (t.has_account ? ', đã có tài khoản' : '')) : 'Hồ sơ mới';
+        document.getElementById('tenant-drawer-sub').textContent = t ? (t.status_label + (t.has_account ? ' · Có tài khoản' : '')) : 'Hồ sơ mới';
         document.getElementById('tenant-form').action = t ? tenantUrls.update.replace('__ID__', id) : tenantUrls.store;
         document.getElementById('tenant-method').value = t ? 'PUT' : 'POST';
         tenantFields.forEach(f => { document.getElementById('t-' + f).value = t ? (t[f] ?? '') : ''; });
@@ -226,7 +276,7 @@
 
     window.deleteTenant = function () {
         document.getElementById('tenant-delete-form').action = tenantUrls.destroy.replace('__ID__', currentTenantId);
-        window.confirmSubmit('tenant-delete-form', { title: 'Xóa hồ sơ thành viên?', html: '<p class="text-sm text-slate-600 break-words">Chỉ xóa được hồ sơ chưa từng có trong hợp đồng nào.</p>', confirmText: 'Xóa hồ sơ', danger: true });
+        window.confirmSubmit('tenant-delete-form', { title: 'Xóa hồ sơ thành viên?', html: '<p class="text-sm text-slate-600 break-words">Chỉ xóa được hồ sơ chưa có hợp đồng.</p>', confirmText: 'Xóa', danger: true });
     };
 </script>
 @endpush

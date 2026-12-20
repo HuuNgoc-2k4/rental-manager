@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Services\BaseService;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -82,7 +83,7 @@ class DebtService extends BaseService
     public function getOverdueByRoom(): array
     {
         return collect($this->invoiceRepository->getOverdueByRoom())
-            ->map(fn (array $row) => ['remaining' => $row['remaining'], 'days' => (int) now()->startOfDay()->diffInDays($row['oldest_due'])])
+            ->map(fn (array $row) => ['remaining' => $row['remaining'], 'days' => (int) Carbon::parse($row['oldest_due'])->diffInDays(now()->startOfDay())])
             ->all();
     }
 

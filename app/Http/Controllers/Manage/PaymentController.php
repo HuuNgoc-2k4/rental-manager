@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\Manage\PaymentService;
+use App\Services\Manage\SepayService;
 use App\Validators\Manage\PaymentValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -19,10 +20,12 @@ class PaymentController extends Controller
     /**
      * @param PaymentService $paymentService
      * @param PaymentValidator $paymentValidator
+     * @param SepayService $sepayService
      */
     public function __construct(
         protected PaymentService $paymentService,
-        protected PaymentValidator $paymentValidator
+        protected PaymentValidator $paymentValidator,
+        protected SepayService $sepayService
     ) {}
 
     /**
@@ -116,5 +119,44 @@ class PaymentController extends Controller
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'attachment; filename="'.$file['file_name'].'"'
         ]);
+    }
+
+    /**
+     * Đồng bộ thủ công các giao dịch chuyển khoản mới nhất từ SePay để gạch nợ ngay.
+     *
+     * @param Request $request
+     * @return RedirectResponse|JsonResponse
+     */
+    public function syncSepay(Request $request)
+    {
+        // 1. Gọi Service kéo giao dịch từ SePay
+        $result = $this->sepayService->syncRecentTransactions($request->user());
+
+        // 2. Phản hồi
+        if ($request->expectsJson()) {
+            return response()->json($result, $result['status'] ? 200 : 422);
+        }
+
+        return back()->with($result['status'] ? 'success' : 'error', $result['message']);
+    }
+
+    /**
+     * Kiểm tra giao dịch trên SePay cho đúng một phiếu thu (giới hạn 5 giây mỗi lần bấm).
+     *
+     * @param Request $request
+     * @param Invoice $invoice
+     * @return RedirectResponse|JsonResponse
+     */
+    public function verifySepay(Request $request, Invoice $invoice)
+    {
+        // 1. Gọi Service kéo API SePay kiểm tra cho phiếu thu này
+        $result = $this->sepayService->verifyInvoicePayment($invoice, $request->user());
+
+        // 2. Phản hồi
+        if ($request->expectsJson()) {
+            return response()->json($result, $result['http_status']);
+        }
+
+        return back()->with($result['paid'] ? 'success' : 'error', $result['message']);
     }
 }

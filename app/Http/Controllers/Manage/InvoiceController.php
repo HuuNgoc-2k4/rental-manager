@@ -11,6 +11,7 @@ use App\Models\MeterReading;
 use App\Services\Manage\InvoiceService;
 use App\Services\Manage\MeterReadingService;
 use App\Services\Manage\PropertyService;
+use App\Services\Manage\SepayService;
 use App\Validators\Manage\InvoiceValidator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -29,12 +30,14 @@ class InvoiceController extends Controller
      * @param InvoiceValidator $invoiceValidator
      * @param MeterReadingService $readingService
      * @param PropertyService $propertyService
+     * @param SepayService $sepayService
      */
     public function __construct(
         protected InvoiceService $invoiceService,
         protected InvoiceValidator $invoiceValidator,
         protected MeterReadingService $readingService,
-        protected PropertyService $propertyService
+        protected PropertyService $propertyService,
+        protected SepayService $sepayService
     ) {}
 
     /**
@@ -171,13 +174,18 @@ class InvoiceController extends Controller
                 'show_url' => route('manage.invoices.show', $invoice),
                 'pdf_url' => route('manage.invoices.pdf', $invoice),
                 'pay_url' => route('manage.invoices.payments.store', $invoice),
+                'verify_url' => route('manage.invoices.verify-payment', $invoice),
+                'sepay_enabled' => $this->sepayService->isConfigured(),
+                'verify_cooldown' => $this->sepayService->verifyCooldownRemaining($invoice->id),
                 'payment_account_url' => route('manage.payment-accounts.index')
             ]);
         }
 
         return view('manage.invoices.show', [
             'invoice' => $invoice,
-            'qr' => $qr
+            'qr' => $qr,
+            'sepayEnabled' => $this->sepayService->isConfigured(),
+            'verifyCooldown' => $this->sepayService->verifyCooldownRemaining($invoice->id)
         ]);
     }
 
@@ -253,6 +261,7 @@ class InvoiceController extends Controller
             'show_url' => route('manage.invoices.show', $invoice),
             'pdf_url' => route('manage.invoices.pdf', $invoice),
             'pay_url' => route('manage.invoices.payments.store', $invoice),
+            'verify_url' => route('manage.invoices.verify-payment', $invoice),
             'issue_url' => route('manage.invoices.issue', $invoice)
         ];
     }

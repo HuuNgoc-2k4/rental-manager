@@ -23,7 +23,10 @@ use App\Http\Controllers\Member\HouseholdController;
 use App\Http\Controllers\Member\InvoiceController as MemberInvoiceController;
 use App\Http\Controllers\Member\ProfileController;
 use App\Http\Controllers\TenantImageController;
+use App\Http\Controllers\Webhook\SepayWebhookController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/webhooks/sepay', SepayWebhookController::class)->name('webhooks.sepay');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLoginForm'])->name('login');
@@ -110,6 +113,8 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         });
         Route::post('contracts/{contract}/invoices', [InvoiceController::class, 'store'])->name('contracts.invoices.store');
         Route::post('invoices/{invoice}/payments', [PaymentController::class, 'store'])->name('invoices.payments.store');
+        Route::post('invoices/{invoice}/verify-payment', [PaymentController::class, 'verifySepay'])->name('invoices.verify-payment');
+        Route::post('payments/sync-sepay', [PaymentController::class, 'syncSepay'])->name('payments.sync-sepay');
         Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
         Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::prefix('payment-accounts')->name('payment-accounts.')->group(function () {
@@ -147,6 +152,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::get('/contract', [MemberContractController::class, 'show'])->name('contract.show');
         Route::get('/invoices', [MemberInvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/invoices/{invoice}', [MemberInvoiceController::class, 'show'])->name('invoices.show');
+        Route::post('/invoices/{invoice}/verify-payment', [MemberInvoiceController::class, 'verifyPayment'])->name('invoices.verify-payment');
         Route::get('/invoices/{invoice}/pdf', [MemberInvoiceController::class, 'pdf'])->name('invoices.pdf');
 
         Route::middleware('can:manage-household')->prefix('household')->name('household.')->group(function () {

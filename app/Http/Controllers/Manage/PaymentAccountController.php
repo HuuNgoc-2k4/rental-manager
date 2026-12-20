@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Manage;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentAccount;
 use App\Services\Manage\PaymentAccountService;
+use App\Services\Manage\SepayService;
 use App\Validators\Manage\PaymentAccountValidator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -15,10 +16,12 @@ class PaymentAccountController extends Controller
     /**
      * @param PaymentAccountService $accountService
      * @param PaymentAccountValidator $accountValidator
+     * @param SepayService $sepayService
      */
     public function __construct(
         protected PaymentAccountService $accountService,
-        protected PaymentAccountValidator $accountValidator
+        protected PaymentAccountValidator $accountValidator,
+        protected SepayService $sepayService
     ) {}
 
     /**
@@ -28,7 +31,9 @@ class PaymentAccountController extends Controller
     {
         return view('manage.payment-accounts.index', [
             'account' => $this->accountService->getAccount(),
-            'providers' => config('vietqr.providers')
+            'providers' => config('vietqr.providers'),
+            'sepayEnabled' => $this->sepayService->isConfigured(),
+            'sepayWebhookEnabled' => $this->sepayService->isWebhookConfigured()
         ]);
     }
 

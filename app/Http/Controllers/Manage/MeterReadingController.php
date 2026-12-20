@@ -9,6 +9,7 @@ use App\Models\RoomMeter;
 use App\Services\Manage\MeterReadingService;
 use App\Services\Manage\MeterRecognitionService;
 use App\Services\Manage\PaymentAccountService;
+use App\Services\Manage\SepayService;
 use App\Validators\Manage\MeterReadingValidator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
@@ -24,12 +25,14 @@ class MeterReadingController extends Controller
      * @param MeterReadingValidator $readingValidator
      * @param MeterRecognitionService $recognitionService
      * @param PaymentAccountService $paymentAccountService
+     * @param SepayService $sepayService
      */
     public function __construct(
         protected MeterReadingService $readingService,
         protected MeterReadingValidator $readingValidator,
         protected MeterRecognitionService $recognitionService,
-        protected PaymentAccountService $paymentAccountService
+        protected PaymentAccountService $paymentAccountService,
+        protected SepayService $sepayService
     ) {}
 
     /**
@@ -56,7 +59,8 @@ class MeterReadingController extends Controller
             'nextPeriod' => $periodStart->copy()->addMonthNoOverflow()->format(MeterReading::PERIOD_FORMAT),
             'currentPeriod' => now()->format(MeterReading::PERIOD_FORMAT),
             'recognitionEnabled' => $this->recognitionService->isConfigured(),
-            'hasPaymentAccount' => (bool) $this->paymentAccountService->getAccount()
+            'hasPaymentAccount' => (bool) $this->paymentAccountService->getAccount(),
+            'sepayEnabled' => $this->sepayService->isConfigured()
         ]);
     }
 
@@ -115,7 +119,8 @@ class MeterReadingController extends Controller
                         'due_date' => $invoice->due_date->format('d/m'),
                         'show_url' => route('manage.invoices.show', $invoice),
                         'pdf_url' => route('manage.invoices.pdf', $invoice),
-                        'pay_url' => route('manage.invoices.payments.store', $invoice)
+                        'pay_url' => route('manage.invoices.payments.store', $invoice),
+                        'verify_url' => route('manage.invoices.verify-payment', $invoice)
                     ]
                 ])->all()
             ]);

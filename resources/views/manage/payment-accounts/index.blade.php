@@ -4,100 +4,138 @@
     $banks = collect($providers)->where('type', 'bank');
     $wallets = collect($providers)->where('type', 'wallet');
     $value = fn (string $field) => old($field, $account?->{$field});
+    $providerNames = collect($providers)->mapWithKeys(fn ($p, $code) => [$code => $p['name']])->all();
 @endphp
 
 @section('title', 'Cài đặt')
 
 @section('content')
-    @include('partials.settings-tabs')
+    <x-ui.settings-layout>
+        <div class="space-y-4">
+            <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+                <div class="xl:col-span-7">
+                    <x-ui.card title="Tài khoản nhận tiền (QR phiếu thu)" subtitle="Áp dụng chung cho mọi khu trọ, mã QR tự sinh trên phiếu thu còn nợ.">
+                        <x-slot:actions>
+                            @if($account)
+                                <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang dùng</span>
+                            @else
+                                <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa cài</span>
+                            @endif
+                        </x-slot:actions>
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-        <div class="lg:col-span-7 card p-4 sm:p-5 space-y-4">
-            <div class="flex items-start justify-between gap-3">
-                <div class="min-w-0">
-                    <h2 class="text-sm font-bold text-slate-900">Tài khoản nhận tiền (QR phiếu thu)</h2>
-                    <p class="text-xs text-slate-500 mt-0.5 break-words">Áp dụng chung cho tất cả khu trọ, mã QR tự sinh trên mọi phiếu thu còn nợ.</p>
-                </div>
-                @if($account)
-                    <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20 shrink-0">Đang dùng</span>
-                @else
-                    <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15 shrink-0">Chưa cài</span>
-                @endif
-            </div>
+                        <form id="account-form" method="POST" action="{{ route('manage.payment-accounts.save') }}" onsubmit="window.showGlobalLoading()" class="space-y-4">
+                            @csrf
+                            <div>
+                                <label for="account-provider" class="form-label">Ngân hàng hoặc ví</label>
+                                <select id="account-provider" name="provider_code" required class="form-input">
+                                    <option value="">Chọn ngân hàng hoặc ví</option>
+                                    <optgroup label="Ngân hàng">
+                                        @foreach($banks as $code => $bank)<option value="{{ $code }}" @selected($value('provider_code') === $code)>{{ $bank['name'] }}</option>@endforeach
+                                    </optgroup>
+                                    <optgroup label="Ví điện tử">
+                                        @foreach($wallets as $code => $wallet)<option value="{{ $code }}" @selected($value('provider_code') === $code)>{{ $wallet['name'] }}</option>@endforeach
+                                    </optgroup>
+                                </select>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label for="account-number" class="form-label">Số tài khoản / SĐT ví</label>
+                                    <input type="text" id="account-number" name="account_number" required inputmode="numeric" maxlength="30" value="{{ $value('account_number') }}" class="form-input tabular-nums">
+                                </div>
+                                <div>
+                                    <label for="account-name" class="form-label">Tên chủ tài khoản</label>
+                                    <input type="text" id="account-name" name="account_name" required maxlength="100" value="{{ $value('account_name') }}" class="form-input" placeholder="NGUYEN VAN A">
+                                </div>
+                            </div>
+                        </form>
 
-            <form id="account-form" method="POST" action="{{ route('manage.payment-accounts.save') }}" onsubmit="window.showGlobalLoading()" class="space-y-3.5">
-                @csrf
-                <div>
-                    <label for="account-provider" class="form-label">Ngân hàng hoặc ví</label>
-                    <select id="account-provider" name="provider_code" required class="form-input">
-                        <option value="">Chọn ngân hàng hoặc ví</option>
-                        <optgroup label="Ngân hàng">
-                            @foreach($banks as $code => $bank)<option value="{{ $code }}" @selected($value('provider_code') === $code)>{{ $bank['name'] }}</option>@endforeach
-                        </optgroup>
-                        <optgroup label="Ví điện tử">
-                            @foreach($wallets as $code => $wallet)<option value="{{ $code }}" @selected($value('provider_code') === $code)>{{ $wallet['name'] }}</option>@endforeach
-                        </optgroup>
-                    </select>
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label for="account-number" class="form-label">Số tài khoản / SĐT ví</label>
-                        <input type="text" id="account-number" name="account_number" required inputmode="numeric" maxlength="30" value="{{ $value('account_number') }}" class="form-input tabular-nums">
-                    </div>
-                    <div>
-                        <label for="account-name" class="form-label">Tên chủ tài khoản</label>
-                        <input type="text" id="account-name" name="account_name" required maxlength="100" value="{{ $value('account_name') }}" class="form-input" placeholder="NGUYEN VAN A">
-                    </div>
-                </div>
-            </form>
-
-            <div class="pt-2 border-t border-slate-100 flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
-                @if($account)
-                    <button type="button" class="btn btn-danger-soft" onclick="window.confirmSubmit('account-delete-form', {title: 'Xóa tài khoản nhận tiền?', html: 'Phiếu thu chưa thu sẽ tạm ẩn mã QR.', confirmText: 'Xóa', danger: true})"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa</button>
-                @endif
-                <button type="submit" form="account-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu</button>
-            </div>
-            @if($account)
-                <form id="account-delete-form" method="POST" action="{{ route('manage.payment-accounts.destroy', $account) }}" class="hidden">@csrf @method('DELETE')</form>
-            @endif
-        </div>
-
-        <div class="lg:col-span-5">
-            <div class="card p-4 sm:p-5 space-y-3">
-                <div class="flex items-center justify-between gap-3">
-                    <h2 class="text-sm font-bold text-slate-900">Đối soát tự động SePay</h2>
-                    @if($sepayEnabled || $sepayWebhookEnabled)
-                        <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang bật</span>
-                    @else
-                        <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa bật</span>
+                        <x-slot:footer>
+                            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+                                @if($account)
+                                    <button type="button" class="btn btn-danger-soft" onclick="window.confirmSubmit('account-delete-form', {title: 'Xóa tài khoản nhận tiền?', html: 'Phiếu thu chưa thu sẽ tạm ẩn mã QR.', confirmText: 'Xóa', danger: true})"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa</button>
+                                @endif
+                                <button type="submit" form="account-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu tài khoản</button>
+                            </div>
+                        </x-slot:footer>
+                    </x-ui.card>
+                    @if($account)
+                        <form id="account-delete-form" method="POST" action="{{ route('manage.payment-accounts.destroy', $account) }}" class="hidden">@csrf @method('DELETE')</form>
                     @endif
                 </div>
-                <dl class="divide-y divide-slate-100 text-sm">
-                    <div class="flex justify-between gap-3 py-2 first:pt-0">
-                        <dt class="text-slate-500">Đồng bộ API</dt>
-                        <dd class="font-semibold {{ $sepayEnabled ? 'text-slate-900' : 'text-slate-400' }}">{{ $sepayEnabled ? 'Đã kết nối' : 'Chưa cài token' }}</dd>
+
+                {{-- Thẻ xem trước trực tiếp (Live Preview Card) --}}
+                <div class="xl:col-span-5 space-y-4">
+                    <div class="rounded-2xl bg-gradient-to-br from-teal-800 to-teal-950 text-white p-5 shadow-md space-y-4">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-medium text-teal-200">Thẻ nhận tiền VietQR</span>
+                            <i data-lucide="qr-code" class="w-5 h-5 text-teal-300"></i>
+                        </div>
+                        <div>
+                            <p id="preview-bank" class="text-xs text-teal-200/90">{{ $providerNames[$value('provider_code')] ?? 'Chưa chọn ngân hàng' }}</p>
+                            <p id="preview-number" class="text-xl font-bold tracking-wider tabular-nums mt-1 break-all">{{ $value('account_number') ?: '•••• •••• ••••' }}</p>
+                        </div>
+                        <div class="pt-3 border-t border-white/15 flex items-center justify-between gap-2 text-xs">
+                            <span id="preview-holder" class="font-semibold uppercase tracking-wide break-words">{{ $value('account_name') ?: 'TÊN CHỦ TÀI KHOẢN' }}</span>
+                            <span class="text-teal-200/80 shrink-0">Tự động sinh QR</span>
+                        </div>
                     </div>
-                    <div class="flex justify-between gap-3 py-2">
-                        <dt class="text-slate-500">Webhook tức thì</dt>
-                        <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-slate-900' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Sẵn sàng' : 'Chưa cài khóa' }}</dd>
-                    </div>
-                    <div class="py-2 last:pb-0 space-y-1.5">
-                        <dt class="text-xs text-slate-500">URL nhận Webhook (dùng khi chạy tên miền công khai)</dt>
-                        <dd class="flex items-start gap-2">
-                            <code class="flex-1 min-w-0 break-all rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs text-slate-700">{{ route('webhooks.sepay') }}</code>
-                            <button type="button" onclick="window.copyText(@js(route('webhooks.sepay')), 'Đã sao chép URL Webhook')" class="btn btn-outline btn-sm shrink-0">Chép</button>
-                        </dd>
-                    </div>
-                </dl>
-                @if($sepayEnabled)
-                    <form method="POST" action="{{ route('manage.payments.sync-sepay') }}" onsubmit="window.showGlobalLoading()" class="pt-2 border-t border-slate-100">
-                        @csrf
-                        <button type="submit" class="btn btn-outline w-full">
-                            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Kiểm tra giao dịch SePay ngay
-                        </button>
-                    </form>
-                @endif
+
+                    <x-ui.card title="Đối soát tự động SePay">
+                        <x-slot:actions>
+                            @if($sepayEnabled || $sepayWebhookEnabled)
+                                <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang bật</span>
+                            @else
+                                <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa bật</span>
+                            @endif
+                        </x-slot:actions>
+                        <dl class="divide-y divide-slate-100 text-sm">
+                            <div class="flex justify-between gap-3 py-2 first:pt-0">
+                                <dt class="text-slate-500">Đồng bộ API</dt>
+                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? 'Đã kết nối' : 'Chưa cài token' }}</dd>
+                            </div>
+                            <div class="flex justify-between gap-3 py-2">
+                                <dt class="text-slate-500">Webhook tức thì</dt>
+                                <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Sẵn sàng' : 'Chưa cài khóa' }}</dd>
+                            </div>
+                            <div class="py-2 last:pb-0 space-y-1.5">
+                                <dt class="text-xs text-slate-500">URL nhận Webhook</dt>
+                                <dd class="flex items-start gap-2">
+                                    <code class="flex-1 min-w-0 break-all rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs text-slate-700">{{ route('webhooks.sepay') }}</code>
+                                    <button type="button" onclick="window.copyText(@js(route('webhooks.sepay')), 'Đã sao chép URL Webhook')" class="btn btn-outline btn-sm shrink-0">Chép</button>
+                                </dd>
+                            </div>
+                        </dl>
+                        @if($sepayEnabled)
+                            <form method="POST" action="{{ route('manage.payments.sync-sepay') }}" onsubmit="window.showGlobalLoading()" class="pt-3 mt-3 border-t border-slate-100">
+                                @csrf
+                                <button type="submit" class="btn btn-outline w-full">
+                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Kiểm tra giao dịch SePay ngay
+                                </button>
+                            </form>
+                        @endif
+                    </x-ui.card>
+                </div>
             </div>
         </div>
-    </div>
+    </x-ui.settings-layout>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    const providers = @json($providerNames);
+    const provEl = document.getElementById('account-provider');
+    const numEl = document.getElementById('account-number');
+    const nameEl = document.getElementById('account-name');
+
+    function syncPreview() {
+        document.getElementById('preview-bank').textContent = providers[provEl?.value] || 'Chưa chọn ngân hàng';
+        document.getElementById('preview-number').textContent = numEl?.value?.trim() || '•••• •••• ••••';
+        document.getElementById('preview-holder').textContent = nameEl?.value?.trim() || 'TÊN CHỦ TÀI KHOẢN';
+    }
+    provEl?.addEventListener('change', syncPreview);
+    numEl?.addEventListener('input', syncPreview);
+    nameEl?.addEventListener('input', syncPreview);
+})();
+</script>
+@endpush

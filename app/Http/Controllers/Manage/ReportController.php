@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Manage;
 
 use App\Http\Controllers\Controller;
+use App\Services\Manage\DebtService;
+use App\Services\Manage\PropertyService;
 use App\Services\Manage\ReportService;
-use Illuminate\Http\RedirectResponse;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -14,18 +16,45 @@ class ReportController extends Controller
 
     /**
      * @param ReportService $reportService
+     * @param PropertyService $propertyService
+     * @param DebtService $debtService
      */
-    public function __construct(protected ReportService $reportService) {}
+    public function __construct(
+        protected ReportService $reportService,
+        protected PropertyService $propertyService,
+        protected DebtService $debtService
+    ) {}
 
     /**
-     * Báo cáo đã gộp vào trang Tổng quan, giữ đường dẫn cũ để link và bookmark không hỏng.
+     * Trang Báo cáo & Phân tích hiệu suất tòa nhà (kinh tế khai thác, cơ cấu doanh thu, biến động khách, so sánh theo khu).
      *
      * @param Request $request
-     * @return RedirectResponse
+     * @return View
      */
-    public function index(Request $request)
+    public function index(Request $request): View
     {
-        return redirect()->route('dashboard', $request->only(['year', 'period', 'property_id']));
+        // 1. Chuẩn hóa bộ lọc năm, kỳ và khu trọ
+        $filters = $this->reportService->resolveFilters($request->only(['year', 'period', 'property_id']));
+        $propertyId = $filters['property_id'];
+
+        // 2. Tính toán các chỉ số quản trị tài sản và dòng tiền năm
+        $portfolio = $this->reportService->getPortfolioEconomics($propertyId);
+        $debt = $this->debtService->getOverview($propertyId);
+        $debtByProperty = $debt['rows']
+            ->groupBy(fn ($row) => $row['room']->property_id)
+            ->map(fn ($group) => (int) $group->sum('remaining'))
+            ->all();
+
+        return view('manage.reports.index', [
+            'filters' => $filters,
+            'properties' => $this->propertyService->getList(),
+            'portfolio' => $portfolio,
+            'revenue' => $this->reportService->getRevenue($filters['year'], $propertyId),
+            'revenueBreakdown' => $this->reportService->getRevenueBreakdown($filters['year'], $propertyId),
+            'turnover' => $this->reportService->getTurnover($filters['year'], $propertyId),
+            'propertyMatrix' => $this->reportService->getPropertyPerformance($filters['year'], $propertyId, $portfolio, $debtByProperty),
+            'consumption' => $this->reportService->getConsumption($filters['period'], $propertyId)
+        ]);
     }
 
     /**

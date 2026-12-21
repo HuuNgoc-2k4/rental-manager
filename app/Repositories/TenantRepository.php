@@ -55,6 +55,29 @@ class TenantRepository extends BaseRepository implements TenantRepositoryInterfa
     }
 
     /**
+     * Tìm nhanh cư dân theo tên, SĐT hoặc CCCD.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection
+    {
+        $like = '%'.addcslashes($keyword, '%_\\').'%';
+
+        return $this->newQuery()
+            ->with('liveLink.contract.room.property')
+            ->where(function (Builder $q) use ($like) {
+                $q->where('full_name', 'like', $like)
+                    ->orWhere('phone', 'like', $like)
+                    ->orWhere('id_number', 'like', $like);
+            })
+            ->orderBy('full_name')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
      * @param int $userId
      * @return Tenant|null
      */

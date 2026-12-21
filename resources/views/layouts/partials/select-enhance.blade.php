@@ -2,7 +2,7 @@
 <script>
     (function () {
         const CHEVRON = '<svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" data-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-        const CHECK = '<svg class="w-4 h-4 text-orange-600 shrink-0 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+        const CHECK = '<svg class="w-4 h-4 text-teal-700 shrink-0 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
         // Class về kích thước và vị trí chuyển từ select sang khung bọc để khung bọc chiếm đúng chỗ của select cũ
         const LAYOUT_CLASS = /^(?:(?:sm|md|lg|xl|2xl):)?(?:w-|min-w-|max-w-|flex-|shrink|grow|basis-|col-span-|order-|self-|m[trblxy]?-)/;
         const SEARCH_THRESHOLD = 8;
@@ -26,7 +26,7 @@
 
         /** Dựng một ô chọn cho `select`. */
         function enhance(select) {
-            if (select.multiple || select.dataset.enhanced || select.hasAttribute('data-native')) return;
+            if (select.multiple || select.dataset.enhanced || select.hasAttribute('data-native') || select.classList.contains('flatpickr-monthDropdown-months')) return;
             select.dataset.enhanced = '1';
 
             const layoutClasses = [...select.classList].filter(c => LAYOUT_CLASS.test(c) && c !== 'w-full');
@@ -42,14 +42,15 @@
             select.tabIndex = -1;
             select.setAttribute('aria-hidden', 'true');
 
+            const keepSingleLine = select.classList.contains('whitespace-nowrap');
             const trigger = document.createElement('button');
             trigger.type = 'button';
-            trigger.className = 'form-input flex items-center justify-between gap-2 text-left';
+            trigger.className = 'form-input flex items-center justify-between gap-1.5 text-left' + (select.classList.contains('tabular-nums') ? ' tabular-nums' : '');
             trigger.setAttribute('aria-haspopup', 'listbox');
             trigger.setAttribute('aria-expanded', 'false');
             if (select.getAttribute('aria-label')) trigger.setAttribute('aria-label', select.getAttribute('aria-label'));
             if (select.id) trigger.dataset.selectFor = select.id;
-            trigger.innerHTML = '<span class="min-w-0 flex-1 break-words" data-select-text></span>' + CHEVRON;
+            trigger.innerHTML = '<span class="min-w-0 flex-1 ' + (keepSingleLine ? 'whitespace-nowrap' : 'break-words') + '" data-select-text></span>' + CHEVRON;
             wrapper.appendChild(trigger);
 
             const refresh = () => {
@@ -119,7 +120,7 @@
                         item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
                         item.disabled = option.disabled;
                         item.className = 'flex items-center gap-2 w-full min-h-[44px] px-4 py-2 text-sm text-left break-words transition-colors disabled:opacity-40 disabled:cursor-not-allowed '
-                            + (isSelected ? 'text-orange-700 font-semibold bg-orange-50' : (option.value === '' ? 'text-slate-500 hover:bg-slate-50' : 'text-slate-700 hover:bg-slate-50'));
+                            + (isSelected ? 'text-teal-800 font-semibold bg-teal-50' : (option.value === '' ? 'text-slate-500 hover:bg-slate-50' : 'text-slate-700 hover:bg-slate-50'));
                         item.innerHTML = '<span class="min-w-0 flex-1"></span>' + (isSelected ? CHECK : '');
                         item.firstChild.textContent = option.textContent.trim();
                         item.addEventListener('click', () => choose(option.value));
@@ -132,7 +133,7 @@
 
                 // Đặt menu ngay dưới ô chọn, không đủ chỗ thì mở lên trên
                 const rect = trigger.getBoundingClientRect();
-                const width = Math.max(rect.width, 180);
+                const width = Math.max(rect.width, 160);
                 const left = Math.min(Math.max(rect.left, VIEWPORT_GAP), window.innerWidth - width - VIEWPORT_GAP);
                 const spaceBelow = window.innerHeight - rect.bottom - VIEWPORT_GAP;
                 const spaceAbove = rect.top - VIEWPORT_GAP;

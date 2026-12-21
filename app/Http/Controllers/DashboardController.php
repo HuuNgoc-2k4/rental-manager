@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Manage\ApprovalService;
 use App\Services\Manage\DebtService;
+use App\Services\Manage\InvoiceService;
 use App\Services\Manage\PropertyService;
 use App\Services\Manage\ReportService;
 use App\Services\Member\BillingService;
@@ -21,6 +22,7 @@ class DashboardController extends Controller
      * @param BillingService $billingService
      * @param ReportService $reportService
      * @param DebtService $debtService
+     * @param InvoiceService $invoiceService
      */
     public function __construct(
         protected HouseholdService $householdService,
@@ -28,7 +30,8 @@ class DashboardController extends Controller
         protected ApprovalService $approvalService,
         protected BillingService $billingService,
         protected ReportService $reportService,
-        protected DebtService $debtService
+        protected DebtService $debtService,
+        protected InvoiceService $invoiceService
     ) {}
 
     /**
@@ -41,33 +44,41 @@ class DashboardController extends Controller
     {
         $user = Auth::user();
 
-        // 1. Người thuê: cổng thành viên
+        // 1. Người thuê: cổng thành viên kèm biểu đồ tiêu thụ điện nước của chính phòng mình
         if (!$user->isAdmin()) {
+            $household = $this->householdService->getPortal($user);
+
             return view('member.dashboard', [
                 'user' => $user,
-                'household' => $this->householdService->getPortal($user),
+                'household' => $household,
                 'profile' => $this->householdService->getOwnProfile($user),
                 'contractDocument' => $this->householdService->getContractDocument($user),
-                'billing' => $this->billingService->getSummary($user)
+                'billing' => $this->billingService->getSummary($user),
+                'trend' => $household ? $this->invoiceService->getTrend($household['contract']->id) : []
             ]);
         }
 
-        // 2. Chủ nhà: tổng quan gồm tài chính, phòng, việc chờ duyệt và báo cáo theo bộ lọc khu / năm / kỳ điện nước
+        // 2. Chủ nhà: Trạm điều hành hiện tại & kỳ thu tháng này (tách bạch khỏi trang Báo cáo năm)
         $filters = $this->reportService->resolveFilters($request->only(['year', 'period', 'property_id']));
-        $debt = $this->debtService->getOverview($filters['property_id']);
+        $propertyId = $filters['property_id'];
+        $debt = $this->debtService->getOverview($propertyId);
+        $portfolio = $this->reportService->getPortfolioEconomics($propertyId);
+        $cycle = $this->reportService->getMonthlyCycleProgress($filters['period'], $propertyId);
+        $contractIssues = $this->reportService->getActionableContractIssues($propertyId);
 
         return view('dashboard.index', [
             'user' => $user,
             'filters' => $filters,
             'properties' => $this->propertyService->getList(),
+            'portfolio' => $portfolio,
+            'cycle' => $cycle,
+            'collectedThisMonth' => $this->reportService->getCollectedThisMonth($propertyId),
+            'debtTotals' => $debt['totals'],
+            'overdueList' => $debt['rows']->filter(fn ($r) => $r['max_days'] > 0)->take(5)->values(),
+            'unsettledContracts' => $debt['unsettled'],
             'pendingMembers' => $this->approvalService->getPendingMembers(),
             'declarations' => $this->approvalService->getSubmittedDeclarations(),
-            'collectedThisMonth' => $this->reportService->getCollectedThisMonth($filters['property_id']),
-            'debtTotals' => $debt['totals'],
-            'unsettledCount' => $debt['unsettled']->count(),
-            'revenue' => $this->reportService->getRevenue($filters['year'], $filters['property_id']),
-            'occupancy' => $this->reportService->getOccupancy($filters['property_id']),
-            'consumption' => $this->reportService->getConsumption($filters['period'], $filters['property_id'])
+            'contractIssues' => $contractIssues
         ]);
     }
 }

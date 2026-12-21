@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Services\Manage\ApprovalService;
+use App\Services\Manage\ActionCenterService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -22,9 +22,17 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Badge số mục chờ duyệt (chỉ admin), gắn vào layout để sidebar, navbar, thanh đáy dùng chung 1 query qua @include.
+        // Gắn số mục chờ duyệt + trung tâm việc cần xử lý (chỉ admin) một lần cho toàn bộ layout.
         View::composer('layouts.app', function ($view) {
-            $view->with('pendingApprovalCount', Auth::user()?->isAdmin() ? app(ApprovalService::class)->pendingCount() : 0);
+            if (!Auth::user()?->isAdmin()) {
+                $view->with('pendingApprovalCount', 0)->with('actionCenter', ['total' => 0, 'counts' => [], 'items' => []]);
+
+                return;
+            }
+
+            $actionCenter = app(ActionCenterService::class)->getSummary();
+            $view->with('pendingApprovalCount', $actionCenter['pending_approvals'])
+                ->with('actionCenter', $actionCenter);
         });
     }
 }

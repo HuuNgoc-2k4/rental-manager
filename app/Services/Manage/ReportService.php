@@ -2,18 +2,23 @@
 
 namespace App\Services\Manage;
 
+use App\Enums\Invoice\InvoiceItemType;
 use App\Enums\Meter\MeterType;
+use App\Enums\Property\RoomStatus;
+use App\Repositories\Interfaces\ContractRepositoryInterface;
 use App\Repositories\Interfaces\InvoiceRepositoryInterface;
 use App\Repositories\Interfaces\MeterReadingRepositoryInterface;
 use App\Repositories\Interfaces\PaymentRepositoryInterface;
 use App\Repositories\Interfaces\PropertyRepositoryInterface;
+use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Validators\Manage\ReportValidator;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Báo cáo cho chủ nhà: doanh thu (phải thu vs thực thu), tỉ lệ lấp đầy, tiêu thụ điện nước theo phòng.
- * Tiền "phải thu" tính theo kỳ phiếu thu, tiền "thực thu" tính theo ngày thu, hai số này lệch nhau là bình thường.
+ * Báo cáo và chỉ số kinh doanh cho chủ tòa nhà:
+ * hiệu suất khai thác (lấp đầy vật lý / kinh tế, thất thoát phòng trống, tiền cọc đang giữ),
+ * doanh thu 12 tháng, cơ cấu nguồn thu, biến động khách vào/ra, so sánh theo khu và điện nước.
  */
 class ReportService
 {
@@ -22,6 +27,8 @@ class ReportService
      * @param PaymentRepositoryInterface $paymentRepository
      * @param MeterReadingRepositoryInterface $readingRepository
      * @param PropertyRepositoryInterface $propertyRepository
+     * @param RoomRepositoryInterface $roomRepository
+     * @param ContractRepositoryInterface $contractRepository
      * @param ReportValidator $reportValidator
      * @param MeterReadingService $readingService
      */
@@ -30,6 +37,8 @@ class ReportService
         protected PaymentRepositoryInterface $paymentRepository,
         protected MeterReadingRepositoryInterface $readingRepository,
         protected PropertyRepositoryInterface $propertyRepository,
+        protected RoomRepositoryInterface $roomRepository,
+        protected ContractRepositoryInterface $contractRepository,
         protected ReportValidator $reportValidator,
         protected MeterReadingService $readingService
     ) {}
@@ -152,6 +161,249 @@ class ReportService
             'totals' => ['electric' => (float) $rows->sum('electric'), 'water' => (float) $rows->sum('water')],
             'max_electric' => (float) max(1, $rows->max('electric')),
             'max_water' => (float) max(1, $rows->max('water'))
+        ];
+    }
+
+    /**
+     * Hiệu suất khai thác tài sản (chỉ số chủ tòa nhà):
+     * lấp đầy vật lý vs kinh tế, thất thoát phòng trống/tháng, doanh thu TB/phòng (RevPAR),
+     * tổng tiền cọc đang nắm giữ, số cư dân lưu trú và chi tiết từng khu (kèm danh sách phòng trống).
+     *
+     * @param int|null $propertyId
+     * @return array<string, mixed>
+     */
+    public function getPortfolioEconomics(?int $propertyId = null): array
+    {
+        $properties = $this->propertyRepository->listWithRoomCounts()
+            ->when($propertyId, fn ($list) => $list->where('id', $propertyId))
+            ->values();
+        $roomsByProperty = $this->roomRepository->getForPortfolio($propertyId)->groupBy('property_id');
+
+        $totalRooms = 0;
+        $occupiedRooms = 0;
+        $vacantRooms = 0;
+        $maintenanceRooms = 0;
+        $potentialRent = 0;
+        $actualRent = 0;
+        $vacancyLoss = 0;
+        $depositsHeld = 0;
+        $residentsCount = 0;
+
+        $propertyStats = $properties->map(function ($property) use (
+            $roomsByProperty,
+            &$totalRooms,
+            &$occupiedRooms,
+            &$vacantRooms,
+            &$maintenanceRooms,
+            &$potentialRent,
+            &$actualRent,
+            &$vacancyLoss,
+            &$depositsHeld,
+            &$residentsCount
+        ) {
+            $rooms = $roomsByProperty->get($property->id, collect());
+            $pTotal = $rooms->count();
+            $pOccupied = 0;
+            $pVacant = 0;
+            $pMaintenance = 0;
+            $pPotential = 0;
+            $pActual = 0;
+            $pLoss = 0;
+            $pDeposits = 0;
+            $pResidents = 0;
+            $pVacantList = collect();
+
+            foreach ($rooms as $room) {
+                $contract = $room->activeContract;
+                $doc = $contract?->document;
+                $effectiveRent = (int) ($doc->rent ?? $room->base_rent);
+                $pPotential += $effectiveRent;
+
+                if ($room->status === RoomStatus::Occupied->value) {
+                    $pOccupied++;
+                    $pActual += $effectiveRent;
+                    $pDeposits += (int) ($doc->deposit ?? 0);
+                    $pResidents += $contract?->residents?->count() ?? 0;
+                } elseif ($room->status === RoomStatus::Maintenance->value) {
+                    $pMaintenance++;
+                    $pLoss += (int) $room->base_rent;
+                } else {
+                    $pVacant++;
+                    $pLoss += (int) $room->base_rent;
+                    $pVacantList->push($room);
+                }
+            }
+
+            $totalRooms += $pTotal;
+            $occupiedRooms += $pOccupied;
+            $vacantRooms += $pVacant;
+            $maintenanceRooms += $pMaintenance;
+            $potentialRent += $pPotential;
+            $actualRent += $pActual;
+            $vacancyLoss += $pLoss;
+            $depositsHeld += $pDeposits;
+            $residentsCount += $pResidents;
+
+            return [
+                'property' => $property,
+                'total' => $pTotal,
+                'occupied' => $pOccupied,
+                'vacant' => $pVacant,
+                'maintenance' => $pMaintenance,
+                'occupancy_rate' => $pTotal > 0 ? (int) round($pOccupied * 100 / $pTotal) : 0,
+                'potential_rent' => $pPotential,
+                'actual_rent' => $pActual,
+                'vacancy_loss' => $pLoss,
+                'economic_rate' => $pPotential > 0 ? (int) round($pActual * 100 / $pPotential) : 0,
+                'deposits_held' => $pDeposits,
+                'residents_count' => $pResidents,
+                'vacant_rooms' => $pVacantList
+            ];
+        });
+
+        return [
+            'total' => $totalRooms,
+            'occupied' => $occupiedRooms,
+            'vacant' => $vacantRooms,
+            'maintenance' => $maintenanceRooms,
+            'occupancy_rate' => $totalRooms > 0 ? (int) round($occupiedRooms * 100 / $totalRooms) : 0,
+            'potential_rent' => $potentialRent,
+            'actual_rent' => $actualRent,
+            'vacancy_loss' => $vacancyLoss,
+            'economic_rate' => $potentialRent > 0 ? (int) round($actualRent * 100 / $potentialRent) : 0,
+            'avg_rent_occupied' => $occupiedRooms > 0 ? (int) round($actualRent / $occupiedRooms) : 0,
+            'revpar' => $totalRooms > 0 ? (int) round($actualRent / $totalRooms) : 0,
+            'deposits_held' => $depositsHeld,
+            'residents_count' => $residentsCount,
+            'properties' => $propertyStats
+        ];
+    }
+
+    /**
+     * Phễu tiến độ chu kỳ thu tiền kỳ hiện tại cho trang Tổng quan (Chốt số -> Phát hành phiếu -> Thu đủ).
+     *
+     * @param string|null $period YYYY-MM (mặc định kỳ chốt số hiện tại)
+     * @param int|null $propertyId
+     * @return array<string, mixed>
+     */
+    public function getMonthlyCycleProgress(?string $period = null, ?int $propertyId = null): array
+    {
+        $targetPeriod = $period ?? $this->readingService->defaultPeriod();
+        $billableRooms = $this->roomRepository->getForReadingSheet($targetPeriod)
+            ->when($propertyId, fn ($rooms) => $rooms->where('property_id', $propertyId));
+        $billableCount = $billableRooms->count();
+
+        $recordedCount = $this->readingRepository->sumConsumptionByRoom($targetPeriod, $propertyId)
+            ->pluck('room_id')
+            ->unique()
+            ->count();
+
+        $funnel = $this->invoiceRepository->getPeriodFunnelStats($targetPeriod, $propertyId);
+
+        return [
+            'period' => $targetPeriod,
+            'period_label' => Carbon::createFromFormat('Y-m', $targetPeriod)->format('m/Y'),
+            'billable_rooms' => $billableCount,
+            'recorded_rooms' => min($recordedCount, $billableCount),
+            'issued_rooms' => min($funnel['issued_rooms'], $billableCount),
+            'paid_rooms' => min($funnel['paid_rooms'], $billableCount),
+            'billed' => $funnel['billed'],
+            'paid' => $funnel['paid'],
+            'remaining' => $funnel['remaining'],
+            'paid_rate' => $billableCount > 0 ? (int) round($funnel['paid_rooms'] * 100 / $billableCount) : 0
+        ];
+    }
+
+    /**
+     * Cơ cấu nguồn thu trong năm (tiền phòng, điện, nước, dịch vụ, phát sinh).
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array{items: array<int, array{type: string, label: string, color: string, amount: int, share: int}>, total: int}
+     */
+    public function getRevenueBreakdown(int $year, ?int $propertyId = null): array
+    {
+        $sums = $this->invoiceRepository->sumItemsByTypeInYear($year, $propertyId);
+        $meta = [
+            InvoiceItemType::Rent->value => ['Tiền phòng', '#0f766e'],
+            InvoiceItemType::Electric->value => ['Tiền điện', '#f59e0b'],
+            InvoiceItemType::Water->value => ['Tiền nước', '#0ea5e9'],
+            InvoiceItemType::Service->value => ['Dịch vụ cố định', '#6366f1'],
+            InvoiceItemType::Extra->value => ['Phát sinh / Giảm trừ', '#94a3b8']
+        ];
+
+        $grossTotal = max(0, (int) array_sum($sums));
+        $items = [];
+        foreach ($meta as $type => [$label, $color]) {
+            $amount = (int) ($sums[$type] ?? 0);
+            $items[] = [
+                'type' => $type,
+                'label' => $label,
+                'color' => $color,
+                'amount' => $amount,
+                'share' => $grossTotal > 0 ? (int) round(max(0, $amount) * 100 / $grossTotal) : 0
+            ];
+        }
+
+        return ['items' => $items, 'total' => $grossTotal];
+    }
+
+    /**
+     * Biến động hợp đồng (vào mới / trả phòng) 12 tháng trong năm.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array{rows: array<int, array{month: string, move_ins: int, move_outs: int}>, totals: array{move_ins: int, move_outs: int, net: int}}
+     */
+    public function getTurnover(int $year, ?int $propertyId = null): array
+    {
+        return $this->contractRepository->getMonthlyTurnover($year, $propertyId);
+    }
+
+    /**
+     * Bảng so sánh hiệu quả vận hành và tài chính từng khu trọ trong năm.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @param array<string, mixed> $portfolio
+     * @param array<int, int> $debtByProperty
+     * @return Collection
+     */
+    public function getPropertyPerformance(int $year, ?int $propertyId, array $portfolio, array $debtByProperty): Collection
+    {
+        $billedByProperty = $this->invoiceRepository->sumBilledByPropertyInYear($year);
+        $collectedByProperty = $this->paymentRepository->sumCollectedByPropertyInYear($year);
+
+        return $portfolio['properties']->map(function (array $row) use ($billedByProperty, $collectedByProperty, $debtByProperty) {
+            $id = $row['property']->id;
+            $billed = (int) ($billedByProperty[$id] ?? 0);
+            $collected = (int) ($collectedByProperty[$id] ?? 0);
+
+            return $row + [
+                'billed_year' => $billed,
+                'collected_year' => $collected,
+                'collection_rate' => $billed > 0 ? (int) round($collected * 100 / $billed) : null,
+                'debt_remaining' => (int) ($debtByProperty[$id] ?? 0)
+            ];
+        });
+    }
+
+    /**
+     * Hợp đồng đang hiệu lực có vấn đề cần xử lý trên Tổng quan (văn bản yêu cầu sửa, sắp/đã hết hạn 30 ngày).
+     *
+     * @param int|null $propertyId
+     * @return array{rejected: Collection, expiring: Collection}
+     */
+    public function getActionableContractIssues(?int $propertyId = null): array
+    {
+        $issues = $this->contractRepository->getActionableIssues();
+        if (!$propertyId) {
+            return $issues;
+        }
+
+        return [
+            'rejected' => $issues['rejected']->filter(fn ($c) => $c->room->property_id === $propertyId)->values(),
+            'expiring' => $issues['expiring']->filter(fn ($c) => $c->room->property_id === $propertyId)->values()
         ];
     }
 

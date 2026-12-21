@@ -45,6 +45,23 @@ interface RoomRepositoryInterface extends BaseRepositoryInterface
     public function hasContracts(Room $room): bool;
 
     /**
+     * Toàn bộ phòng (tùy chọn lọc khu) kèm khu, hợp đồng hiệu lực, văn bản và cư dân cho tính hiệu suất khai thác.
+     *
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getForPortfolio(?int $propertyId = null): Collection;
+
+    /**
+     * Tìm nhanh phòng theo tên phòng, tên khu hoặc tên chủ hộ đang thuê.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection;
+
+    /**
      * @param Room $room
      * @return bool
      */

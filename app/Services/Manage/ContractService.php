@@ -22,6 +22,8 @@ use App\Repositories\Interfaces\UserRepositoryInterface;
 use App\Services\AccountService;
 use App\Services\BaseService;
 use Carbon\Carbon;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -54,6 +56,33 @@ class ContractService extends BaseService
         protected AccountService $accountService
     ) {
         parent::__construct($model);
+    }
+
+    /**
+     * Danh sách hợp đồng phân trang và bộ đếm theo từng giai đoạn vòng đời.
+     *
+     * @param array<string, mixed> $filters
+     * @return array{contracts: LengthAwarePaginator, counts: array<string, int>}
+     */
+    public function getListing(array $filters): array
+    {
+        $propertyId = !empty($filters['property_id']) ? (int) $filters['property_id'] : null;
+
+        return [
+            'contracts' => $this->contractRepository->paginateWithFilters($filters),
+            'counts' => $this->contractRepository->getLifecycleCounts($propertyId)
+        ];
+    }
+
+    /**
+     * Lịch sử hợp đồng đã kết thúc của một phòng.
+     *
+     * @param int $roomId
+     * @return Collection
+     */
+    public function getPastForRoom(int $roomId): Collection
+    {
+        return $this->contractRepository->getPastForRoom($roomId);
     }
 
     /**

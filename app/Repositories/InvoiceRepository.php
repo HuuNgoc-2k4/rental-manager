@@ -290,6 +290,118 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
+     * Tìm nhanh phiếu thu theo mã, phòng hoặc chủ hộ.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection
+    {
+        $like = '%'.addcslashes($keyword, '%_\\').'%';
+
+        return $this->newQuery()
+            ->with(['room.property', 'contract.contractTenants' => fn ($q) => $q->where('is_primary', true), 'contract.contractTenants.tenant'])
+            ->where(function ($q) use ($like) {
+                $q->where('code', 'like', $like)
+                    ->orWhereHas('room', fn ($r) => $r->where('name', 'like', $like))
+                    ->orWhereHas('contract.contractTenants.tenant', fn ($t) => $t->where('full_name', 'like', $like));
+            })
+            ->orderByDesc('period')
+            ->orderByDesc('id')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Đếm phiếu thu chưa thu xong trong kỳ.
+     *
+     * @param string $period YYYY-MM
+     * @return int
+     */
+    public function countOpenInPeriod(string $period): int
+    {
+        return $this->newQuery()
+            ->where('period', $period)
+            ->where(function ($q) {
+                $q->where('status', InvoiceStatus::Draft->value)
+                    ->orWhere(function ($w) {
+                        $w->where('status', InvoiceStatus::Issued->value)
+                            ->whereColumn('paid_amount', '<', 'total');
+                    });
+            })
+            ->count();
+    }
+
+    /**
+     * Tổng tiền theo loại khoản mục (tiền phòng, điện, nước, dịch vụ, phát sinh) của phiếu đã phát hành trong năm.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array<string, int>
+     */
+    public function sumItemsByTypeInYear(int $year, ?int $propertyId = null): array
+    {
+        return InvoiceItem::query()
+            ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
+            ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
+            ->whereIn('invoices.status', InvoiceStatus::billedValues())
+            ->where('invoices.period', 'like', $year.'-%')
+            ->when($propertyId, fn ($q) => $q->where('rooms.property_id', $propertyId))
+            ->selectRaw('invoice_items.type, SUM(invoice_items.amount) as total')
+            ->groupBy('invoice_items.type')
+            ->pluck('total', 'type')
+            ->map(fn ($total) => (int) $total)
+            ->all();
+    }
+
+    /**
+     * Tổng phải thu theo khu trọ trong một năm.
+     *
+     * @param int $year
+     * @return array<int, int>
+     */
+    public function sumBilledByPropertyInYear(int $year): array
+    {
+        return $this->newQuery()
+            ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
+            ->whereIn('invoices.status', InvoiceStatus::billedValues())
+            ->where('invoices.period', 'like', $year.'-%')
+            ->selectRaw('rooms.property_id, SUM(invoices.total) as total')
+            ->groupBy('rooms.property_id')
+            ->pluck('total', 'property_id')
+            ->map(fn ($total) => (int) $total)
+            ->all();
+    }
+
+    /**
+     * Thống kê phễu phát hành và thu tiền của một kỳ.
+     *
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @return array{issued_rooms: int, paid_rooms: int, billed: int, paid: int, remaining: int}
+     */
+    public function getPeriodFunnelStats(string $period, ?int $propertyId = null): array
+    {
+        $invoices = $this->newQuery()
+            ->where('period', $period)
+            ->whereIn('status', InvoiceStatus::billedValues())
+            ->when($propertyId, fn ($q) => $q->whereHas('room', fn ($r) => $r->where('property_id', $propertyId)))
+            ->get(['room_id', 'status', 'total', 'paid_amount']);
+
+        $billed = (int) $invoices->sum('total');
+        $paid = (int) $invoices->sum('paid_amount');
+
+        return [
+            'issued_rooms' => $invoices->pluck('room_id')->unique()->count(),
+            'paid_rooms' => $invoices->where('status', InvoiceStatus::Paid->value)->pluck('room_id')->unique()->count(),
+            'billed' => $billed,
+            'paid' => $paid,
+            'remaining' => max(0, $billed - $paid)
+        ];
+    }
+
+    /**
      * Tổng tiền đã chốt theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
      *
      * @param int $year

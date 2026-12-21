@@ -9,16 +9,18 @@
     $skipped = session('skipped', []);
 @endphp
 
-@section('title', 'Thu tiền')
+@section('title', 'Thu tiền tháng')
 
 @section('page_actions')
-    <a href="{{ route('manage.invoices.export', $exportQuery) }}" class="btn btn-outline"><i data-lucide="download" class="w-4 h-4"></i> Excel</a>
-    <form method="POST" action="{{ route('manage.invoices.generate') }}" onsubmit="window.showGlobalLoading()">
-        @csrf
-        <input type="hidden" name="period" value="{{ $period }}">
-        <input type="hidden" name="property_id" value="{{ $filters['property_id'] }}">
-        <button type="submit" class="btn btn-primary"><i data-lucide="plus" class="w-4 h-4"></i> Lập phiếu thu {{ $periodLabel }}</button>
-    </form>
+    <div class="flex items-center gap-2 w-full sm:w-auto">
+        <a href="{{ route('manage.invoices.export', $exportQuery) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="download" class="w-4 h-4"></i> Xuất Excel</a>
+        <form method="POST" action="{{ route('manage.invoices.generate') }}" onsubmit="window.showGlobalLoading()" class="flex-1 sm:flex-none">
+            @csrf
+            <input type="hidden" name="period" value="{{ $period }}">
+            <input type="hidden" name="property_id" value="{{ $filters['property_id'] }}">
+            <button type="submit" class="btn btn-primary w-full sm:w-auto"><i data-lucide="plus" class="w-4 h-4"></i> Lập phiếu {{ $periodLabel }}</button>
+        </form>
+    </div>
 @endsection
 
 @section('content')
@@ -29,21 +31,28 @@
             <div class="lg:w-72 shrink-0">
                 @include('partials.period-bar', ['routeName' => 'manage.invoices.index', 'query' => $filterQuery, 'formId' => 'invoice-period-form'])
             </div>
-            <form method="GET" action="{{ route('manage.invoices.index') }}" class="grid grid-cols-2 gap-2 lg:flex lg:ml-auto">
-                <input type="hidden" name="period" value="{{ $period }}">
-                <select name="property_id" onchange="this.form.submit()" class="form-input lg:w-44" aria-label="Khu trọ">
-                    <option value="">Tất cả khu</option>
-                    @foreach($properties as $property)
-                        <option value="{{ $property->id }}" @selected($filters['property_id'] === $property->id)>{{ $property->name }}</option>
-                    @endforeach
-                </select>
-                <select name="status" onchange="this.form.submit()" class="form-input lg:w-44" aria-label="Trạng thái">
-                    <option value="">Tất cả trạng thái</option>
-                    @foreach($statuses as $status)
-                        <option value="{{ $status->value }}" @selected($filters['status'] === $status->value)>{{ $status->label() }}</option>
-                    @endforeach
-                </select>
-            </form>
+
+            <div class="flex items-center gap-1.5 overflow-x-auto -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-0.5 lg:pb-0">
+                <a href="{{ route('manage.invoices.index', array_filter(['period' => $period, 'property_id' => $filters['property_id']])) }}"
+                   class="chip {{ empty($filters['status']) ? 'chip-active' : 'chip-idle' }}">Tất cả</a>
+                @foreach($statuses as $st)
+                    <a href="{{ route('manage.invoices.index', array_filter(['period' => $period, 'property_id' => $filters['property_id'], 'status' => $st->value])) }}"
+                       class="chip {{ $filters['status'] === $st->value ? 'chip-active' : 'chip-idle' }}">{{ $st->label() }}</a>
+                @endforeach
+            </div>
+
+            @if($properties->count() > 1)
+                <form method="GET" action="{{ route('manage.invoices.index') }}" class="lg:ml-auto shrink-0">
+                    <input type="hidden" name="period" value="{{ $period }}">
+                    @if($filters['status'])<input type="hidden" name="status" value="{{ $filters['status'] }}">@endif
+                    <select name="property_id" onchange="this.form.submit()" class="form-input sm:w-44" aria-label="Khu trọ">
+                        <option value="">Tất cả khu</option>
+                        @foreach($properties as $property)
+                            <option value="{{ $property->id }}" @selected($filters['property_id'] === $property->id)>{{ $property->name }}</option>
+                        @endforeach
+                    </select>
+                </form>
+            @endif
         </div>
 
         @if($skipped)
@@ -58,23 +67,14 @@
         @endif
 
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
-            <div class="card p-3.5 sm:p-4 min-w-0">
-                <p class="section-label break-words">Đã chốt</p>
-                <p class="stat-value mt-0.5 text-slate-900">{{ $vnd($totals['total']) }}</p>
-            </div>
-            <div class="card p-3.5 sm:p-4 min-w-0">
-                <p class="section-label break-words">Đã thu</p>
-                <p class="stat-value mt-0.5 text-emerald-700">{{ $vnd($totals['paid']) }}</p>
-            </div>
-            <div class="card p-3.5 sm:p-4 min-w-0 col-span-2 sm:col-span-1">
-                <p class="section-label break-words">Còn phải thu</p>
-                <p class="stat-value mt-0.5 {{ $totals['remaining'] > 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $vnd($totals['remaining']) }}</p>
-            </div>
+            <x-ui.stat-card label="Đã chốt kỳ {{ $periodLabel }}" :value="$vnd($totals['total'])" icon="receipt-text" tone="slate" />
+            <x-ui.stat-card label="Đã thu" :value="$vnd($totals['paid'])" icon="check-circle-2" tone="emerald" />
+            <x-ui.stat-card label="Còn phải thu" :value="$vnd($totals['remaining'])" icon="clock" :tone="$totals['remaining'] > 0 ? 'rose' : 'slate'" class="col-span-2 sm:col-span-1" />
         </div>
 
         @if($invoices->isEmpty())
             <div class="card">
-                @include('partials.empty-state', ['icon' => 'receipt-text', 'title' => 'Chưa có phiếu thu kỳ '.$periodLabel, 'text' => 'Chốt chỉ số rồi bấm Lập phiếu thu.'])
+                <x-ui.empty-state icon="receipt-text" :title="'Chưa có phiếu thu kỳ '.$periodLabel" text="Chốt chỉ số điện nước ở Bước 1, sau đó bấm Lập phiếu thu." />
             </div>
         @else
             <div class="card overflow-hidden">
@@ -86,14 +86,14 @@
                             $owner = $invoice->contract->contractTenants->first()?->tenant?->full_name;
                             $overdue = $invoice->overdueDays();
                         @endphp
-                        <a href="{{ route('manage.invoices.show', $invoice) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 transition-colors">
+                        <a href="{{ route('manage.invoices.show', $invoice) }}" class="flex items-center gap-3 px-4 py-3.5 hover:bg-slate-50 transition-colors">
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <p class="text-sm font-semibold text-slate-900 break-words">Phòng {{ $invoice->room->name }}</p>
                                     <span class="badge {{ $status->color() }}">{{ $status->label() }}</span>
                                     @if($overdue > 0)<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20">Quá hạn {{ $overdue }} ngày</span>@endif
                                 </div>
-                                <p class="text-xs text-slate-500 mt-0.5 break-words">{{ $invoice->room->property->name }}@if($owner) · {{ $owner }}@endif</p>
+                                <p class="text-xs text-slate-500 mt-0.5 break-words">{{ $invoice->room->property->name }}@if($owner) · {{ $owner }}@endif · {{ $invoice->code }}</p>
                             </div>
                             <div class="text-right shrink-0">
                                 <p class="text-sm font-semibold text-slate-900 tabular-nums">{{ $vnd($invoice->total) }}</p>
@@ -112,7 +112,7 @@
                     <table class="data-table">
                         <thead>
                             <tr>
-                                <th class="data-th">Phòng</th>
+                                <th class="data-th">Phòng &amp; Mã phiếu</th>
                                 <th class="data-th">Chủ hộ</th>
                                 <th class="data-th">Trạng thái</th>
                                 <th class="data-th">Hạn thu</th>
@@ -131,8 +131,8 @@
                                 @endphp
                                 <tr onclick="window.location = '{{ route('manage.invoices.show', $invoice) }}'" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
                                     <td class="data-td">
-                                        <p class="font-semibold text-slate-900 group-hover:text-orange-600 break-words">Phòng {{ $invoice->room->name }}</p>
-                                        <p class="text-xs text-slate-500 break-words">{{ $invoice->room->property->name }}</p>
+                                        <p class="font-semibold text-slate-900 group-hover:text-teal-700 break-words">Phòng {{ $invoice->room->name }}</p>
+                                        <p class="text-xs text-slate-500 break-words">{{ $invoice->room->property->name }} · {{ $invoice->code }}</p>
                                     </td>
                                     <td class="data-td text-slate-700 break-words">{{ $owner ?? '-' }}</td>
                                     <td class="data-td">
@@ -147,7 +147,7 @@
                                     <td class="data-td text-right font-semibold tabular-nums whitespace-nowrap {{ !$isDraft && $invoice->remaining() > 0 ? 'text-rose-600' : 'text-slate-400' }}">
                                         {{ $isDraft ? '-' : ($invoice->remaining() > 0 ? $vnd($invoice->remaining()) : '0 đ') }}
                                     </td>
-                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-teal-700"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

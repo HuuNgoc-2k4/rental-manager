@@ -13,9 +13,9 @@
 
 <div id="global-loading" class="hidden fixed inset-0 z-[9999] flex items-center justify-center bg-white/40 backdrop-blur-md">
     <div class="flex flex-col items-center gap-5">
-        <div class="w-12 h-12 rounded-full border-4 border-orange-100 border-t-orange-600 animate-spin"></div>
-        <div class="w-24 h-[2px] bg-orange-100 overflow-hidden rounded-full">
-            <div class="w-full h-full bg-orange-600 origin-left animate-loading-bar"></div>
+        <div class="w-12 h-12 rounded-full border-4 border-teal-100 border-t-teal-700 animate-spin"></div>
+        <div class="w-24 h-[2px] bg-teal-100 overflow-hidden rounded-full">
+            <div class="w-full h-full bg-teal-700 origin-left animate-loading-bar"></div>
         </div>
     </div>
 </div>

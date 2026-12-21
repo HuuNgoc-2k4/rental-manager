@@ -68,23 +68,17 @@
         </div>
 
         @if($awaitingOwner)
-            <div id="contract-reject-modal" data-close-fn="closeActiveModal" onclick="if (event.target === this) window.closeOverlay('contract-reject-modal')"
-                 class="hidden fixed inset-0 z-50 bg-slate-900/40 opacity-0 transition-opacity duration-300 flex items-end sm:items-center justify-center sm:p-4">
-                <form method="POST" action="{{ route('member.household.contract.reject') }}" data-panel onsubmit="window.showGlobalLoading()"
-                      class="bg-white rounded-t-2xl sm:rounded-2xl w-full max-w-lg max-h-[92dvh] overflow-y-auto scale-95 transition-transform duration-300 pb-safe">
-                    @csrf
-                    <input type="hidden" name="version" value="{{ $document->updated_at?->timestamp }}">
-                    @include('partials.modal-header', ['modalId' => 'contract-reject-modal', 'title' => 'Yêu cầu sửa hợp đồng'])
-                    <div class="p-5 sm:p-6 space-y-3">
-                        <label for="reject-reason" class="form-label">Nội dung cần sửa</label>
-                        <textarea id="reject-reason" name="reject_reason" rows="4" required maxlength="500" placeholder="VD: Sai ngày sinh, giá gửi xe là 80.000đ" class="form-input">{{ old('reject_reason') }}</textarea>
-                    </div>
-                    <div class="px-5 sm:px-6 py-4 border-t border-slate-100 grid grid-cols-2 sm:flex sm:justify-end gap-2">
-                        <button type="button" onclick="window.closeOverlay('contract-reject-modal')" class="btn btn-secondary">Đóng</button>
-                        <button type="submit" class="btn btn-primary">Gửi yêu cầu</button>
-                    </div>
-                </form>
-            </div>
+            <x-ui.modal id="contract-reject-modal" title="Yêu cầu sửa hợp đồng" :formAction="route('member.household.contract.reject')">
+                <input type="hidden" name="version" value="{{ $document->updated_at?->timestamp }}">
+                <div>
+                    <label for="reject-reason" class="form-label">Nội dung cần sửa</label>
+                    <textarea id="reject-reason" name="reject_reason" rows="4" required maxlength="500" placeholder="VD: Sai ngày sinh, giá gửi xe là 80.000đ" class="form-input">{{ old('reject_reason') }}</textarea>
+                </div>
+                <x-slot:footer>
+                    <button type="button" onclick="window.closeOverlay('contract-reject-modal')" class="btn btn-secondary">Đóng</button>
+                    <button type="submit" class="btn btn-primary">Gửi yêu cầu</button>
+                </x-slot:footer>
+            </x-ui.modal>
         @endif
     @endif
 @endsection

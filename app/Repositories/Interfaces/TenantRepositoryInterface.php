@@ -38,6 +38,15 @@ interface TenantRepositoryInterface extends BaseRepositoryInterface
     public function getSubmitted(): Collection;
 
     /**
+     * Tìm nhanh cư dân theo họ tên, số điện thoại hoặc số CCCD.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection;
+
+    /**
      * Hồ sơ đang gắn với một tài khoản.
      *
      * @param int $userId

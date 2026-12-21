@@ -72,7 +72,7 @@
                             </div>
                             @unless($voided)
                                 <div class="flex gap-1 shrink-0">
-                                    <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-slate-500 hover:text-orange-600 hover:bg-orange-50" aria-label="Tải biên lai"><i data-lucide="file-down" class="w-4 h-4"></i></a>
+                                    <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-slate-500 hover:text-teal-700 hover:bg-teal-50" aria-label="Tải biên lai"><i data-lucide="file-down" class="w-4 h-4"></i></a>
                                     @unless(\App\Enums\Payment\PaymentMethod::isDeposit($payment->method))
                                         <button type="button" onclick="window.voidPayment({{ $payment->id }})" class="btn-icon text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Hủy biên lai"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
                                     @endunless

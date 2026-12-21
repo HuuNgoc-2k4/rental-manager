@@ -3,7 +3,7 @@
 
     @param array $tabs  [[routeName, mẫu routeIs, nhãn, badge?]]
 --}}
-<nav class="border-b border-slate-200 mb-5 -mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto overflow-y-hidden" aria-label="Chuyển mục">
+<nav class="border-b border-slate-200 mb-4 sm:mb-5 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 overflow-x-auto overflow-y-hidden" aria-label="Chuyển mục">
     <div class="flex">
         @foreach($tabs as $tab)
             @php $isActive = request()->routeIs($tab[1]); @endphp

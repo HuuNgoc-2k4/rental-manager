@@ -169,6 +169,49 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function getBilledForContracts(array $contractIds): Collection;
 
     /**
+     * Tìm nhanh phiếu thu theo mã phiếu, tên phòng hoặc tên chủ hộ.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection;
+
+    /**
+     * Đếm phiếu thu chưa thu xong (nháp và đã phát hành còn nợ) trong kỳ.
+     *
+     * @param string $period YYYY-MM
+     * @return int
+     */
+    public function countOpenInPeriod(string $period): int;
+
+    /**
+     * Tổng tiền các dòng chi tiết phiếu thu (phòng, điện, nước, dịch vụ, phát sinh) trong năm.
+     *
+     * @param int $year
+     * @param int|null $propertyId
+     * @return array<string, int>
+     */
+    public function sumItemsByTypeInYear(int $year, ?int $propertyId = null): array;
+
+    /**
+     * Tổng phải thu theo từng khu trọ trong năm (chỉ tính phiếu đã phát hành / đã thu).
+     *
+     * @param int $year
+     * @return array<int, int>
+     */
+    public function sumBilledByPropertyInYear(int $year): array;
+
+    /**
+     * Thống kê phễu thu tiền trong một kỳ (số phòng phát hành, thu đủ, tổng tiền).
+     *
+     * @param string $period YYYY-MM
+     * @param int|null $propertyId
+     * @return array{issued_rooms: int, paid_rooms: int, billed: int, paid: int, remaining: int}
+     */
+    public function getPeriodFunnelStats(string $period, ?int $propertyId = null): array;
+
+    /**
      * Tổng tiền đã chốt theo kỳ trong một năm (kỳ dạng Y-m), không tính nháp / đã hủy.
      *
      * @param int $year

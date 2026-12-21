@@ -101,6 +101,51 @@ class RoomRepository extends BaseRepository implements RoomRepositoryInterface
     }
 
     /**
+     * Toàn bộ phòng kèm khu, hợp đồng đang hiệu lực, văn bản và danh sách cư dân đang ở.
+     *
+     * @param int|null $propertyId
+     * @return Collection
+     */
+    public function getForPortfolio(?int $propertyId = null): Collection
+    {
+        return $this->newQuery()
+            ->when($propertyId, fn ($q) => $q->where('property_id', $propertyId))
+            ->with([
+                'property',
+                'activeContract.document',
+                'activeContract.residents:id,contract_id'
+            ])
+            ->orderBy('property_id')
+            ->orderByRaw('LENGTH(name)')
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Tìm nhanh phòng theo tên phòng, khu hoặc tên chủ hộ đang thuê.
+     *
+     * @param string $keyword
+     * @param int $limit
+     * @return Collection
+     */
+    public function searchQuick(string $keyword, int $limit = 5): Collection
+    {
+        $like = '%'.addcslashes($keyword, '%_\\').'%';
+
+        return $this->newQuery()
+            ->with(['property', 'activeContract.residents.tenant'])
+            ->where(function ($q) use ($like) {
+                $q->where('name', 'like', $like)
+                    ->orWhereHas('property', fn ($p) => $p->where('name', 'like', $like))
+                    ->orWhereHas('activeContract.residents.tenant', fn ($t) => $t->where('full_name', 'like', $like));
+            })
+            ->orderByRaw('LENGTH(name)')
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
      * @param Room $room
      * @return bool
      */

@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers\Manage;
 
+use App\Enums\Contract\ContractDocumentStatus;
+use App\Enums\Contract\MemberApproval;
 use App\Enums\Property\RoomStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Room;
+use App\Services\Manage\ContractService;
 use App\Services\Manage\DebtService;
 use App\Services\Manage\InvoiceService;
 use App\Services\Manage\PropertyService;
@@ -13,6 +16,7 @@ use App\Services\Manage\RoomService;
 use App\Services\Manage\TenantService;
 use App\Validators\Manage\RoomValidator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -30,6 +34,8 @@ class RoomController extends Controller
 
     protected DebtService $debtService;
 
+    protected ContractService $contractService;
+
     /**
      * @param RoomService $roomService
      * @param RoomValidator $roomValidator
@@ -37,8 +43,9 @@ class RoomController extends Controller
      * @param TenantService $tenantService
      * @param InvoiceService $invoiceService
      * @param DebtService $debtService
+     * @param ContractService $contractService
      */
-    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService, InvoiceService $invoiceService, DebtService $debtService)
+    public function __construct(RoomService $roomService, RoomValidator $roomValidator, PropertyService $propertyService, TenantService $tenantService, InvoiceService $invoiceService, DebtService $debtService, ContractService $contractService)
     {
         $this->roomService = $roomService;
         $this->roomValidator = $roomValidator;
@@ -46,6 +53,7 @@ class RoomController extends Controller
         $this->tenantService = $tenantService;
         $this->invoiceService = $invoiceService;
         $this->debtService = $debtService;
+        $this->contractService = $contractService;
     }
 
     /**
@@ -65,21 +73,74 @@ class RoomController extends Controller
     }
 
     /**
-     * Chi tiết phòng: thông tin, nội thất, hộ đang thuê, hợp đồng, đồng hồ.
+     * Chi tiết phòng: thông tin, nội thất, hộ đang thuê, hợp đồng, đồng hồ, lịch sử hợp đồng.
+     * Khi gọi AJAX với Accept: application/json sẽ trả dữ liệu gọn cho Quick-Inspect Drawer.
      *
+     * @param Request $request
      * @param Room $room
-     * @return View
+     * @return View|JsonResponse
      */
-    public function show(Room $room)
+    public function show(Request $request, Room $room)
     {
         $room = $this->roomService->getDetail($room);
+        $invoices = $room->activeContract ? $this->invoiceService->getForContract($room->activeContract->id) : collect();
+
+        if ($request->expectsJson()) {
+            $contract = $room->activeContract;
+            $document = $contract?->document;
+            $links = $contract?->liveLinks ?? collect();
+            $owner = $links->firstWhere('is_primary', true)?->tenant;
+            $status = RoomStatus::tryFrom($room->status);
+            $docStatus = $document ? ContractDocumentStatus::tryFrom($document->status) : null;
+            $debt = $invoices->sum(fn ($inv) => $inv->remaining());
+            $overdueDays = (int) ($invoices->max(fn ($inv) => $inv->overdueDays()) ?? 0);
+
+            return response()->json([
+                'id' => $room->id,
+                'name' => $room->name,
+                'property' => $room->property->name,
+                'room_type' => $room->room_type,
+                'area' => $room->area ? str_replace('.', ',', (string) (float) $room->area).' m²' : null,
+                'rent' => (int) ($document->rent ?? $room->base_rent),
+                'status' => $room->status,
+                'status_label' => $status?->label(),
+                'status_color' => $status?->color(),
+                'detail_url' => route('manage.rooms.show', $room),
+                'meter_url' => route('manage.meter-readings.index').'#room-'.$room->id,
+                'contract' => $contract ? [
+                    'start_date' => $contract->start_date->format('d/m/Y'),
+                    'end_date' => $contract->end_date?->format('d/m/Y'),
+                    'owner_name' => $owner?->full_name,
+                    'owner_phone' => $owner?->phone,
+                    'resident_count' => $links->where('approval_status', MemberApproval::Approved->value)->count(),
+                    'document_code' => $document?->code,
+                    'document_status_label' => $docStatus?->label(),
+                    'document_status_color' => $docStatus?->color(),
+                    'document_url' => $document ? route('manage.contracts.documents.show', $document) : null
+                ] : null,
+                'debt' => $debt,
+                'overdue_days' => $overdueDays,
+                'latest_invoice' => $invoices->first() ? [
+                    'code' => $invoices->first()->code,
+                    'period' => $invoices->first()->periodLabel(),
+                    'total' => $invoices->first()->total,
+                    'remaining' => $invoices->first()->remaining(),
+                    'url' => route('manage.invoices.show', $invoices->first())
+                ] : null,
+                'meters' => $room->currentMeters->map(fn ($m) => [
+                    'type' => $m->type,
+                    'latest' => $m->latestReading ? (float) $m->latestReading->reading : (float) $m->initial_reading,
+                    'period' => $m->latestReading?->period
+                ])->values()
+            ]);
+        }
+
         $availableTenants = $this->tenantService->getAvailable();
         $transferTargets = $room->activeContract ? $this->roomService->getTransferTargets($room) : collect();
-
-        $invoices = $room->activeContract ? $this->invoiceService->getForContract($room->activeContract->id) : collect();
         $trend = $room->activeContract ? $this->invoiceService->getTrend($room->activeContract->id) : [];
+        $pastContracts = $this->contractService->getPastForRoom($room->id);
 
-        return view('manage.rooms.show', compact('room', 'availableTenants', 'invoices', 'transferTargets', 'trend'));
+        return view('manage.rooms.show', compact('room', 'availableTenants', 'invoices', 'transferTargets', 'trend', 'pastContracts'));
     }
 
     /**

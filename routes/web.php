@@ -16,6 +16,7 @@ use App\Http\Controllers\Manage\PropertyController;
 use App\Http\Controllers\Manage\ReminderController;
 use App\Http\Controllers\Manage\ReportController;
 use App\Http\Controllers\Manage\RoomController;
+use App\Http\Controllers\Manage\SearchController;
 use App\Http\Controllers\Manage\SettlementController;
 use App\Http\Controllers\Manage\TenantController;
 use App\Http\Controllers\Member\ContractController as MemberContractController;
@@ -71,8 +72,11 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::post('/{tenant}/account', [ContractController::class, 'issueAccount'])->name('account');
         });
 
+        Route::get('/search', [SearchController::class, 'index'])->name('search');
+
         Route::post('rooms/{room}/rent', [ContractController::class, 'store'])->name('rooms.rent');
         Route::prefix('contracts')->name('contracts.')->group(function () {
+            Route::get('/', [ContractController::class, 'index'])->name('index');
             Route::post('/{contract}/document', [ContractDocumentController::class, 'store'])->name('documents.store');
             Route::prefix('documents/{document}')->name('documents.')->group(function () {
                 Route::get('/', [ContractDocumentController::class, 'show'])->name('show');

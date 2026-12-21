@@ -6,14 +6,14 @@
 
 @section('content')
     <div class="space-y-4">
-        <div class="grid grid-cols-2 gap-3 sm:max-w-md">
-            <div class="card p-4">
+        <div class="grid grid-cols-2 gap-2.5 sm:gap-3 sm:max-w-md">
+            <div class="card p-3 sm:p-4 min-w-0">
                 <p class="section-label">Còn nợ</p>
-                <p class="stat-value mt-0.5 {{ $summary['remaining'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ $vnd($summary['remaining']) }}</p>
+                <p class="stat-value mt-1 {{ $summary['remaining'] > 0 ? 'text-rose-600' : 'text-emerald-700' }}">{{ $vnd($summary['remaining']) }}</p>
             </div>
-            <div class="card p-4">
+            <div class="card p-3 sm:p-4 min-w-0">
                 <p class="section-label">Số phiếu thu</p>
-                <p class="stat-value mt-0.5">{{ $summary['count'] }}</p>
+                <p class="stat-value mt-1">{{ $summary['count'] }}</p>
             </div>
         </div>
 
@@ -63,7 +63,7 @@
                                     $overdue = $invoice->overdueDays();
                                 @endphp
                                 <tr onclick="window.location = '{{ route('member.invoices.show', $invoice) }}'" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
-                                    <td class="data-td font-semibold text-slate-900 group-hover:text-orange-600">Kỳ {{ $invoice->periodLabel() }}</td>
+                                    <td class="data-td font-semibold text-slate-900 group-hover:text-teal-700">Kỳ {{ $invoice->periodLabel() }}</td>
                                     <td class="data-td text-slate-700">Phòng {{ $invoice->room->name }}</td>
                                     <td class="data-td">
                                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -76,7 +76,7 @@
                                     <td class="data-td text-right font-semibold tabular-nums {{ $invoice->remaining() > 0 ? 'text-rose-600' : 'text-slate-400' }}">
                                         {{ $invoice->remaining() > 0 ? $vnd($invoice->remaining()) : '0 đ' }}
                                     </td>
-                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-teal-700"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

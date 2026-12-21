@@ -110,7 +110,7 @@
     window.avatarHtml = function (name, size = 'w-10 h-10 text-sm') {
         const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
         const initials = words.length ? (words[0][0] + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() : '?';
-        return '<span class="inline-flex items-center justify-center shrink-0 rounded-full font-semibold bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200/80 ' + size + '" aria-hidden="true">' + window.escapeHtml(initials) + '</span>';
+        return '<span class="inline-flex items-center justify-center shrink-0 rounded-full font-semibold bg-teal-50 text-teal-800 ring-1 ring-inset ring-teal-600/15 ' + size + '" aria-hidden="true">' + window.escapeHtml(initials) + '</span>';
     };
 
     /**
@@ -149,7 +149,7 @@
 
         window.swalConfirm.fire({
             icon: 'question',
-            iconColor: '#ea580c',
+            iconColor: '#0f766e',
             title: 'Đăng xuất?',
             html: '<p class="text-sm text-slate-600">Bạn sẽ cần đăng nhập lại để tiếp tục sử dụng hệ thống.</p>',
             showCancelButton: true,
@@ -195,7 +195,7 @@
         const mixin = danger ? window.swalDanger : window.swalConfirm;
         mixin.fire({
             icon: danger ? 'warning' : 'question',
-            iconColor: danger ? '#e11d48' : '#ea580c',
+            iconColor: danger ? '#e11d48' : '#0f766e',
             title,
             html,
             showCancelButton: true,

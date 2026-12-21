@@ -3,7 +3,7 @@
         @php $parentCrumb = count($breadcrumbs) > 1 ? $breadcrumbs[count($breadcrumbs) - 2] : null; @endphp
         @if($parentCrumb)
             <a href="{{ $parentCrumb['url'] }}"
-               class="sm:hidden inline-flex items-center gap-1 min-h-[44px] -my-2 text-sm font-medium text-orange-600">
+               class="sm:hidden inline-flex items-center gap-1 min-h-[44px] -my-2 text-sm font-medium text-teal-700">
                 <i data-lucide="chevron-left" class="w-4 h-4 shrink-0"></i>
                 <span class="break-words">{{ $parentCrumb['name'] }}</span>
             </a>
@@ -19,7 +19,7 @@
                     @if($loop->last)
                         <span class="font-medium text-slate-500 break-words">{{ $breadcrumb['name'] }}</span>
                     @else
-                        <a href="{{ $breadcrumb['url'] }}" class="font-medium text-slate-500 hover:text-orange-600 transition-colors break-words">
+                        <a href="{{ $breadcrumb['url'] }}" class="font-medium text-slate-500 hover:text-teal-700 transition-colors break-words">
                             {{ $breadcrumb['name'] }}
                         </a>
                     @endif

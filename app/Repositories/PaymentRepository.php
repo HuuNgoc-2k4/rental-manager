@@ -36,6 +36,27 @@ class PaymentRepository extends BaseRepository implements PaymentRepositoryInter
     }
 
     /**
+     * Tiền thực thu theo từng khu trọ trong một năm (bỏ phiếu đã hủy và bỏ phần trừ cọc).
+     *
+     * @param int $year
+     * @return array<int, int>
+     */
+    public function sumCollectedByPropertyInYear(int $year): array
+    {
+        return $this->newQuery()
+            ->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
+            ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
+            ->whereNull('payments.voided_at')
+            ->where('payments.method', '!=', PaymentMethod::Deposit->value)
+            ->whereBetween('payments.paid_at', [$year.'-01-01', $year.'-12-31'])
+            ->selectRaw('rooms.property_id, SUM(payments.amount) as total')
+            ->groupBy('rooms.property_id')
+            ->pluck('total', 'property_id')
+            ->map(fn ($total) => (int) $total)
+            ->all();
+    }
+
+    /**
      * Tiền thực thu theo ngày trong một năm: bỏ phiếu đã hủy và bỏ phần trừ cọc (không phải tiền khách nộp).
      *
      * @param int $year

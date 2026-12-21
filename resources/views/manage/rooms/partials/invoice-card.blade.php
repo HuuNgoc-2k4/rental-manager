@@ -20,11 +20,11 @@
         @if(!$contract->document?->isApproved())
             <p class="text-xs text-slate-500 break-words">Cần hợp đồng được chủ hộ duyệt để lập phiếu thu.</p>
         @else
-            <form method="POST" action="{{ route('manage.contracts.invoices.store', $contract) }}" onsubmit="window.showGlobalLoading()" class="flex gap-2">
+            <form method="POST" action="{{ route('manage.contracts.invoices.store', $contract) }}" onsubmit="window.showGlobalLoading()" class="flex flex-col sm:flex-row gap-2">
                 @csrf
                 <label for="invoice-period" class="sr-only">Kỳ phiếu thu</label>
                 <input type="month" id="invoice-period" name="period" required value="{{ $defaultPeriod }}" max="{{ now()->format('Y-m') }}" class="form-input flex-1 sm:max-w-[13rem] min-w-0">
-                <button type="submit" class="btn btn-primary shrink-0"><i data-lucide="plus" class="w-4 h-4"></i> Lập phiếu thu</button>
+                <button type="submit" class="btn btn-primary w-full sm:w-auto shrink-0"><i data-lucide="plus" class="w-4 h-4"></i> Lập phiếu thu</button>
             </form>
         @endif
     </div>

@@ -8,7 +8,9 @@ use App\Models\ContractTenant;
 use App\Models\Room;
 use App\Models\Tenant;
 use App\Services\Manage\ContractService;
+use App\Services\Manage\PropertyService;
 use App\Validators\Manage\ContractValidator;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,14 +21,46 @@ class ContractController extends Controller
 
     protected ContractValidator $contractValidator;
 
+    protected PropertyService $propertyService;
+
     /**
      * @param ContractService $contractService
      * @param ContractValidator $contractValidator
+     * @param PropertyService $propertyService
      */
-    public function __construct(ContractService $contractService, ContractValidator $contractValidator)
+    public function __construct(ContractService $contractService, ContractValidator $contractValidator, PropertyService $propertyService)
     {
         $this->contractService = $contractService;
         $this->contractValidator = $contractValidator;
+        $this->propertyService = $propertyService;
+    }
+
+    /**
+     * Trung tâm quản lý vòng đời hợp đồng (đang hiệu lực, sắp hết hạn, chờ duyệt, chờ tất toán).
+     *
+     * @param Request $request
+     * @return View
+     */
+    public function index(Request $request): View
+    {
+        // 1. Lấy bộ lọc hợp lệ từ request
+        $filters = $request->only(['lifecycle', 'property_id', 'keyword']);
+
+        // 2. Gọi Service lấy danh sách hợp đồng và số đếm từng nhóm
+        $listing = $this->contractService->getListing($filters);
+        $properties = $this->propertyService->getList();
+
+        // 3. Trả về giao diện Trung tâm Hợp đồng
+        return view('manage.contracts.index', [
+            'contracts' => $listing['contracts'],
+            'counts' => $listing['counts'],
+            'properties' => $properties,
+            'filters' => [
+                'lifecycle' => (string) ($filters['lifecycle'] ?? ''),
+                'property_id' => !empty($filters['property_id']) ? (int) $filters['property_id'] : null,
+                'keyword' => (string) ($filters['keyword'] ?? '')
+            ]
+        ]);
     }
 
     /**

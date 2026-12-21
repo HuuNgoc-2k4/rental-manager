@@ -14,12 +14,12 @@
         <img data-image-img @if($url) src="{{ $url }}" @endif loading="lazy" alt="{{ $label }}" class="w-full h-full object-cover">
     </a>
     <label for="{{ $inputId }}" data-image-empty
-           class="{{ $url ? 'hidden' : '' }} flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white aspect-[3/2] text-slate-400 cursor-pointer hover:border-indigo-300 hover:text-indigo-500 transition-colors">
+           class="{{ $url ? 'hidden' : '' }} flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-slate-300 bg-white aspect-[3/2] text-slate-400 cursor-pointer hover:border-orange-400 hover:text-orange-600 transition-colors">
         <i data-lucide="camera" class="w-6 h-6"></i>
         <span class="text-xs font-semibold text-center px-2">Chụp / chọn ảnh</span>
     </label>
     <label for="{{ $inputId }}" data-image-change
-           class="{{ $url ? '' : 'hidden' }} mt-1 flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg text-xs font-semibold text-indigo-600 hover:bg-indigo-50 cursor-pointer">
+           class="{{ $url ? '' : 'hidden' }} mt-1 flex items-center justify-center gap-1.5 min-h-[44px] rounded-lg text-xs font-semibold text-orange-600 hover:bg-orange-50 cursor-pointer">
         <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Đổi ảnh
     </label>
     <input type="file" id="{{ $inputId }}" name="{{ $name }}" accept="image/*" capture="environment" class="sr-only">

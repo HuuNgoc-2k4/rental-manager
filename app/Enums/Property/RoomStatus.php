@@ -31,9 +31,9 @@ enum RoomStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Vacant => 'bg-green-50 text-green-700 ring-green-600/20',
-            self::Occupied => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-            self::Maintenance => 'bg-amber-50 text-amber-700 ring-amber-600/20'
+            self::Vacant => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+            self::Occupied => 'bg-slate-100 text-slate-700 ring-slate-500/15',
+            self::Maintenance => 'bg-amber-50 text-amber-800 ring-amber-600/20'
         };
     }
 

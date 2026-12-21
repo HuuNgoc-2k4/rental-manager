@@ -32,7 +32,7 @@
                 <dd class="flex items-center gap-1 min-w-0">
                     <span class="font-semibold text-slate-900 text-right break-words min-w-0 tabular-nums">{{ $row['value'] }}</span>
                     @if($row['copy'])
-                        <button type="button" onclick="window.copyText(@js($row['copy']))" aria-label="Sao chép {{ $row['label'] }}" class="btn-icon shrink-0 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
+                        <button type="button" onclick="window.copyText(@js($row['copy']))" aria-label="Sao chép {{ $row['label'] }}" class="btn-icon shrink-0 text-slate-400 hover:text-orange-600 hover:bg-orange-50"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button>
                     @endif
                 </dd>
             </div>

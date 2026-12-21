@@ -24,7 +24,7 @@
               -translate-x-full md:translate-x-0 transition-transform duration-300 ease-in-out">
     <div class="h-14 flex items-center gap-2 px-4 border-b border-slate-200/80 shrink-0">
         <a href="{{ route('dashboard') }}" class="flex items-center gap-2.5 min-w-0 flex-1">
-            <span class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+            <span class="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center shrink-0">
                 <i data-lucide="home" class="w-4 h-4 text-white"></i>
             </span>
             <span class="font-bold text-slate-900 tracking-tight break-words min-w-0">Nhà cho thuê</span>
@@ -40,8 +40,8 @@
             @continue($gate !== null && !Gate::allows($gate))
             @php $isActive = request()->routeIs($pattern); @endphp
             <a href="{{ route($routeName) }}"
-               class="flex items-center gap-2.5 min-h-[42px] px-3 rounded-lg text-sm transition-colors {{ $isActive ? 'bg-indigo-50/90 text-indigo-700 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900' }}">
-                <i data-lucide="{{ $icon }}" class="w-[18px] h-[18px] shrink-0 {{ $isActive ? 'text-indigo-600' : 'text-slate-400' }}"></i>
+               class="flex items-center gap-2.5 min-h-[42px] px-3 rounded-lg text-sm transition-colors {{ $isActive ? 'bg-orange-50 text-orange-700 font-semibold' : 'text-slate-600 font-medium hover:bg-slate-50 hover:text-slate-900' }}">
+                <i data-lucide="{{ $icon }}" class="w-[18px] h-[18px] shrink-0 {{ $isActive ? 'text-orange-600' : 'text-slate-400' }}"></i>
                 <span class="flex-1 min-w-0 break-words">{{ $label }}</span>
                 @if($badge > 0)
                     <span class="min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-bold flex items-center justify-center tabular-nums">{{ $badge > 99 ? '99+' : $badge }}</span>

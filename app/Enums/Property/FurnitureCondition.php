@@ -31,8 +31,8 @@ enum FurnitureCondition: string
     public function color(): string
     {
         return match ($this) {
-            self::Good => 'bg-green-50 text-green-700 ring-green-600/20',
-            self::Worn => 'bg-amber-50 text-amber-700 ring-amber-600/20',
+            self::Good => 'bg-slate-50 text-slate-600 ring-slate-500/15',
+            self::Worn => 'bg-amber-50 text-amber-800 ring-amber-600/20',
             self::Broken => 'bg-rose-50 text-rose-700 ring-rose-600/20'
         };
     }

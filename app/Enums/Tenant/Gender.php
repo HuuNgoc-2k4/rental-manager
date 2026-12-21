@@ -31,9 +31,9 @@ enum Gender: string
     public function color(): string
     {
         return match ($this) {
-            self::Male => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-            self::Female => 'bg-rose-50 text-rose-700 ring-rose-600/20',
-            self::Other => 'bg-slate-50 text-slate-700 ring-slate-600/20'
+            self::Male => 'bg-slate-100 text-slate-700 ring-slate-500/15',
+            self::Female => 'bg-slate-100 text-slate-700 ring-slate-500/15',
+            self::Other => 'bg-slate-50 text-slate-600 ring-slate-500/15'
         };
     }
 

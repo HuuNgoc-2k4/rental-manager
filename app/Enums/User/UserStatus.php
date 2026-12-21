@@ -26,8 +26,8 @@ enum UserStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Pending => 'bg-amber-50 text-amber-700 ring-amber-600/20',
-            self::Active => 'bg-green-50 text-green-700 ring-green-600/20',
+            self::Pending => 'bg-amber-50 text-amber-800 ring-amber-600/20',
+            self::Active => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
             self::Blocked => 'bg-rose-50 text-rose-700 ring-rose-600/20'
         };
     }
@@ -39,7 +39,7 @@ enum UserStatus: string
     {
         return match ($this) {
             self::Pending => 'bg-amber-600',
-            self::Active => 'bg-green-600',
+            self::Active => 'bg-emerald-600',
             self::Blocked => 'bg-rose-600'
         };
     }

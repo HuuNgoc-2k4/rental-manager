@@ -29,8 +29,8 @@ enum ContractStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Active => 'bg-green-50 text-green-700 ring-green-600/20',
-            self::Ended => 'bg-slate-50 text-slate-700 ring-slate-600/20'
+            self::Active => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+            self::Ended => 'bg-slate-100 text-slate-600 ring-slate-500/15'
         };
     }
 

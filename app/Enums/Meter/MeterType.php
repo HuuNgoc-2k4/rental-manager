@@ -29,8 +29,8 @@ enum MeterType: string
     public function color(): string
     {
         return match ($this) {
-            self::Electric => 'bg-amber-50 text-amber-700 ring-amber-600/20',
-            self::Water => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20'
+            self::Electric => 'bg-slate-100 text-slate-700 ring-slate-500/15',
+            self::Water => 'bg-slate-100 text-slate-700 ring-slate-500/15'
         };
     }
 

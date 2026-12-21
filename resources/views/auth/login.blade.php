@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#ea580c">
     <title>Đăng nhập | Quản lý nhà cho thuê</title>
     <script src="{{ asset('vendor/tailwind/tailwind-3.4.17.js') }}"></script>
     @include('layouts.partials.fonts')
@@ -16,7 +16,7 @@
 <div class="min-h-dvh flex items-center justify-center p-4">
     <div class="w-full max-w-sm">
         <div class="flex items-center justify-center gap-2.5 mb-6">
-            <span class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+            <span class="w-9 h-9 rounded-lg bg-orange-600 flex items-center justify-center shrink-0">
                 <i data-lucide="home" class="w-5 h-5 text-white"></i>
             </span>
             <span class="text-lg font-bold text-slate-900 tracking-tight">Nhà cho thuê</span>
@@ -51,7 +51,7 @@
                     @error('password') <p class="mt-1.5 text-xs text-rose-600 font-medium break-words">{{ $message }}</p> @enderror
                 </div>
 
-                <label for="remember" class="flex items-center gap-2.5 min-h-[40px] cursor-pointer select-none">
+                <label for="remember" class="flex items-center gap-2.5 min-h-[44px] cursor-pointer select-none">
                     <input type="checkbox" id="remember" name="remember" class="form-check">
                     <span class="text-sm text-slate-600">Ghi nhớ đăng nhập</span>
                 </label>

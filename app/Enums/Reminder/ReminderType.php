@@ -31,9 +31,9 @@ enum ReminderType: string
     public function color(): string
     {
         return match ($this) {
-            self::DueSoon => 'bg-amber-50 text-amber-700 ring-amber-600/20',
+            self::DueSoon => 'bg-amber-50 text-amber-800 ring-amber-600/20',
             self::Overdue => 'bg-rose-50 text-rose-700 ring-rose-600/20',
-            self::ContractExpiring => 'bg-sky-50 text-sky-700 ring-sky-600/20'
+            self::ContractExpiring => 'bg-amber-50 text-amber-800 ring-amber-600/20'
         };
     }
 }

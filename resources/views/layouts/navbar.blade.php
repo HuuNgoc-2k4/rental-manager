@@ -5,7 +5,7 @@
 <header class="h-14 bg-white border-b border-slate-200/80 flex items-center justify-between gap-2 px-4 sm:px-6 z-30 relative shrink-0">
     <div class="flex items-center gap-2 flex-1 min-w-0">
         <a href="{{ route('dashboard') }}" class="md:hidden flex items-center gap-2 min-w-0">
-            <span class="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center shrink-0">
+            <span class="w-8 h-8 rounded-lg bg-orange-600 flex items-center justify-center shrink-0">
                 <i data-lucide="home" class="w-4 h-4 text-white"></i>
             </span>
             <span class="font-bold text-slate-900 tracking-tight break-words min-w-0">Nhà cho thuê</span>

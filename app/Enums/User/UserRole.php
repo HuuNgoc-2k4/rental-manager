@@ -31,9 +31,9 @@ enum UserRole: string
     public function color(): string
     {
         return match ($this) {
-            self::Admin => 'bg-purple-50 text-purple-700 ring-purple-600/20',
-            self::Owner => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-            self::Member => 'bg-slate-50 text-slate-700 ring-slate-600/20'
+            self::Admin => 'bg-slate-900 text-white ring-slate-900/10',
+            self::Owner => 'bg-slate-100 text-slate-700 ring-slate-500/15',
+            self::Member => 'bg-slate-50 text-slate-600 ring-slate-500/15'
         };
     }
 

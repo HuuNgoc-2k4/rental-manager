@@ -31,8 +31,8 @@ enum MemberApproval: string
     public function color(): string
     {
         return match ($this) {
-            self::Pending => 'bg-amber-50 text-amber-700 ring-amber-600/20',
-            self::Approved => 'bg-green-50 text-green-700 ring-green-600/20',
+            self::Pending => 'bg-amber-50 text-amber-800 ring-amber-600/20',
+            self::Approved => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
             self::Rejected => 'bg-rose-50 text-rose-700 ring-rose-600/20'
         };
     }

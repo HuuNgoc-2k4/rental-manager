@@ -33,9 +33,9 @@ enum InvoiceStatus: string
     public function color(): string
     {
         return match ($this) {
-            self::Draft => 'bg-slate-50 text-slate-700 ring-slate-600/20',
-            self::Issued => 'bg-amber-50 text-amber-700 ring-amber-600/20',
-            self::Paid => 'bg-green-50 text-green-700 ring-green-600/20',
+            self::Draft => 'bg-slate-100 text-slate-600 ring-slate-500/15',
+            self::Issued => 'bg-amber-50 text-amber-800 ring-amber-600/20',
+            self::Paid => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
             self::Void => 'bg-rose-50 text-rose-700 ring-rose-600/20'
         };
     }

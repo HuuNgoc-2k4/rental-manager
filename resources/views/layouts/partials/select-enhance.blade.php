@@ -2,7 +2,7 @@
 <script>
     (function () {
         const CHEVRON = '<svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform" data-select-chevron viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-        const CHECK = '<svg class="w-4 h-4 text-indigo-600 shrink-0 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+        const CHECK = '<svg class="w-4 h-4 text-orange-600 shrink-0 ml-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
         // Class về kích thước và vị trí chuyển từ select sang khung bọc để khung bọc chiếm đúng chỗ của select cũ
         const LAYOUT_CLASS = /^(?:(?:sm|md|lg|xl|2xl):)?(?:w-|min-w-|max-w-|flex-|shrink|grow|basis-|col-span-|order-|self-|m[trblxy]?-)/;
         const SEARCH_THRESHOLD = 8;
@@ -119,7 +119,7 @@
                         item.setAttribute('aria-selected', isSelected ? 'true' : 'false');
                         item.disabled = option.disabled;
                         item.className = 'flex items-center gap-2 w-full min-h-[44px] px-4 py-2 text-sm text-left break-words transition-colors disabled:opacity-40 disabled:cursor-not-allowed '
-                            + (isSelected ? 'text-indigo-700 font-semibold bg-indigo-50' : (option.value === '' ? 'text-slate-500 hover:bg-slate-50' : 'text-slate-700 hover:bg-slate-50'));
+                            + (isSelected ? 'text-orange-700 font-semibold bg-orange-50' : (option.value === '' ? 'text-slate-500 hover:bg-slate-50' : 'text-slate-700 hover:bg-slate-50'));
                         item.innerHTML = '<span class="min-w-0 flex-1"></span>' + (isSelected ? CHECK : '');
                         item.firstChild.textContent = option.textContent.trim();
                         item.addEventListener('click', () => choose(option.value));

@@ -5,7 +5,7 @@
     {{-- viewport-fit=cover: cần để env(safe-area-inset-bottom) có giá trị, thanh điều hướng đáy không bị thanh Home của iPhone đè --}}
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
-    <meta name="theme-color" content="#4f46e5">
+    <meta name="theme-color" content="#ea580c">
 
     <title>@yield('title', 'Quản lý nhà cho thuê')</title>
 

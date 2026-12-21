@@ -26,6 +26,7 @@ def main() -> None:
     parser.add_argument("--imgsz", type=int, required=True)
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--patience", type=int, default=30, help="Dừng khi chừng này vòng liên tiếp không cải thiện mAP trên val")
     parser.add_argument("--model", default=PRETRAINED)
     parser.add_argument("--project", default="runs", help="Trên Kaggle đặt /kaggle/working/runs để checkpoint không mất")
     args = parser.parse_args()
@@ -36,7 +37,7 @@ def main() -> None:
         YOLO(str(last)).train(resume=True)
     else:
         # fliplr=0: lật ngang làm chữ số và vùng ô số bị soi gương, thứ không bao giờ có ở ảnh thật
-        YOLO(args.model).train(data=args.data, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, fliplr=0.0,
+        YOLO(args.model).train(data=args.data, epochs=args.epochs, imgsz=args.imgsz, batch=args.batch, patience=args.patience, fliplr=0.0,
                                project=args.project, name=args.stage, exist_ok=True, save_period=1)
 
     best = YOLO(str(run_dir / "weights" / "best.pt"))

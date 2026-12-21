@@ -35,40 +35,41 @@
 
 @section('title_action')
     @if($status)<span class="badge {{ $status->color() }}">{{ $status->label() }}</span>@endif
-    @if($documentStatus)<span class="badge {{ $documentStatus->color() }}">HĐ {{ mb_strtolower($documentStatus->label()) }}</span>@endif
 @endsection
 
 @section('page_actions')
-    @if($contract)
-        @if(!$document)
-            <button type="button" onclick="window.generateDocument()" class="btn btn-primary"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Lập hợp đồng</button>
-        @else
-            <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-primary"><i data-lucide="file-text" class="w-4 h-4"></i> Xem hợp đồng</a>
+    <div class="flex items-center gap-2 w-full sm:w-auto">
+        @if($contract)
+            @if(!$document)
+                <button type="button" onclick="window.generateDocument()" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-plus-2" class="w-4 h-4"></i> Lập hợp đồng</button>
+            @else
+                <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-text" class="w-4 h-4"></i> Xem hợp đồng</a>
+            @endif
+        @elseif($isVacant)
+            <button type="button" onclick="window.openOverlay('rent-modal')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="key-square" class="w-4 h-4"></i> Cho thuê phòng</button>
+        @elseif($isMaintenance)
+            <button type="button" onclick="window.setRoomStatus('vacant')" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="door-open" class="w-4 h-4"></i> Đánh dấu trống</button>
         @endif
-    @elseif($isVacant)
-        <button type="button" onclick="window.openOverlay('rent-modal')" class="btn btn-primary"><i data-lucide="key-square" class="w-4 h-4"></i> Cho thuê phòng</button>
-    @elseif($isMaintenance)
-        <button type="button" onclick="window.setRoomStatus('vacant')" class="btn btn-primary"><i data-lucide="door-open" class="w-4 h-4"></i> Đánh dấu trống</button>
-    @endif
 
-    <details id="room-actions" class="relative">
-        <summary class="btn btn-outline cursor-pointer list-none [&::-webkit-details-marker]:hidden"><i data-lucide="ellipsis" class="w-4 h-4"></i> Thao tác</summary>
-        <div class="absolute right-0 top-full mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-30">
-            @if($contract)
-                @if($contract->end_date)
-                    <button type="button" onclick="window.openOverlay('extend-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="calendar-plus" class="w-4 h-4 text-slate-400"></i> Gia hạn hợp đồng</button>
+        <details id="room-actions" class="relative shrink-0">
+            <summary class="btn btn-outline cursor-pointer list-none [&::-webkit-details-marker]:hidden"><i data-lucide="ellipsis" class="w-4 h-4"></i> Thao tác</summary>
+            <div class="absolute right-0 top-full mt-1.5 w-56 max-w-[calc(100vw-2rem)] bg-white rounded-xl border border-slate-200 shadow-lg py-1 z-30">
+                @if($contract)
+                    @if($contract->end_date)
+                        <button type="button" onclick="window.openOverlay('extend-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="calendar-plus" class="w-4 h-4 text-slate-400"></i> Gia hạn hợp đồng</button>
+                    @endif
+                    <button type="button" onclick="window.openOverlay('transfer-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="arrow-right-left" class="w-4 h-4 text-slate-400"></i> Đổi phòng</button>
+                    <button type="button" onclick="window.checkoutRoom()" class="{{ $menuItem }} text-amber-800"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
+                    <div class="my-1 border-t border-slate-100"></div>
                 @endif
-                <button type="button" onclick="window.openOverlay('transfer-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="arrow-right-left" class="w-4 h-4 text-slate-400"></i> Đổi phòng</button>
-                <button type="button" onclick="window.checkoutRoom()" class="{{ $menuItem }} text-amber-700"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
-                <div class="my-1 border-t border-slate-100"></div>
-            @endif
-            <button type="button" onclick="window.openOverlay('room-edit-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="pencil" class="w-4 h-4 text-slate-400"></i> Sửa phòng</button>
-            @if(!$contract && !$isMaintenance)
-                <button type="button" onclick="window.setRoomStatus('maintenance')" class="{{ $menuItem }} text-slate-700"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i> Đánh dấu đang sửa</button>
-            @endif
-            <button type="button" onclick="window.deleteRoom()" class="{{ $menuItem }} text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa phòng</button>
-        </div>
-    </details>
+                <button type="button" onclick="window.openOverlay('room-edit-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="pencil" class="w-4 h-4 text-slate-400"></i> Sửa phòng</button>
+                @if(!$contract && !$isMaintenance)
+                    <button type="button" onclick="window.setRoomStatus('maintenance')" class="{{ $menuItem }} text-slate-700"><i data-lucide="wrench" class="w-4 h-4 text-slate-400"></i> Đánh dấu đang sửa</button>
+                @endif
+                <button type="button" onclick="window.deleteRoom()" class="{{ $menuItem }} text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i> Xóa phòng</button>
+            </div>
+        </details>
+    </div>
 @endsection
 
 @section('content')
@@ -142,13 +143,13 @@
         @if($alerts)
             <div class="space-y-2">
                 @foreach($alerts as [$tone, $message, $label, $kind, $target])
-                    <div class="flex items-center gap-3 rounded-xl border px-4 py-2.5 text-sm {{ $alertTone[$tone] }}">
+                    <div class="flex items-center gap-3 rounded-xl border px-4 py-2 text-sm {{ $alertTone[$tone] }}">
                         <i data-lucide="{{ $tone === 'slate' ? 'info' : 'triangle-alert' }}" class="w-4 h-4 shrink-0"></i>
                         <span class="flex-1 min-w-0 break-words font-medium">{{ $message }}</span>
                         @if($kind === 'link')
-                            <a href="{{ $target }}" class="text-xs font-semibold underline underline-offset-2 whitespace-nowrap shrink-0">{{ $label }}</a>
+                            <a href="{{ $target }}" class="inline-flex items-center min-h-[44px] sm:min-h-[32px] px-2 -my-2 -mr-2 text-xs font-semibold underline underline-offset-2 whitespace-nowrap shrink-0">{{ $label }}</a>
                         @else
-                            <button type="button" onclick="{{ $target }}" class="text-xs font-semibold underline underline-offset-2 whitespace-nowrap shrink-0">{{ $label }}</button>
+                            <button type="button" onclick="{{ $target }}" class="inline-flex items-center min-h-[44px] sm:min-h-[32px] px-2 -my-2 -mr-2 text-xs font-semibold underline underline-offset-2 whitespace-nowrap shrink-0">{{ $label }}</button>
                         @endif
                     </div>
                 @endforeach
@@ -208,12 +209,13 @@
                                                 {{ $tenant->full_name }}
                                                 <span class="text-xs font-normal text-slate-500">{{ $link->is_primary ? '· Chủ hộ' : '' }}</span>
                                             </p>
-                                            <p class="text-xs text-slate-500 break-words mt-0.5">{{ implode(' · ', $personal) }}</p>
-                                            @if(($approval && !$isApproved) || $infoStatus || $tenant->user_id)
+                                            <p class="text-xs text-slate-500 break-words mt-0.5">
+                                                {{ implode(' · ', $personal) }}{{ $tenant->user_id ? ' · Có TK' : '' }}
+                                            </p>
+                                            @if(($approval && !$isApproved) || ($infoStatus && $infoStatus !== \App\Enums\Tenant\TenantInfoStatus::Verified))
                                                 <div class="flex flex-wrap gap-1 mt-1.5">
                                                     @if($approval && !$isApproved)<span class="badge {{ $approval->color() }}">{{ $approval->label() }}</span>@endif
-                                                    @if($infoStatus)<span class="badge {{ $infoStatus->color() }}">{{ $infoStatus->label() }}</span>@endif
-                                                    @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có TK</span>@endif
+                                                    @if($infoStatus && $infoStatus !== \App\Enums\Tenant\TenantInfoStatus::Verified)<span class="badge {{ $infoStatus->color() }}">{{ $infoStatus->label() }}</span>@endif
                                                 </div>
                                             @endif
                                         </div>

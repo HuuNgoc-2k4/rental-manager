@@ -3,12 +3,8 @@
 @section('title', 'Phòng trọ')
 
 @php
-    $statusDot = ['vacant' => 'bg-emerald-500', 'occupied' => 'bg-indigo-500', 'maintenance' => 'bg-amber-400'];
-    $statusBadge = [
-        'vacant' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-        'occupied' => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20',
-        'maintenance' => 'bg-amber-50 text-amber-700 ring-amber-600/20'
-    ];
+    $statusDot = ['vacant' => 'bg-emerald-500', 'occupied' => 'bg-orange-500', 'maintenance' => 'bg-amber-400'];
+    $statusBadge = collect(\App\Enums\Property\RoomStatus::cases())->mapWithKeys(fn ($s) => [$s->value => $s->color()])->all();
     $allRooms = $roomsByProperty->flatten();
     $statusCounts = $allRooms->countBy('status');
 
@@ -41,14 +37,16 @@
 @endphp
 
 @section('page_actions')
-    <button type="button" onclick="window.openOverlay('properties-modal')" class="btn btn-outline">
-        <i data-lucide="building-2" class="w-4 h-4"></i> Khu trọ ({{ $properties->count() }})
-    </button>
-    @if($properties->isNotEmpty())
-        <button type="button" onclick="window.openRoomCreateModal()" class="btn btn-primary">
-            <i data-lucide="plus" class="w-4 h-4"></i> Thêm phòng
+    <div class="flex gap-2 w-full sm:w-auto">
+        <button type="button" onclick="window.openOverlay('properties-modal')" class="btn btn-outline flex-1 sm:flex-none">
+            <i data-lucide="building-2" class="w-4 h-4"></i> Khu trọ ({{ $properties->count() }})
         </button>
-    @endif
+        @if($properties->isNotEmpty())
+            <button type="button" onclick="window.openRoomCreateModal()" class="btn btn-primary flex-1 sm:flex-none">
+                <i data-lucide="plus" class="w-4 h-4"></i> Thêm phòng
+            </button>
+        @endif
+    </div>
 @endsection
 
 @section('content')
@@ -110,7 +108,7 @@
                                     @if($row['overdue'])
                                         <span class="badge bg-rose-50 text-rose-700 ring-rose-600/20" title="Nợ quá hạn {{ number_format($row['overdue']['remaining'], 0, ',', '.') }} đ">Nợ {{ $row['overdue']['days'] }} ngày</span>
                                     @endif
-                                    @if($row['noDocument'])<span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chưa lập HĐ</span>@endif
+                                    @if($row['noDocument'])<span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">Chưa lập HĐ</span>@endif
                                 </span>
                                 <span class="block text-xs text-slate-500 break-words mt-0.5">{{ implode(' · ', $row['meta']) }}@if($row['brokenCount']) <span class="text-rose-600 font-medium">· {{ $row['brokenCount'] }} hỏng</span>@endif</span>
                             </span>
@@ -143,7 +141,7 @@
                                         <div class="flex items-center gap-2.5 min-w-0">
                                             <span class="w-2 h-2 rounded-full shrink-0 {{ $statusDot[$room->status] ?? 'bg-slate-300' }}" title="{{ $row['statusLabel'] }}"></span>
                                             <div class="min-w-0">
-                                                <a href="{{ route('manage.rooms.show', $room) }}" onclick="event.stopPropagation()" class="font-semibold text-slate-900 break-words group-hover:text-indigo-600">{{ $room->name }}</a>
+                                                <a href="{{ route('manage.rooms.show', $room) }}" onclick="event.stopPropagation()" class="font-semibold text-slate-900 break-words group-hover:text-orange-600">{{ $room->name }}</a>
                                                 @if($room->room_type || $row['furnitureText'])<p class="text-xs text-slate-500 break-words">{{ implode(' · ', array_filter([$room->room_type, $row['furnitureText']])) }}</p>@endif
                                             </div>
                                         </div>
@@ -155,7 +153,7 @@
                                             @if($row['overdue'])
                                                 <span class="badge bg-rose-50 text-rose-700 ring-rose-600/20" title="Nợ quá hạn {{ number_format($row['overdue']['remaining'], 0, ',', '.') }} đ">Nợ {{ $row['overdue']['days'] }} ngày</span>
                                             @endif
-                                            @if($row['noDocument'])<span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chưa lập HĐ</span>@endif
+                                            @if($row['noDocument'])<span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">Chưa lập HĐ</span>@endif
                                             @if($row['brokenCount'])<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20">{{ $row['brokenCount'] }} hỏng</span>@endif
                                         </div>
                                     </td>
@@ -174,7 +172,7 @@
                                     </td>
                                     <td class="data-td whitespace-nowrap text-slate-600 tabular-nums">{{ $row['areaText'] ?? '-' }}</td>
                                     <td class="data-td text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">{{ number_format($room->base_rent, 0, ',', '.') }}đ</td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -208,7 +206,7 @@
                             <p class="text-xs text-slate-500 break-words mt-0.5">{{ $property->address }}</p>
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
-                            <button type="button" aria-label="Sửa {{ $property->name }}" onclick="window.closeOverlay('properties-modal'); window.openPropertyModal(@js($editData))" class="btn-icon text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button type="button" aria-label="Sửa {{ $property->name }}" onclick="window.closeOverlay('properties-modal'); window.openPropertyModal(@js($editData))" class="btn-icon text-slate-500 hover:text-orange-600 hover:bg-orange-50"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                             <button type="button" aria-label="Xóa {{ $property->name }}" onclick="window.deleteProperty({{ $property->id }}, @js($property->name))" class="btn-icon text-slate-400 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                         </div>
                     </div>

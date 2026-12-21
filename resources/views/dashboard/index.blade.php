@@ -9,13 +9,15 @@
     $pct = fn ($value, $max) => $max > 0 ? max(4, (int) round($value * 100 / $max)) : 0;
     $exportQuery = ['year' => $filters['year'], 'property_id' => $filters['property_id']];
     $overdueDebt = $debtTotals['overdue'] > 0;
+    $currentYear = (int) now()->year;
+    $yearOptions = range(max($currentYear, (int) $filters['year']), min($currentYear - 4, (int) $filters['year']));
 
     // [liên kết, nhãn, giá trị, ghi chú, màu giá trị, màu ghi chú]
     $statCards = [
         [route('manage.debts.index'), 'Còn phải thu', $vnd($debtTotals['remaining']), $overdueDebt ? 'Quá hạn '.$vnd($debtTotals['overdue']) : 'Không quá hạn', $overdueDebt ? 'text-rose-600' : 'text-slate-900', $overdueDebt ? 'text-rose-600 font-medium' : 'text-slate-500'],
         [route('manage.meter-readings.index'), 'Thực thu tháng này', $vnd($collectedThisMonth), 'Đã ghi nhận', 'text-emerald-700', 'text-slate-500'],
         [route('manage.rooms.index'), 'Lấp đầy', $occupancy['rate'].'%', $occupancy['occupied'].'/'.$occupancy['total'].' phòng · '.$occupancy['vacant'].' trống'.($occupancy['maintenance'] > 0 ? ' · '.$occupancy['maintenance'].' sửa' : ''), 'text-slate-900', 'text-slate-500'],
-        [route('manage.tenants.index').'#approvals', 'Chờ duyệt', (string) $pendingTotal, $pendingTotal > 0 ? 'Thành viên và khai báo' : 'Đã xử lý hết', $pendingTotal > 0 ? 'text-amber-600' : 'text-slate-900', $pendingTotal > 0 ? 'text-amber-600 font-medium' : 'text-slate-500']
+        [route('manage.tenants.index').'#approvals', 'Chờ duyệt', (string) $pendingTotal, $pendingTotal > 0 ? 'Thành viên và khai báo' : 'Đã xử lý hết', $pendingTotal > 0 ? 'text-amber-700' : 'text-slate-900', $pendingTotal > 0 ? 'text-amber-700 font-medium' : 'text-slate-500']
     ];
 @endphp
 
@@ -25,7 +27,11 @@
             <option value="">Tất cả khu</option>
             @foreach($properties as $property)<option value="{{ $property->id }}" @selected($filters['property_id'] === $property->id)>{{ $property->name }}</option>@endforeach
         </select>
-        <input type="number" name="year" value="{{ $filters['year'] }}" min="2020" max="2100" onchange="this.form.submit()" class="form-input w-24 text-center tabular-nums" aria-label="Năm">
+        <select name="year" onchange="this.form.submit()" class="form-input w-28 shrink-0 tabular-nums" aria-label="Năm">
+            @foreach($yearOptions as $yearOption)
+                <option value="{{ $yearOption }}" @selected((int) $filters['year'] === $yearOption)>Năm {{ $yearOption }}</option>
+            @endforeach
+        </select>
     </form>
 @endsection
 
@@ -34,7 +40,7 @@
         {{-- Số liệu chính --}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             @foreach($statCards as [$url, $label, $value, $note, $valueTone, $noteTone])
-                <a href="{{ $url }}" class="card p-4 hover:border-indigo-300 transition-colors min-w-0 group">
+                <a href="{{ $url }}" class="card p-4 hover:border-orange-300 transition-colors min-w-0 group">
                     <p class="section-label">{{ $label }}</p>
                     <p class="stat-value mt-1 {{ $valueTone }}">{{ $value }}</p>
                     <p class="text-xs mt-1 break-words {{ $noteTone }}">{{ $note }}</p>
@@ -49,7 +55,7 @@
                     <div class="card-header">
                         <h2 class="text-sm font-bold text-slate-900">Cần xử lý</h2>
                         @if($pendingTotal > 0)
-                            <a href="{{ route('manage.tenants.index').'#approvals' }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Mở danh sách ({{ $pendingTotal }})</a>
+                            <a href="{{ route('manage.tenants.index').'#approvals' }}" class="card-link">Mở danh sách ({{ $pendingTotal }})</a>
                         @endif
                     </div>
                     <div class="divide-y divide-slate-100">
@@ -74,7 +80,7 @@
                                     <p class="text-sm font-medium text-slate-900 break-words">{{ $link->tenant->full_name }}</p>
                                     <p class="text-xs text-slate-500 break-words">Phòng {{ $link->contract->room->name }} · {{ $link->contract->room->property->name }}</p>
                                 </div>
-                                <span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Thành viên</span>
+                                <span class="badge bg-slate-100 text-slate-700 ring-slate-500/15">Thành viên</span>
                             </a>
                         @endforeach
                         @foreach($declarations->take(4) as $tenant)
@@ -84,7 +90,7 @@
                                     <p class="text-sm font-medium text-slate-900 break-words">{{ $tenant->full_name }}</p>
                                     <p class="text-xs text-slate-500 break-words">{{ $tenant->updated_at?->locale('vi')->diffForHumans() }}</p>
                                 </div>
-                                <span class="badge bg-sky-50 text-sky-700 ring-sky-600/20">Khai báo</span>
+                                <span class="badge bg-slate-100 text-slate-700 ring-slate-500/15">Khai báo</span>
                             </a>
                         @endforeach
 
@@ -97,12 +103,12 @@
                 <div class="card overflow-hidden">
                     <div class="card-header">
                         <h2 class="text-sm font-bold text-slate-900">Phòng theo khu</h2>
-                        <a href="{{ route('manage.rooms.index') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Xem phòng</a>
+                        <a href="{{ route('manage.rooms.index') }}" class="card-link">Xem phòng</a>
                     </div>
                     @forelse($occupancy['properties'] as $property)
                         @php
                             $roomTotal = max($property->rooms_count, 1);
-                            $segments = [['bg-indigo-500', $property->occupied_rooms_count], ['bg-emerald-400', $property->vacant_rooms_count], ['bg-amber-400', $property->maintenance_rooms_count]];
+                            $segments = [['bg-orange-500', $property->occupied_rooms_count], ['bg-amber-400', $property->maintenance_rooms_count]];
                         @endphp
                         <a href="{{ route('manage.rooms.index').'#property-'.$property->id }}" class="block px-4 py-3 border-b border-slate-100 last:border-b-0 hover:bg-slate-50 transition-colors">
                             <div class="flex items-baseline justify-between gap-3">
@@ -117,7 +123,7 @@
                             <div class="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-slate-500">
                                 <span>{{ $property->vacant_rooms_count }} trống</span>
                                 @if($property->maintenance_rooms_count > 0)
-                                    <span>{{ $property->maintenance_rooms_count }} đang sửa</span>
+                                    <span class="text-amber-700">{{ $property->maintenance_rooms_count }} đang sửa</span>
                                 @endif
                             </div>
                         </a>
@@ -130,14 +136,14 @@
                 </div>
             </div>
 
-            {{-- Cột trái trên desktop: Biểu đồ doanh thu 12 tháng gọn + Điện nước --}}
+            {{-- Cột trái trên desktop: Biểu đồ doanh thu 12 tháng đơn sắc + Điện nước --}}
             <div class="lg:col-span-7 lg:order-1 space-y-4">
                 <div class="card p-4 sm:p-5 space-y-4">
                     <div class="flex items-center justify-between gap-3">
-                        <div>
+                        <div class="min-w-0">
                             <h2 class="text-sm font-bold text-slate-900">Doanh thu năm {{ $filters['year'] }}</h2>
                             <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 mt-1 text-xs text-slate-500">
-                                <span>Phải thu: <b class="text-slate-900 tabular-nums">{{ $vnd($revenue['totals']['billed']) }}</b></span>
+                                <span>Phải thu: <b class="text-orange-600 tabular-nums">{{ $vnd($revenue['totals']['billed']) }}</b></span>
                                 <span>Thực thu: <b class="text-emerald-700 tabular-nums">{{ $vnd($revenue['totals']['collected']) }}</b></span>
                             </div>
                         </div>
@@ -153,8 +159,8 @@
                                     $tip = $mLabel.': Phải thu '.$vnd($row['billed']).', Thực thu '.$vnd($row['collected']);
                                 @endphp
                                 <div class="flex-1 min-w-0 h-full flex items-end justify-center gap-0.5 sm:gap-1" title="{{ $tip }}">
-                                    <div class="w-full max-w-[12px] rounded-t bg-indigo-400/90 transition-all" style="height: {{ $row['billed'] > 0 ? $pct($row['billed'], $revenue['max']) : 0 }}%"></div>
-                                    <div class="w-full max-w-[12px] rounded-t bg-emerald-500/90 transition-all" style="height: {{ $row['collected'] > 0 ? $pct($row['collected'], $revenue['max']) : 0 }}%"></div>
+                                    <div class="w-full max-w-[12px] rounded-t bg-orange-400 transition-all" style="height: {{ $row['billed'] > 0 ? $pct($row['billed'], $revenue['max']) : 0 }}%"></div>
+                                    <div class="w-full max-w-[12px] rounded-t bg-emerald-500 transition-all" style="height: {{ $row['collected'] > 0 ? $pct($row['collected'], $revenue['max']) : 0 }}%"></div>
                                 </div>
                             @endforeach
                         </div>
@@ -166,13 +172,13 @@
                     </div>
 
                     <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-1 border-t border-slate-100">
-                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-indigo-400"></span>Phải thu</span>
+                        <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-orange-400"></span>Phải thu</span>
                         <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500"></span>Thực thu (không tính trừ cọc)</span>
                     </div>
                 </div>
 
                 <div class="card p-4 sm:p-5 space-y-3">
-                    <div class="flex items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
                             <h2 class="text-sm font-bold text-slate-900">Điện nước</h2>
                             @if($consumption['rows']->isNotEmpty())
@@ -181,7 +187,7 @@
                                 </p>
                             @endif
                         </div>
-                        <input type="month" name="period" form="dash-filter" value="{{ $filters['period'] }}" onchange="this.form.submit()" class="form-input w-40" aria-label="Kỳ điện nước">
+                        <input type="month" name="period" form="dash-filter" value="{{ $filters['period'] }}" onchange="this.form.submit()" class="form-input w-40 shrink-0" aria-label="Kỳ điện nước">
                     </div>
 
                     @if($consumption['rows']->isEmpty())
@@ -202,6 +208,10 @@
                                     </div>
                                 </div>
                             @endforeach
+                        </div>
+                        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 pt-2 border-t border-slate-100">
+                            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>Điện (kWh)</span>
+                            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-400"></span>Nước (m³)</span>
                         </div>
                     @endif
                 </div>

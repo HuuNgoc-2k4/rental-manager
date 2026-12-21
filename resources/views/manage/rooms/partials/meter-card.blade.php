@@ -7,15 +7,15 @@
 @php
     $periods = collect($trend);
     $series = [
-        'electric' => ['electricQty', 'kWh', 'bg-amber-400', 'text-amber-600', 'zap'],
-        'water' => ['waterQty', 'm³', 'bg-sky-400', 'text-sky-600', 'droplets']
+        'electric' => ['electricQty', 'kWh', 'bg-amber-400', 'text-amber-500', 'zap'],
+        'water' => ['waterQty', 'm³', 'bg-sky-400', 'text-sky-500', 'droplets']
     ];
     $formatQty = fn ($quantity) => str_replace('.', ',', (string) round($quantity, 1));
 @endphp
 <div class="card overflow-hidden">
     <div class="card-header">
         <h2 class="text-sm font-bold text-slate-900">Điện nước</h2>
-        <a href="{{ route('manage.meter-readings.index') }}#room-{{ $room->id }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Chốt chỉ số</a>
+        <a href="{{ route('manage.meter-readings.index') }}#room-{{ $room->id }}" class="card-link">Chốt chỉ số</a>
     </div>
 
     <div class="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3">

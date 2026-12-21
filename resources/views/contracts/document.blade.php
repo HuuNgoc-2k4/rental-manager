@@ -87,18 +87,18 @@
     .cd-sign-space { height: 6em; }
     .cd-scroll { overflow-x: auto; }
     @if($editable)
-    .cd-edit { background: #eef2ff; border-bottom: 1px dashed #6366f1; border-radius: 3px; padding: 0 3px; outline: none; color: #1e1b4b; cursor: text; }
-    .cd-edit:hover { background: #e0e7ff; }
-    .cd-edit:focus { background: #fff; box-shadow: 0 0 0 2px #6366f1; }
+    .cd-edit { background: #fff7ed; border-bottom: 1px dashed #f97316; border-radius: 3px; padding: 0 3px; outline: none; color: #7c2d12; cursor: text; }
+    .cd-edit:hover { background: #ffedd5; }
+    .cd-edit:focus { background: #fff; box-shadow: 0 0 0 2px #f97316; }
     .cd-edit:empty::before { content: attr(data-placeholder); color: #94a3b8; }
     .cd-invalid { background: #fff1f2; box-shadow: 0 0 0 2px #f43f5e; }
     .cd-upper { text-transform: uppercase; font-weight: bold; }
     .cd-block { display: block; white-space: pre-wrap; min-height: 3em; padding: 0.3em 0.5em; margin-bottom: 0.35em; }
     .cd-date { font: inherit; font-size: 0.93em; width: 9.5em; }
     .cd-table-edit { min-width: 38em; }
-    .cd-add { font: inherit; font-size: 0.85em; margin: 0 0 0.8em; padding: 0.35em 0.8em; border: 1px dashed #6366f1; border-radius: 6px; background: #fff; color: #4338ca; cursor: pointer; }
-    .cd-add:hover { background: #eef2ff; }
-    .cd-del { border: 0; background: none; color: #e11d48; cursor: pointer; font-size: 1.1em; padding: 0.2em 0.4em; }
+    .cd-add { font: inherit; font-size: 0.85em; margin: 0 0 0.8em; padding: 0.45em 0.9em; border: 1px dashed #f97316; border-radius: 6px; background: #fff; color: #c2410c; cursor: pointer; }
+    .cd-add:hover { background: #fff7ed; border-color: #ea580c; }
+    .cd-del { border: 0; background: none; color: #e11d48; cursor: pointer; font-size: 1.1em; min-width: 36px; min-height: 36px; }
     .cd-fixed { color: #64748b; font-size: 0.85em; font-style: italic; }
     @endif
 </style>

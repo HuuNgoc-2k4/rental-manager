@@ -25,18 +25,20 @@
 @endsection
 
 @section('page_actions')
-    @if($document->isApproved())
-        <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
-        <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-primary"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
-    @elseif($editing)
-        <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-outline">Hủy</a>
-        <button type="submit" form="document-form" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
-    @else
-        <a href="{{ route('manage.contracts.documents.show', [$document, 'edit' => 1]) }}" class="btn {{ $canSubmit ? 'btn-outline' : 'btn-primary' }}"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
-        @if($canSubmit)
-            <button type="button" class="btn btn-primary" onclick="window.confirmSubmit('document-submit-form', { title: 'Gửi chủ hộ duyệt?', html: '<p class=\'text-sm text-slate-600 break-words\'>Chủ hộ sẽ thấy toàn văn hợp đồng để duyệt.</p>', confirmText: 'Gửi duyệt' })"><i data-lucide="send" class="w-4 h-4"></i> Gửi duyệt</button>
+    <div class="flex gap-2 w-full sm:w-auto">
+        @if($document->isApproved())
+            <a href="{{ route('manage.contracts.documents.word', $document) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="file-type" class="w-4 h-4"></i> Tải Word</a>
+            <a href="{{ route('manage.contracts.documents.pdf', $document) }}" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
+        @elseif($editing)
+            <a href="{{ route('manage.contracts.documents.show', $document) }}" class="btn btn-outline flex-1 sm:flex-none">Hủy</a>
+            <button type="submit" form="document-form" class="btn btn-primary flex-1 sm:flex-none"><i data-lucide="save" class="w-4 h-4"></i> Lưu thay đổi</button>
+        @else
+            <a href="{{ route('manage.contracts.documents.show', [$document, 'edit' => 1]) }}" class="btn {{ $canSubmit ? 'btn-outline' : 'btn-primary' }} flex-1 sm:flex-none"><i data-lucide="pencil" class="w-4 h-4"></i> Sửa nội dung</a>
+            @if($canSubmit)
+                <button type="button" class="btn btn-primary flex-1 sm:flex-none" onclick="window.confirmSubmit('document-submit-form', { title: 'Gửi chủ hộ duyệt?', html: '<p class=\'text-sm text-slate-600 break-words\'>Chủ hộ sẽ thấy toàn văn hợp đồng để duyệt.</p>', confirmText: 'Gửi duyệt' })"><i data-lucide="send" class="w-4 h-4"></i> Gửi duyệt</button>
+            @endif
         @endif
-    @endif
+    </div>
 @endsection
 
 @section('content')
@@ -60,7 +62,7 @@
                 @endif
 
                 @if($synced)
-                    <p class="text-xs text-indigo-700 rounded-lg bg-indigo-50 p-2.5 break-words">Đã tự cập nhật theo hồ sơ: {{ implode(', ', $synced) }}.</p>
+                    <p class="text-xs text-orange-800 rounded-lg bg-orange-50 border border-orange-200/70 p-2.5 break-words">Đã tự cập nhật theo hồ sơ: {{ implode(', ', $synced) }}.</p>
                 @endif
 
                 <ul class="space-y-1.5 text-xs text-slate-500 pt-1 border-t border-slate-100">
@@ -70,7 +72,7 @@
                 </ul>
 
                 @if($editing)
-                    <p class="text-xs text-slate-500 pt-2 border-t border-slate-100 break-words">Bấm vào vùng nền tím trên văn bản để sửa trực tiếp.</p>
+                    <p class="text-xs text-slate-500 pt-2 border-t border-slate-100 break-words">Bấm vào vùng nền cam nhạt trên văn bản để sửa trực tiếp.</p>
                 @endif
             </div>
 

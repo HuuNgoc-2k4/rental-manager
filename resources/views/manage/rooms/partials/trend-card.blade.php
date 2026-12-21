@@ -13,7 +13,7 @@
     };
     $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
     $segments = [
-        'rent' => ['Tiền phòng', 'bg-indigo-500'],
+        'rent' => ['Tiền phòng', 'bg-orange-500'],
         'electric' => ['Điện', 'bg-amber-400'],
         'water' => ['Nước', 'bg-sky-400'],
         'other' => ['Khác', 'bg-slate-300']

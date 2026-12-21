@@ -12,7 +12,7 @@
     <div class="card-header">
         <h2 class="text-sm font-bold text-slate-900">Phiếu thu</h2>
         @if($invoices->isNotEmpty())
-            <a href="{{ route('manage.meter-readings.index', ['period' => $invoices->first()->period]) }}#room-{{ $contract->room_id }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Mở Thu tiền</a>
+            <a href="{{ route('manage.meter-readings.index', ['period' => $invoices->first()->period]) }}#room-{{ $contract->room_id }}" class="card-link">Mở Thu tiền</a>
         @endif
     </div>
 

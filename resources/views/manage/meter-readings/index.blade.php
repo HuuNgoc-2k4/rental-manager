@@ -52,6 +52,11 @@
 
 @section('page_actions')
     <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+        @if($rows->isNotEmpty() && ($recognitionEnabled || $onDeviceEnabled))
+            <button type="button" onclick="window.openMeterScanner()" class="btn btn-primary flex-1 sm:flex-none">
+                <i data-lucide="scan-line" class="w-4 h-4"></i> Quét camera
+            </button>
+        @endif
         @if($rows->isNotEmpty())
             <button type="button" id="field-walk-toggle" onclick="window.toggleFieldWalkMode()" class="btn btn-outline flex-1 sm:flex-none">
                 <i data-lucide="smartphone" class="w-4 h-4"></i> Đi ghi số
@@ -96,9 +101,9 @@
                     <div class="mt-2 h-2 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
                         <div id="progress-bar" class="h-full rounded-full transition-all duration-300 {{ $allPaid ? 'bg-emerald-500' : 'bg-teal-600' }}" style="width: {{ $percent }}%"></div>
                     </div>
-                    @if($recognitionEnabled)
-                        <p class="text-[11px] text-teal-700 mt-1.5 flex items-center gap-1">
-                            <i data-lucide="scan-line" class="w-3.5 h-3.5 shrink-0"></i> AI nhận diện đồng hồ đang bật: bấm biểu tượng máy ảnh để chụp và tự điền số.
+                    @if($recognitionEnabled || $onDeviceEnabled)
+                        <p class="text-[11px] text-teal-700 mt-1.5 flex items-start gap-1 break-words">
+                            <i data-lucide="scan-line" class="w-3.5 h-3.5 shrink-0 mt-px"></i> AI nhận diện đồng hồ đang bật: bấm Quét camera hoặc biểu tượng máy ảnh ở từng ô, đưa ô số vào khung là tự đọc.
                         </p>
                     @endif
                 </div>
@@ -213,7 +218,7 @@
                                     {{-- Cột 2: Điện --}}
                                     <div class="space-y-2 min-w-0">
                                         @forelse($row['electric'] as $item)
-                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
+                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'onDeviceEnabled' => $onDeviceEnabled, 'meterTheme' => $meterTheme])
                                         @empty
                                             <span class="text-xs text-slate-400">Không có đồng hồ điện</span>
                                         @endforelse
@@ -222,7 +227,7 @@
                                     {{-- Cột 3: Nước --}}
                                     <div class="space-y-2 min-w-0">
                                         @forelse($row['water'] as $item)
-                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'meterTheme' => $meterTheme])
+                                            @include('manage.meter-readings.partials.meter-cell', ['item' => $item, 'room' => $room, 'period' => $period, 'recognitionEnabled' => $recognitionEnabled, 'onDeviceEnabled' => $onDeviceEnabled, 'meterTheme' => $meterTheme])
                                         @empty
                                             <span class="text-xs text-slate-400">Không có đồng hồ nước</span>
                                         @endforelse
@@ -272,8 +277,19 @@
             <div id="qr-modal-body" class="flex-1 overflow-y-auto thin-scroll p-5"></div>
         </div>
     </div>
+
+    @if($rows->isNotEmpty() && ($recognitionEnabled || $onDeviceEnabled))
+        @include('manage.meter-readings.partials.camera-scanner', ['recognitionEnabled' => $recognitionEnabled, 'onDeviceEnabled' => $onDeviceEnabled, 'modelVersion' => $modelVersion, 'period' => $period])
+    @endif
 @endsection
 
 @push('scripts')
 <script src="{{ asset('js/pages/meter-sheet.js') }}"></script>
+@if($rows->isNotEmpty() && ($recognitionEnabled || $onDeviceEnabled))
+    @if($onDeviceEnabled)
+        <script src="{{ asset('vendor/onnxruntime-web/ort.wasm.min.js') }}"></script>
+        <script src="{{ asset('js/pages/meter-vision.js') }}"></script>
+    @endif
+    <script src="{{ asset('js/pages/meter-camera.js') }}"></script>
+@endif
 @endpush

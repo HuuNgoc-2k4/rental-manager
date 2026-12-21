@@ -6,6 +6,7 @@
     @param \App\Models\Room $room
     @param string $period
     @param bool $recognitionEnabled
+    @param bool $onDeviceEnabled
     @param array $meterTheme
 --}}
 @php
@@ -62,6 +63,8 @@
          data-original="{{ $reading?->reading }}"
          data-saved-image="{{ $savedImageUrl ?? '' }}"
          @if($recognitionEnabled) data-recognize-url="{{ route('manage.meter-readings.recognize', $meter) }}" data-period="{{ $period }}" @endif
+         @if($onDeviceEnabled) data-interpret-url="{{ route('manage.meter-readings.interpret', $meter) }}" @endif
+         @if($meter->replaced_at) data-replaced="1" @endif
          class="space-y-1 min-w-0">
 
         @if($meter->replaced_at)
@@ -119,7 +122,7 @@
         <p data-hint class="hidden text-xs rounded-md px-2 py-1 break-words" role="status"></p>
         <p data-error class="{{ $errors->has($field) ? '' : 'hidden' }} text-xs rounded-md px-2 py-1 break-words bg-rose-50 text-rose-700">{{ $errors->first($field) }}</p>
 
-        @if($recognitionEnabled)
+        @if($recognitionEnabled || $onDeviceEnabled)
             <input type="hidden" name="readings[{{ $meter->id }}][suggested]" value="{{ old("readings.{$meter->id}.suggested", $reading?->suggested_reading) }}" data-suggested-input>
             <div data-recognize-status class="hidden text-xs rounded-md px-2 py-1 break-words space-y-0.5" role="status"></div>
         @endif

@@ -28,6 +28,11 @@ class MeterRecognitionService
 
     const DECIMALS = 3;
 
+    /** Hai tầng model ONNX, cũng là danh sách file duy nhất được phép tải về trình duyệt. */
+    const MODEL_STAGES = ['counter', 'digits'];
+
+    const NO_BOXES = ['counter' => null, 'digits' => []];
+
     /** Lý do từ chối do service nhận dạng báo về, kèm lời nhắn cho người chụp. */
     const REJECT_MESSAGES = [
         'no_counter' => 'Không thấy ô số trên ảnh.',
@@ -56,7 +61,7 @@ class MeterRecognitionService
      * @param RoomMeter $meter
      * @param string $period YYYY-MM
      * @param UploadedFile $image
-     * @return array{status: bool, message: string, reading: string|null, warnings: array<int, string>}
+     * @return array{status: bool, message: string, reading: string|null, warnings: array<int, string>, detected: string|null, boxes: array{counter: array<int, float>|null, digits: array<int, array<int, float>>}}
      */
     public function recognize(RoomMeter $meter, string $period, UploadedFile $image): array
     {
@@ -82,12 +87,76 @@ class MeterRecognitionService
                 : 'Không đọc được ảnh này, hãy chụp lại hoặc nhập tay.');
         }
 
-        $reason = $response->json('reject_reason');
+        return $this->interpret($meter, $period, $response->json() ?? []);
+    }
+
+    /**
+     * Áp luật từ chối lên kết quả thô của pipeline, dù chạy ở service Python hay ngay trên trình duyệt (cùng định dạng JSON).
+     *
+     * @param RoomMeter $meter
+     * @param string $period YYYY-MM
+     * @param array{reject_reason?: string|null, counter?: array{box?: array<int, float>}|null, digits?: array<int, array{digit: int, confidence: float, box?: array<int, float>}>} $result
+     * @return array{status: bool, message: string, reading: string|null, warnings: array<int, string>, detected: string|null, boxes: array{counter: array<int, float>|null, digits: array<int, array<int, float>>}}
+     */
+    public function interpret(RoomMeter $meter, string $period, array $result): array
+    {
+        $digits = $result['digits'] ?? [];
+        $boxes = [
+            'counter' => $result['counter']['box'] ?? null,
+            'digits' => array_values(array_filter(array_map(fn (array $d) => $d['box'] ?? null, $digits)))
+        ];
+        $detected = $digits ? implode('', array_map(fn (array $d) => (int) $d['digit'], $digits)) : null;
+
+        $reason = $result['reject_reason'] ?? null;
         if ($reason !== null) {
-            return $this->failure((self::REJECT_MESSAGES[$reason] ?? 'Không đọc được ảnh.').' Hãy chụp lại.');
+            return $this->failure((self::REJECT_MESSAGES[$reason] ?? 'Không đọc được ảnh.').' Hãy chụp lại.', $boxes, $detected);
         }
 
-        return $this->accept($meter, $period, $response->json('digits', []));
+        // Ghi đè detected/boxes cả khi accept() từ chối, để giao diện vẫn vẽ được box và gợi ý số
+        return array_merge($this->accept($meter, $period, $digits), ['detected' => $detected, 'boxes' => $boxes]);
+    }
+
+    /**
+     * Đường dẫn file model ONNX cho chế độ nhận diện trên trình duyệt, null nếu chưa có file.
+     *
+     * @param string $stage counter|digits
+     * @return string|null
+     */
+    public function modelPath(string $stage): ?string
+    {
+        if (!in_array($stage, self::MODEL_STAGES, true)) {
+            return null;
+        }
+
+        $path = rtrim((string) config('services.meter_reader.model_dir'), '/')."/{$stage}.onnx";
+
+        return is_file($path) ? $path : null;
+    }
+
+    /**
+     * Phiên bản model (thời điểm sửa file mới nhất) gắn vào URL tải, để trình duyệt bỏ bản cache cũ sau khi train lại.
+     *
+     * @return int
+     */
+    public function modelVersion(): int
+    {
+        return max(array_map(fn (string $stage) => ($path = $this->modelPath($stage)) ? (int) filemtime($path) : 0, self::MODEL_STAGES));
+    }
+
+    /**
+     * Có đủ hai model để trình duyệt tự chạy nhận diện hay không.
+     *
+     * @return bool
+     */
+    public function isOnDeviceAvailable(): bool
+    {
+        foreach (self::MODEL_STAGES as $stage) {
+            if ($this->modelPath($stage) === null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -158,10 +227,12 @@ class MeterRecognitionService
 
     /**
      * @param string $message
-     * @return array{status: bool, message: string, reading: null, warnings: array<int, string>}
+     * @param array{counter: array<int, float>|null, digits: array<int, array<int, float>>} $boxes Toạ độ để giao diện camera vẽ đè, kể cả khi từ chối
+     * @param string|null $detected Chuỗi chữ số model thấy được (chưa qua luật), để người dùng tự sửa khi bị từ chối
+     * @return array{status: bool, message: string, reading: null, warnings: array<int, string>, detected: string|null, boxes: array{counter: array<int, float>|null, digits: array<int, array<int, float>>}}
      */
-    private function failure(string $message): array
+    private function failure(string $message, array $boxes = self::NO_BOXES, ?string $detected = null): array
     {
-        return ['status' => false, 'message' => $message, 'reading' => null, 'warnings' => []];
+        return ['status' => false, 'message' => $message, 'reading' => null, 'warnings' => [], 'detected' => $detected, 'boxes' => $boxes];
     }
 }

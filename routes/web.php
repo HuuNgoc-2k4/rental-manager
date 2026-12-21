@@ -101,6 +101,8 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
             Route::get('/', [MeterReadingController::class, 'index'])->name('index');
             Route::post('/', [MeterReadingController::class, 'store'])->name('store');
             Route::post('/meters/{meter}/recognize', [MeterReadingController::class, 'recognize'])->name('recognize');
+            Route::post('/meters/{meter}/interpret', [MeterReadingController::class, 'interpret'])->name('interpret');
+            Route::get('/models/{stage}', [MeterReadingController::class, 'model'])->whereIn('stage', ['counter', 'digits'])->name('model');
             Route::get('/{reading}/image', [MeterReadingController::class, 'image'])->name('image');
         });
 

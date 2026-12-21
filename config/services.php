@@ -38,7 +38,9 @@ return [
         'url' => env('METER_READER_URL'),
         'timeout' => (int) env('METER_READER_TIMEOUT', 30),
         // Chữ số có độ tin cậy thấp hơn ngưỡng này thì từ chối cả chuỗi. Chọn theo đường cong ngưỡng khi đánh giá.
-        'min_confidence' => (float) env('METER_READER_MIN_CONFIDENCE', 0.6)
+        'min_confidence' => (float) env('METER_READER_MIN_CONFIDENCE', 0.6),
+        // Thư mục chứa counter.onnx / digits.onnx để trình duyệt tải về tự nhận diện (chế độ "Trên máy"), thiếu file thì ẩn chế độ này.
+        'model_dir' => env('METER_READER_MODEL_DIR', base_path('meter-reader/models'))
     ],
 
     'sepay' => [

@@ -16,10 +16,14 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MeterReadingController extends Controller
 {
+    /** Model chỉ đổi khi train lại, nên cho trình duyệt giữ 7 ngày. URL có `v` = thời điểm sửa file nên train lại là tải bản mới. */
+    const MODEL_CACHE_SECONDS = 604800;
+
     /**
      * @param MeterReadingService $readingService
      * @param MeterReadingValidator $readingValidator
@@ -59,6 +63,8 @@ class MeterReadingController extends Controller
             'nextPeriod' => $periodStart->copy()->addMonthNoOverflow()->format(MeterReading::PERIOD_FORMAT),
             'currentPeriod' => now()->format(MeterReading::PERIOD_FORMAT),
             'recognitionEnabled' => $this->recognitionService->isConfigured(),
+            'onDeviceEnabled' => $this->recognitionService->isOnDeviceAvailable(),
+            'modelVersion' => $this->recognitionService->modelVersion(),
             'hasPaymentAccount' => (bool) $this->paymentAccountService->getAccount(),
             'sepayEnabled' => $this->sepayService->isConfigured()
         ]);
@@ -182,6 +188,47 @@ class MeterReadingController extends Controller
 
         // 3. Phản hồi
         return response()->json($result);
+    }
+
+    /**
+     * Áp luật từ chối lên kết quả model chạy ngay trên trình duyệt. Chỉ trả số gợi ý, không lưu gì.
+     *
+     * @param Request $request
+     * @param RoomMeter $meter
+     * @return JsonResponse
+     */
+    public function interpret(Request $request, RoomMeter $meter)
+    {
+        $data = $request->only(['period', 'reject_reason', 'counter', 'digits']);
+
+        // 1. Validate dữ liệu
+        $validator = $this->readingValidator->interpretValidator($data);
+        if ($validator->fails()) {
+            return response()->json(['status' => false, 'message' => $validator->errors()->first(), 'reading' => null, 'warnings' => []], 422);
+        }
+
+        // 2. Gọi Service xử lý
+        $result = $this->recognitionService->interpret($meter, $data['period'], $data);
+
+        // 3. Phản hồi
+        return response()->json($result);
+    }
+
+    /**
+     * File model ONNX cho chế độ nhận diện trên trình duyệt (chỉ chủ nhà, cache lâu để điện thoại chỉ tải một lần).
+     *
+     * @param string $stage counter|digits
+     * @return BinaryFileResponse
+     */
+    public function model(string $stage)
+    {
+        $path = $this->recognitionService->modelPath($stage);
+        abort_if($path === null, 404);
+
+        return response()->file($path, [
+            'Content-Type' => 'application/octet-stream',
+            'Cache-Control' => 'private, max-age='.self::MODEL_CACHE_SECONDS
+        ]);
     }
 
     /**

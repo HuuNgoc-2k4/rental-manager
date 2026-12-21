@@ -205,7 +205,18 @@ Tách hai tầng, không làm một tầng, vì hai lý do: chữ số trên ả
 - Laravel áp luật nghiệp vụ: số chữ số đọc được phải bằng `integer_digits + decimal_digits` của đồng hồ, mọi chữ số phải đạt `METER_READER_MIN_CONFIDENCE` (mặc định 0.6, chọn theo đường cong ngưỡng). Qua hết thì mới điền sẵn vào ô nhập, kèm **cảnh báo** (không chặn): nhỏ hơn kỳ trước, tiêu thụ 0 mà phòng có người ở, cao gấp đôi hoặc thấp dưới nửa so với 3-6 kỳ trước. Đồ án gốc ghi "chặn" khi tiêu thụ 0, hiện chỉ cảnh báo để không khoá nhầm phòng vắng chủ.
 - `meter_readings.suggested_reading` lưu số mô hình đọc, chỉ để đối chiếu với `reading`. Cột này do trình duyệt gửi lên, chỉ phục vụ thống kê sai sót, không tham gia tính tiền.
 - Bật bằng `METER_READER_URL` trong `.env` (để trống thì ẩn tính năng, nhập tay như cũ). Ảnh chụp xong tự gửi đi đọc, số điền sẵn và người dùng vẫn bấm Lưu. Ảnh để đọc chỉ nhận JPG / PNG / WEBP.
-- Chưa làm: `docker-compose` (chỉ có `meter-reader/Dockerfile`), gọi qua queue, đối chứng với API thương mại. Chưa có model huấn luyện nên chưa có số liệu độ chính xác.
+- Chưa làm: `docker-compose` (chỉ có `meter-reader/Dockerfile`), gọi qua queue, đối chứng với API thương mại. Kết quả đo trên model đã train: `docs/du-lieu-huan-luyen.md` mục 4.1.
+
+**Đã làm: quét trực tiếp bằng camera** (`partials/camera-scanner`, `public/js/pages/meter-camera.js`, `meter-vision.js`):
+
+- Nút "Quét camera" trên trang Thu tiền tháng, và nút máy ảnh ở từng ô (khi trình duyệt cho dùng camera), mở màn hình quét toàn màn hình: chọn phòng, Điện/Nước, xem kỳ trước và tiêu thụ, xác nhận ngay trên màn hình camera. Không mở được camera thì nút máy ảnh vẫn chụp ảnh như cũ.
+- Lấy khung hình liên tục (cạnh dài tối đa 1280 px, khớp cỡ ảnh lúc train vì tầng chữ số cắt từ khung này), luôn chỉ một lượt nhận diện đang chạy. Box ô số và từng chữ số vẽ đè lên video. Hai khung liên tiếp ra cùng một số hợp lệ thì tự dừng, giữ ảnh và điền số. Nút "Chụp khung này để nhập tay" cho trường hợp model không đọc được. Nút "Chọn ảnh" đọc từ ảnh có sẵn (máy không có camera, bị từ chối quyền, hoặc demo bằng ảnh mẫu trên máy tính).
+- Hai nơi chạy nhận diện, chọn ngay trên màn hình quét (nhớ lựa chọn trong trình duyệt):
+  - **Máy chủ**: gửi khung JPEG lên `recognize` như cũ, cần `METER_READER_URL`.
+  - **Trên máy**: trình duyệt tải `counter.onnx` / `digits.onnx` qua `GET manage/meter-readings/models/{stage}` (chỉ admin, chỉ hai tên này, cache 7 ngày), chạy bằng onnxruntime-web 1.31.1 (WASM 1 luồng, tự host ở `public/vendor/onnxruntime-web/`), rồi gửi kết quả thô lên `POST manage/meter-readings/meters/{meter}/interpret`. Bật khi có đủ hai file trong `METER_READER_MODEL_DIR` (mặc định `meter-reader/models`).
+  - Cả hai chế độ trả cùng định dạng `/read-meter`, nên luật từ chối, cảnh báo hợp lý và lời nhắn chỉ nằm ở `MeterRecognitionService::interpret` bên Laravel. `meter-vision.js` là bản port 1-1 của `app/yolo.py` + `app/pipeline.py`, sửa hằng số ở một bên thì sửa cả bên kia (đã so khớp với Python trên 47 ảnh).
+- "Đúng, lưu & tiếp" dùng lại hàm lưu của bảng chốt số: ảnh khung hình thành ảnh bằng chứng, số model đọc vào `suggested_reading`, phiếu thu cập nhật như nhập tay. Lưu xong tự sang đồng hồ kế tiếp còn trống.
+- Camera trực tiếp chỉ chạy trên HTTPS hoặc `localhost` (giới hạn của trình duyệt), cả hai chế độ đều vậy. Demo bằng điện thoại phải mở qua tên miền có TLS.
 
 ### 4.4 Ràng buộc ở tầng dữ liệu
 

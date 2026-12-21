@@ -445,6 +445,9 @@
         return ok;
     };
 
+    // Máy quét camera (meter-camera.js) lưu qua đúng hàm này để giữ ảnh, số gợi ý và đồng bộ phiếu thu
+    window.meterSheet = { saveBoxes };
+
     const resetBox = (box) => {
         const orig = box.dataset.original ?? '';
         box.querySelector('[data-reading-input]').value = orig;

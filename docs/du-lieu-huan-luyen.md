@@ -106,6 +106,9 @@ python -m training.prepare_ufpr --src <thư mục UFPR> --out-digits data/digits
 # Huấn luyện (cần pip install ultralytics, chỉ khi train)
 python -m training.train counter --data data/counter-wmr/data.yaml --imgsz 640
 python -m training.train digits --data data/digits-ufpr/data.yaml --imgsz 320
+# Lượng tử hoá int8 (cần pip install onnx), xem mục 4.2. Cất bản fp32 rồi thay bằng bản int8
+python -m training.quantize counter --src models/fp32/counter.onnx --calib data/counter-rf-automatic/images/train --out models/counter.onnx
+python -m training.quantize digits --src models/fp32/digits.onnx --calib data/digits-synthetic/images/train --out models/digits.onnx
 # Đánh giá trên ảnh tự chụp
 python -m training.evaluate --images <ảnh> --labels labels.csv --out report/
 ```
@@ -165,6 +168,20 @@ Bỏ 30 ảnh: 2 ảnh không có box ô số, 28 ảnh có từ 2 box ô số t
 | 7 ảnh công tơ cơ Việt Nam (EMIC/Gelex), chưa có nhãn, xem bằng mắt | Tầng 1 thấy ô số ở 6/7 ảnh nhưng box thường rộng, kéo cả chữ `kWh`; tầng 2 đọc sai: nhận `kWh` thành chữ số, bỏ sót số 0 đầu và bánh xe đỏ. Không ảnh nào ra đúng chuỗi |
 
 **Kết luận cho báo cáo:** 500/500 chỉ chứng minh tầng 2 học được bộ Zenodo (cùng kiểu ảnh và cùng thiết bị chụp), không chứng minh đọc được công tơ thật. Trên công tơ cơ Việt Nam tầng 2 chưa dùng được, vì dữ liệu chữ số chỉ có Zenodo ghép giả lập và chưa có nhãn từng chữ số trên ảnh công tơ tròn thật. Hệ thống vẫn an toàn nhờ luật bên Laravel (đối chiếu số chữ số khai báo, ngưỡng tin cậy, người dùng xác nhận): các chuỗi sai độ dài ở trên đều bị từ chối. Hướng cải thiện: gắn nhãn từng chữ số trên ảnh công tơ Việt Nam tự chụp, hoặc lấy bộ Copel-AMR/UFPR-AMR (đang chờ cấp phép).
+
+### 4.2 Lượng tử hoá int8 (`training/quantize.py`)
+
+Mục đích: chạy được service trên VPS 1 GB RAM và giảm dung lượng điện thoại phải tải ở chế độ "Trên máy". Lượng tử hoá tĩnh (QDQ, theo từng kênh), hiệu chỉnh bằng 200 ảnh tập train qua đúng letterbox của service. Đầu dò cuối của YOLO (`model.22`) giữ fp32. Đo bằng cùng script và cùng máy với mục 4.1 (CPU, onnxruntime 1.32).
+
+| Bản | Mỗi file | Tầng 1 test (IoU ≥ 0,5) | Tầng 2 test giả lập | ms/ảnh (2 tầng) | RAM sau khi nạp / đỉnh |
+|---|---|---|---|---|---|
+| fp32 (gốc) | 44,7 MB | 305 / 313 | 500 / 500 | 119 | 230 / 318 MB |
+| **int8, đầu dò giữ fp32 (đang dùng)** | 18,0 MB | 305 / 313 | 500 / 500 | 71–74 | 142–150 / 227–236 MB |
+| int8 cả đầu dò | 11,7 MB | 296 / 313 | 500 / 500 | 50 | 134 / 212 MB |
+
+- Chọn bản giữa: không giảm độ chính xác đo được, nhỏ 2,5 lần, nhanh hơn khoảng 40%. Bản int8 cả đầu dò bị loại vì tầng 1 mất 9 ảnh.
+- Trên 7 ảnh công tơ Việt Nam (ngoài phân phối huấn luyện), bản int8 cho chuỗi khác bản fp32 nhưng cả hai đều sai. Muốn so sánh chính xác cần ảnh Việt Nam có nhãn.
+- Train lại thì chạy lại `quantize.py` trên model mới và đo lại trước khi thay. Bản fp32 cất ở `models/fp32/`.
 
 ## 5. Giấy phép cần ghi vào báo cáo
 - WMR: CC0, dùng tự do.

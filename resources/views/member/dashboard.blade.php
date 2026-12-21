@@ -59,12 +59,12 @@
                                 <p class="text-2xl font-bold text-slate-900 tracking-tight break-words mt-0.5">Phòng {{ $room->name }}</p>
                                 <p class="text-sm text-slate-500 break-words mt-0.5">{{ $room->property->address }}</p>
                             </div>
-                            <span class="badge shrink-0 {{ $household['isOwner'] ? 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' : 'bg-sky-50 text-sky-700 ring-sky-600/20' }}">{{ $household['isOwner'] ? 'Chủ hộ' : 'Thành viên' }}</span>
+                            <span class="badge shrink-0 bg-slate-100 text-slate-700 ring-slate-500/15">{{ $household['isOwner'] ? 'Chủ hộ' : 'Thành viên' }}</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 mt-3 pt-3 border-t border-slate-100">
                             <span>Vào ở {{ $household['contract']->start_date->format('d/m/Y') }}</span>
                             @if($contractDocument)
-                                <a href="{{ route('member.contract.show') }}" class="font-medium text-indigo-600 hover:underline">HĐ {{ $contractDocument->code }}</a>
+                                <a href="{{ route('member.contract.show') }}" class="font-medium text-orange-600 hover:underline">HĐ {{ $contractDocument->code }}</a>
                             @endif
                         </div>
                     </div>
@@ -99,10 +99,10 @@
                                                 @if($isMe)<span class="text-slate-400 font-normal">(bạn)</span>@endif
                                             </p>
                                             <div class="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                                                <span>{{ $link->tenant->phone ?? 'Chưa có SĐT' }}</span>
-                                                @if($link->is_primary)<span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/20">Chủ hộ</span>@endif
-                                                @if($approval && !$link->is_primary)<span class="badge {{ $approval->color() }}">{{ $approval->label() }}</span>@endif
-                                                @if($link->tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có TK</span>@endif
+                                                <span>{{ $link->tenant->phone ?? 'Chưa có SĐT' }}{{ $link->is_primary ? ' · Chủ hộ' : '' }}{{ $link->tenant->user_id ? ' · Có TK' : '' }}</span>
+                                                @if($approval && !$link->is_primary && $approval !== \App\Enums\Contract\MemberApproval::Approved)
+                                                    <span class="badge {{ $approval->color() }}">{{ $approval->label() }}</span>
+                                                @endif
                                             </div>
                                         </div>
                                     </div>

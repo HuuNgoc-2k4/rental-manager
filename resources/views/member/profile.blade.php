@@ -45,7 +45,7 @@
                             $isDone = $number < $currentStep || ($number === 3 && $currentStep === 3);
                             $isCurrent = $number === $currentStep && !$isDone;
                             $isRejectedStep = $isCurrent && $status === TenantInfoStatus::Rejected;
-                            $circle = $isDone ? 'bg-emerald-500 text-white' : ($isRejectedStep ? 'bg-rose-500 text-white' : ($isCurrent ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-400'));
+                            $circle = $isDone ? 'bg-emerald-600 text-white' : ($isRejectedStep ? 'bg-rose-500 text-white' : ($isCurrent ? 'bg-orange-600 text-white' : 'bg-slate-100 text-slate-400'));
                         @endphp
                         <div class="flex flex-col items-center gap-1 shrink-0 w-20 sm:w-24">
                             <span class="w-7 h-7 rounded-full flex items-center justify-center {{ $circle }}">
@@ -54,7 +54,7 @@
                             <span class="text-xs font-medium text-center leading-tight {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">{{ $label }}</span>
                         </div>
                         @if(!$loop->last)
-                            <span class="flex-1 h-0.5 rounded-full -mt-5 {{ $number < $currentStep ? 'bg-emerald-400' : 'bg-slate-200' }}"></span>
+                            <span class="flex-1 h-0.5 rounded-full -mt-5 {{ $number < $currentStep ? 'bg-emerald-500' : 'bg-slate-200' }}"></span>
                         @endif
                     @endforeach
                 </div>

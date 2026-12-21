@@ -9,7 +9,7 @@
     $overdue = $billing['overdue_days'] > 0;
 @endphp
 @if($billing['count'] > 0)
-    <a href="{{ route('member.invoices.index') }}" class="card px-4 py-3.5 min-h-[60px] flex items-center gap-3 hover:border-indigo-300 transition-colors {{ $overdue ? 'border-rose-200 bg-rose-50/40' : '' }}">
+    <a href="{{ route('member.invoices.index') }}" class="card px-4 py-3.5 min-h-[60px] flex items-center gap-3 hover:border-orange-300 transition-colors {{ $overdue ? 'border-rose-200 bg-rose-50/40' : '' }}">
         <div class="min-w-0 flex-1">
             <p class="text-sm font-bold text-slate-900">Phiếu thu và công nợ</p>
             <p class="text-xs mt-0.5 break-words {{ $overdue ? 'text-rose-600 font-medium' : 'text-slate-500' }}">

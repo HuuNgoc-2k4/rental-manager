@@ -32,7 +32,6 @@
                                 <p class="text-sm font-semibold text-slate-900">Kỳ {{ $invoice->periodLabel() }} · phòng {{ $invoice->room->name }}</p>
                                 <div class="flex items-center gap-1.5 flex-wrap mt-1">
                                     <span class="badge {{ $status->color() }}">{{ $status->label() }}</span>
-                                    @if($invoice->remaining() > 0)<span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/20">Thanh toán QR</span>@endif
                                     @if($overdue > 0)<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20">Quá hạn {{ $overdue }} ngày</span>@endif
                                 </div>
                             </div>
@@ -64,7 +63,7 @@
                                     $overdue = $invoice->overdueDays();
                                 @endphp
                                 <tr onclick="window.location = '{{ route('member.invoices.show', $invoice) }}'" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
-                                    <td class="data-td font-semibold text-slate-900 group-hover:text-indigo-600">Kỳ {{ $invoice->periodLabel() }}</td>
+                                    <td class="data-td font-semibold text-slate-900 group-hover:text-orange-600">Kỳ {{ $invoice->periodLabel() }}</td>
                                     <td class="data-td text-slate-700">Phòng {{ $invoice->room->name }}</td>
                                     <td class="data-td">
                                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -75,14 +74,9 @@
                                     <td class="data-td text-slate-600 tabular-nums">{{ $invoice->due_date->format('d/m/Y') }}</td>
                                     <td class="data-td text-right font-semibold text-slate-900 tabular-nums">{{ $vnd($invoice->total) }}</td>
                                     <td class="data-td text-right font-semibold tabular-nums {{ $invoice->remaining() > 0 ? 'text-rose-600' : 'text-slate-400' }}">
-                                        @if($invoice->remaining() > 0)
-                                            <span>{{ $vnd($invoice->remaining()) }}</span>
-                                            <span class="ml-1.5 badge bg-indigo-50 text-indigo-700 ring-indigo-600/20">QR</span>
-                                        @else
-                                            0 đ
-                                        @endif
+                                        {{ $invoice->remaining() > 0 ? $vnd($invoice->remaining()) : '0 đ' }}
                                     </td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

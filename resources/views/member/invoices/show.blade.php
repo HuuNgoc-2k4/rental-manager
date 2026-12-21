@@ -19,7 +19,7 @@
 
 @section('content')
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 items-start">
-        <div class="lg:col-span-2 card overflow-hidden">
+        <div class="lg:col-span-2 card overflow-hidden {{ $qr ? 'order-2 lg:order-1' : '' }}">
             <div class="card-header">
                 <h2 class="text-sm font-bold text-slate-900">Chi tiết các khoản</h2>
             </div>
@@ -28,7 +28,7 @@
             </div>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-4 {{ $qr ? 'order-1 lg:order-2' : '' }}">
             @if($qr)
                 @include('partials.payment-qr', [
                     'qr' => $qr,

@@ -187,12 +187,13 @@
 
     /**
      * @param {{counter: string, digits: string}} urls
-     * @param {string} wasmPath thư mục chứa ort-wasm-simd-threaded.{mjs,wasm}
+     * @param {string} wasmPath thư mục chứa ort-wasm-simd-threaded.module.js và .wasm (có dấu / cuối)
      */
     async function loadModels(urls, wasmPath, onProgress) {
         // Bản đa luồng cần header COOP/COEP mà app không gửi, nên chạy 1 luồng
         window.ort.env.wasm.numThreads = 1;
-        window.ort.env.wasm.wasmPaths = wasmPath;
+        // Glue để đuôi .js chứ không .mjs: nhiều server (nginx cũ, Cloudflare) trả .mjs là octet-stream, Safari chặn import
+        window.ort.env.wasm.wasmPaths = { mjs: wasmPath + 'ort-wasm-simd-threaded.module.js', wasm: wasmPath + 'ort-wasm-simd-threaded.wasm' };
         const counter = await loadModel('counter', urls.counter, onProgress);
         const digits = await loadModel('digits', urls.digits, onProgress);
         return { counter, digits };

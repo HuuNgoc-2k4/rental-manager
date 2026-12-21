@@ -284,12 +284,12 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('js/pages/meter-sheet.js') }}"></script>
+<script src="{{ asset('js/pages/meter-sheet.js') }}?v={{ filemtime(public_path('js/pages/meter-sheet.js')) }}"></script>
 @if($rows->isNotEmpty() && ($recognitionEnabled || $onDeviceEnabled))
     @if($onDeviceEnabled)
         <script src="{{ asset('vendor/onnxruntime-web/ort.wasm.min.js') }}"></script>
-        <script src="{{ asset('js/pages/meter-vision.js') }}"></script>
+        <script src="{{ asset('js/pages/meter-vision.js') }}?v={{ filemtime(public_path('js/pages/meter-vision.js')) }}"></script>
     @endif
-    <script src="{{ asset('js/pages/meter-camera.js') }}"></script>
+    <script src="{{ asset('js/pages/meter-camera.js') }}?v={{ filemtime(public_path('js/pages/meter-camera.js')) }}"></script>
 @endif
 @endpush

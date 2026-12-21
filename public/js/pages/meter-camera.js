@@ -144,7 +144,8 @@
                 models = loaded;
                 setStatus('Đưa ô số của đồng hồ vào khung');
                 return models;
-            }).catch(() => {
+            }).catch((error) => {
+                console.error('Meter scanner: không tải được model', error);
                 modelsLoading = null;
                 setStatus('Không tải được model, chuyển về nhận diện ở máy chủ.', 'bg-rose-600/90');
                 if (canServer) setMode('server');

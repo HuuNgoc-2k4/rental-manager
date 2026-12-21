@@ -82,12 +82,12 @@
         <div id="scanner-warnings" class="hidden text-xs rounded-lg px-2.5 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 break-words space-y-0.5"></div>
 
         <div data-scanner-live class="grid grid-cols-[1fr_auto] gap-2">
-            <button type="button" onclick="window.freezeMeterScanner()" class="btn btn-dark min-h-[48px]">
-                <i data-lucide="aperture" class="w-4 h-4"></i> Chụp khung này để nhập tay
+            <button type="button" onclick="window.freezeMeterScanner()" class="btn btn-dark min-h-[48px] min-w-0">
+                <i data-lucide="aperture" class="w-4 h-4 shrink-0"></i> Chụp để nhập tay
             </button>
             {{-- Đọc từ ảnh có sẵn: máy không có camera, bị từ chối quyền camera, hoặc demo bằng ảnh mẫu --}}
             <label class="btn btn-outline min-h-[48px] cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-teal-400">
-                <i data-lucide="image-up" class="w-4 h-4"></i> Chọn ảnh
+                <i data-lucide="image-up" class="w-4 h-4 shrink-0"></i> Chọn ảnh
                 <input type="file" id="scanner-file" accept="image/jpeg,image/png,image/webp" class="sr-only">
             </label>
         </div>

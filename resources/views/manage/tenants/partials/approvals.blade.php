@@ -19,7 +19,7 @@
                         @include('partials.avatar', ['name' => $link->tenant->full_name, 'size' => 'w-9 h-9 text-xs'])
                         <div class="min-w-0">
                             <p class="text-sm font-semibold text-slate-900 break-words">{{ $link->tenant->full_name }}</p>
-                            <a href="{{ route('manage.rooms.show', $link->contract->room) }}" class="text-xs text-indigo-600 hover:underline break-words">Phòng {{ $link->contract->room->name }} · {{ $link->contract->room->property->name }}</a>
+                            <a href="{{ route('manage.rooms.show', $link->contract->room) }}" class="text-xs text-orange-600 hover:underline break-words">Phòng {{ $link->contract->room->name }} · {{ $link->contract->room->property->name }}</a>
                         </div>
                     </div>
                     <div class="grid grid-cols-2 sm:flex gap-2 shrink-0">

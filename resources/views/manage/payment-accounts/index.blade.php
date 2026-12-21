@@ -13,12 +13,15 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div class="lg:col-span-7 card p-4 sm:p-5 space-y-4">
-            <div class="flex items-center justify-between gap-3">
-                <h2 class="text-sm font-bold text-slate-900">Tài khoản nhận tiền (QR phiếu thu)</h2>
+            <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <h2 class="text-sm font-bold text-slate-900">Tài khoản nhận tiền (QR phiếu thu)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5 break-words">Áp dụng chung cho tất cả khu trọ, mã QR tự sinh trên mọi phiếu thu còn nợ.</p>
+                </div>
                 @if($account)
-                    <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang dùng</span>
+                    <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20 shrink-0">Đang dùng</span>
                 @else
-                    <span class="badge bg-slate-100 text-slate-600 ring-slate-500/20">Chưa cài</span>
+                    <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15 shrink-0">Chưa cài</span>
                 @endif
             </div>
 
@@ -59,44 +62,30 @@
             @endif
         </div>
 
-        <div class="lg:col-span-5 space-y-4">
-            <div class="card p-4 sm:p-5 space-y-3">
-                <h2 class="text-sm font-bold text-slate-900">Thông tin áp dụng</h2>
-                @if($account)
-                    <dl class="divide-y divide-slate-100 text-sm">
-                        <div class="flex justify-between gap-3 py-2 first:pt-0"><dt class="text-slate-500">Đơn vị</dt><dd class="font-semibold text-slate-900 text-right">{{ $account->provider()['name'] ?? $account->provider_code }}</dd></div>
-                        <div class="flex justify-between gap-3 py-2"><dt class="text-slate-500">Số tài khoản</dt><dd class="font-semibold text-slate-900 tabular-nums">{{ $account->account_number }}</dd></div>
-                        <div class="flex justify-between gap-3 py-2 last:pb-0"><dt class="text-slate-500">Chủ tài khoản</dt><dd class="font-semibold text-slate-900 text-right break-words">{{ $account->account_name }}</dd></div>
-                    </dl>
-                    <p class="text-xs text-slate-500 pt-2 border-t border-slate-100">Dùng chung cho tất cả khu trọ, mã QR tự sinh trên mọi phiếu thu còn nợ.</p>
-                @else
-                    <p class="text-sm text-slate-500">Chưa cài tài khoản nên phiếu thu chưa có mã QR chuyển khoản.</p>
-                @endif
-            </div>
-
+        <div class="lg:col-span-5">
             <div class="card p-4 sm:p-5 space-y-3">
                 <div class="flex items-center justify-between gap-3">
                     <h2 class="text-sm font-bold text-slate-900">Đối soát tự động SePay</h2>
                     @if($sepayEnabled || $sepayWebhookEnabled)
                         <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang bật</span>
                     @else
-                        <span class="badge bg-slate-100 text-slate-600 ring-slate-500/20">Chưa bật</span>
+                        <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa bật</span>
                     @endif
                 </div>
                 <dl class="divide-y divide-slate-100 text-sm">
                     <div class="flex justify-between gap-3 py-2 first:pt-0">
                         <dt class="text-slate-500">Đồng bộ API</dt>
-                        <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-500' }}">{{ $sepayEnabled ? 'Đã kết nối' : 'Chưa cài token' }}</dd>
+                        <dd class="font-semibold {{ $sepayEnabled ? 'text-slate-900' : 'text-slate-400' }}">{{ $sepayEnabled ? 'Đã kết nối' : 'Chưa cài token' }}</dd>
                     </div>
                     <div class="flex justify-between gap-3 py-2">
                         <dt class="text-slate-500">Webhook tức thì</dt>
-                        <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-emerald-700' : 'text-slate-500' }}">{{ $sepayWebhookEnabled ? 'Sẵn sàng' : 'Chưa cài khóa' }}</dd>
+                        <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-slate-900' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Sẵn sàng' : 'Chưa cài khóa' }}</dd>
                     </div>
-                    <div class="py-2 last:pb-0 space-y-1">
+                    <div class="py-2 last:pb-0 space-y-1.5">
                         <dt class="text-xs text-slate-500">URL nhận Webhook (dùng khi chạy tên miền công khai)</dt>
-                        <dd class="flex items-center gap-2">
-                            <code class="flex-1 min-w-0 truncate rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs text-slate-700">{{ route('webhooks.sepay') }}</code>
-                            <button type="button" id="copy-webhook-btn" data-url="{{ route('webhooks.sepay') }}" class="btn btn-outline btn-sm shrink-0">Chép</button>
+                        <dd class="flex items-start gap-2">
+                            <code class="flex-1 min-w-0 break-all rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs text-slate-700">{{ route('webhooks.sepay') }}</code>
+                            <button type="button" onclick="window.copyText(@js(route('webhooks.sepay')), 'Đã sao chép URL Webhook')" class="btn btn-outline btn-sm shrink-0">Chép</button>
                         </dd>
                     </div>
                 </dl>
@@ -112,14 +101,3 @@
         </div>
     </div>
 @endsection
-
-@push('scripts')
-<script>
-    document.getElementById('copy-webhook-btn')?.addEventListener('click', function () {
-        navigator.clipboard?.writeText(this.dataset.url || '');
-        const original = this.textContent;
-        this.textContent = 'Đã chép';
-        setTimeout(() => { this.textContent = original; }, 1500);
-    });
-</script>
-@endpush

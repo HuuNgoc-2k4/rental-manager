@@ -7,9 +7,9 @@
 @section('title', 'Cài đặt')
 
 @section('page_actions')
-    <form id="reminder-run-form" method="POST" action="{{ route('manage.reminders.run') }}">
+    <form id="reminder-run-form" method="POST" action="{{ route('manage.reminders.run') }}" class="w-full sm:w-auto">
         @csrf
-        <button type="button" class="btn btn-primary" onclick="window.confirmSubmit('reminder-run-form', {title: 'Gửi nhắc ngay?', html: 'Chỉ gửi các khoản đến hạn chưa được nhắc.', confirmText: 'Gửi ngay'})">
+        <button type="button" class="btn btn-primary w-full sm:w-auto" onclick="window.confirmSubmit('reminder-run-form', {title: 'Gửi nhắc ngay?', html: 'Chỉ gửi các khoản đến hạn chưa được nhắc.', confirmText: 'Gửi ngay'})">
             <i data-lucide="send" class="w-4 h-4"></i> Gửi ngay
         </button>
     </form>
@@ -35,6 +35,9 @@
                 <option value="sent" @selected($filters['status'] === 'sent')>Đã gửi</option>
                 <option value="failed" @selected($filters['status'] === 'failed')>Lỗi</option>
             </select>
+            @if($filters['type'] || $filters['status'])
+                <a href="{{ route('manage.reminders.index') }}" class="btn btn-secondary col-span-2 sm:col-span-1 shrink-0">Xóa lọc</a>
+            @endif
         </form>
 
         <div class="card overflow-hidden">

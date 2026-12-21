@@ -29,10 +29,14 @@
             </div>
         @endif
 
+        @php $hasFilter = request()->filled('keyword') || request()->filled('role') || request()->filled('status'); @endphp
         <form method="GET" action="{{ route('admin.users.index') }}" class="grid grid-cols-2 md:flex gap-2">
-            <div class="relative col-span-2 md:flex-1">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
-                <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm tên, email, SĐT" aria-label="Tìm người dùng" class="form-input pl-9">
+            <div class="col-span-2 md:flex-1 flex gap-2 min-w-0">
+                <div class="relative flex-1 min-w-0">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
+                    <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm tên, email, SĐT" aria-label="Tìm người dùng" class="form-input pl-9">
+                </div>
+                <button type="submit" class="btn btn-outline shrink-0">Tìm</button>
             </div>
             <select name="role" onchange="this.form.submit()" aria-label="Vai trò" class="form-input md:w-44">
                 <option value="">Tất cả vai trò</option>
@@ -46,7 +50,9 @@
                     <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="btn btn-outline col-span-2 md:col-span-1">Tìm</button>
+            @if($hasFilter)
+                <a href="{{ route('admin.users.index') }}" class="btn btn-secondary col-span-2 md:col-span-1 shrink-0">Xóa lọc</a>
+            @endif
         </form>
 
         <div class="card overflow-hidden">
@@ -91,14 +97,14 @@
                                     <td class="data-td">
                                         <div class="flex items-center gap-2.5 min-w-0">
                                             @include('partials.avatar', ['name' => $item->name, 'size' => 'w-8 h-8 text-xs'])
-                                            <span class="font-semibold text-slate-900 group-hover:text-indigo-600 break-words">{{ $item->name }}</span>
+                                            <span class="font-semibold text-slate-900 group-hover:text-orange-600 break-words">{{ $item->name }}</span>
                                         </div>
                                     </td>
                                     <td class="data-td text-slate-600 break-all">{{ $item->email ?? '-' }}</td>
                                     <td class="data-td text-slate-600 tabular-nums">{{ $item->phone ?? '-' }}</td>
                                     <td class="data-td">@if($roleEnum = $item->roleEnum())<span class="badge {{ $roleEnum->color() }}">{{ $roleEnum->label() }}</span>@endif</td>
                                     <td class="data-td">@if($statusEnum = $item->statusEnum())<span class="badge {{ $statusEnum->color() }}">{{ $statusEnum->label() }}</span>@endif</td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -160,7 +166,7 @@
 
         mixin.fire({
             icon: isDanger ? 'warning' : 'question',
-            iconColor: isDanger ? '#e11d48' : '#4f46e5',
+            iconColor: isDanger ? '#e11d48' : '#ea580c',
             title: titles[status],
             html: '<p class="text-sm text-slate-600 break-words">Tài khoản: <b>' + window.escapeHtml(userName) + '</b></p>',
             showCancelButton: true,

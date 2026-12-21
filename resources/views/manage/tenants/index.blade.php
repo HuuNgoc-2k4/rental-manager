@@ -34,12 +34,13 @@
         $link = $tenant->liveLink;
 
         return match (true) {
-            !$link => ['Chưa ở phòng nào', 'bg-slate-50 text-slate-500 ring-slate-500/20'],
-            \App\Enums\Contract\MemberApproval::isPending($link->approval_status) => ['Chờ duyệt vào phòng', 'bg-amber-50 text-amber-700 ring-amber-600/20'],
-            $link->is_primary => ['Chủ hộ', 'bg-indigo-50 text-indigo-700 ring-indigo-600/20'],
-            default => ['Thành viên', 'bg-sky-50 text-sky-700 ring-sky-600/20']
+            !$link => ['Chưa ở phòng nào', 'bg-slate-50 text-slate-500 ring-slate-500/15'],
+            \App\Enums\Contract\MemberApproval::isPending($link->approval_status) => ['Chờ duyệt vào phòng', 'bg-amber-50 text-amber-800 ring-amber-600/20'],
+            $link->is_primary => ['Chủ hộ', 'bg-slate-100 text-slate-700 ring-slate-500/15'],
+            default => ['Thành viên', 'bg-slate-50 text-slate-600 ring-slate-500/15']
         };
     };
+    $hasFilter = request()->filled('keyword') || request()->filled('info_status');
 @endphp
 
 @section('content')
@@ -49,17 +50,24 @@
         @endif
 
         <form method="GET" action="{{ route('manage.tenants.index') }}" class="flex flex-col sm:flex-row gap-2">
-            <div class="relative flex-1 min-w-0">
-                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
-                <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm tên, SĐT, CCCD" aria-label="Tìm thành viên" class="form-input pl-9">
+            <div class="flex gap-2 flex-1 min-w-0">
+                <div class="relative flex-1 min-w-0">
+                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 pointer-events-none"><i data-lucide="search" class="w-4 h-4"></i></span>
+                    <input type="search" name="keyword" value="{{ request('keyword') }}" placeholder="Tìm tên, SĐT, CCCD" aria-label="Tìm thành viên" class="form-input pl-9">
+                </div>
+                <button type="submit" class="btn btn-outline shrink-0">Tìm</button>
             </div>
-            <select name="info_status" onchange="this.form.submit()" aria-label="Trạng thái khai báo" class="form-input sm:w-48">
-                <option value="">Tất cả trạng thái</option>
-                @foreach($infoStatuses as $st)
-                    <option value="{{ $st->value }}" @selected(request('info_status') === $st->value)>{{ $st->label() }}</option>
-                @endforeach
-            </select>
-            <button type="submit" class="btn btn-outline shrink-0">Tìm</button>
+            <div class="flex gap-2 shrink-0">
+                <select name="info_status" onchange="this.form.submit()" aria-label="Trạng thái khai báo" class="form-input flex-1 sm:w-48">
+                    <option value="">Tất cả trạng thái</option>
+                    @foreach($infoStatuses as $st)
+                        <option value="{{ $st->value }}" @selected(request('info_status') === $st->value)>{{ $st->label() }}</option>
+                    @endforeach
+                </select>
+                @if($hasFilter)
+                    <a href="{{ route('manage.tenants.index') }}" class="btn btn-secondary shrink-0">Xóa lọc</a>
+                @endif
+            </div>
         </form>
 
         <div class="card overflow-hidden">
@@ -80,15 +88,14 @@
                                 <span class="min-w-0 flex-1">
                                     <span class="block text-sm font-semibold text-slate-900 break-words">{{ $tenant->full_name }}</span>
                                     <span class="block text-xs text-slate-500 break-words mt-0.5">
-                                        {{ $tenant->phone ?? 'Chưa có SĐT' }}@if($room) · Phòng {{ $room->name }}, {{ $room->property?->name }}@endif
+                                        {{ $tenant->phone ?? 'Chưa có SĐT' }}@if($room) · Phòng {{ $room->name }}, {{ $room->property?->name }}@endif{{ $tenant->user_id ? ' · Có TK' : '' }}
                                     </span>
                                 </span>
                                 <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0"></i>
                             </button>
                             <div class="mt-2 pl-12 flex flex-wrap gap-1.5">
                                 <span class="badge {{ $roleColor }}">{{ $roleLabel }}</span>
-                                @if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif
-                                @if($tenant->user_id)<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>@endif
+                                @if($st && $st !== \App\Enums\Tenant\TenantInfoStatus::Verified)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif
                             </div>
                         </div>
                     @endforeach
@@ -120,7 +127,7 @@
                                         <div class="flex items-center gap-2.5 min-w-0">
                                             @include('partials.avatar', ['name' => $tenant->full_name, 'size' => 'w-8 h-8 text-xs'])
                                             <div class="min-w-0">
-                                                <p class="font-semibold text-slate-900 break-words group-hover:text-indigo-600">{{ $tenant->full_name }}</p>
+                                                <p class="font-semibold text-slate-900 break-words group-hover:text-orange-600">{{ $tenant->full_name }}</p>
                                                 @if($tenant->id_number)<p class="text-xs text-slate-400 tabular-nums">{{ $tenant->maskedIdNumber() }}</p>@endif
                                             </div>
                                         </div>
@@ -131,7 +138,7 @@
                                     </td>
                                     <td class="data-td">
                                         @if($room)
-                                            <a href="{{ route('manage.rooms.show', $room) }}" onclick="event.stopPropagation()" class="font-medium text-indigo-600 hover:underline break-words">Phòng {{ $room->name }}</a>
+                                            <a href="{{ route('manage.rooms.show', $room) }}" onclick="event.stopPropagation()" class="font-medium text-orange-600 hover:underline break-words">Phòng {{ $room->name }}</a>
                                             <p class="text-xs text-slate-500 break-words">{{ $room->property?->name }}</p>
                                         @else
                                             <span class="text-slate-400">-</span>
@@ -141,12 +148,12 @@
                                     <td class="data-td">@if($st)<span class="badge {{ $st->color() }}">{{ $st->label() }}</span>@endif</td>
                                     <td class="data-td">
                                         @if($tenant->user_id)
-                                            <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Có tài khoản</span>
+                                            <span class="text-xs font-medium text-slate-700">Có tài khoản</span>
                                         @else
                                             <span class="text-xs text-slate-400">Chưa cấp</span>
                                         @endif
                                     </td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

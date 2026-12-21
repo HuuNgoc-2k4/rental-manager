@@ -57,13 +57,19 @@
             </div>
         @endif
 
-        <div class="grid grid-cols-3 gap-2 sm:gap-3">
-            @foreach([['Đã chốt', $totals['total'], 'text-slate-900'], ['Đã thu', $totals['paid'], 'text-emerald-700'], ['Còn phải thu', $totals['remaining'], 'text-rose-600']] as [$label, $amount, $tone])
-                <div class="card p-3.5 sm:p-4 min-w-0">
-                    <p class="section-label break-words">{{ $label }}</p>
-                    <p class="text-sm sm:text-xl font-bold mt-0.5 tabular-nums {{ $tone }} break-words">{{ $vnd($amount) }}</p>
-                </div>
-            @endforeach
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            <div class="card p-3.5 sm:p-4 min-w-0">
+                <p class="section-label break-words">Đã chốt</p>
+                <p class="stat-value mt-0.5 text-slate-900">{{ $vnd($totals['total']) }}</p>
+            </div>
+            <div class="card p-3.5 sm:p-4 min-w-0">
+                <p class="section-label break-words">Đã thu</p>
+                <p class="stat-value mt-0.5 text-emerald-700">{{ $vnd($totals['paid']) }}</p>
+            </div>
+            <div class="card p-3.5 sm:p-4 min-w-0 col-span-2 sm:col-span-1">
+                <p class="section-label break-words">Còn phải thu</p>
+                <p class="stat-value mt-0.5 {{ $totals['remaining'] > 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $vnd($totals['remaining']) }}</p>
+            </div>
         </div>
 
         @if($invoices->isEmpty())
@@ -125,7 +131,7 @@
                                 @endphp
                                 <tr onclick="window.location = '{{ route('manage.invoices.show', $invoice) }}'" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
                                     <td class="data-td">
-                                        <p class="font-semibold text-slate-900 group-hover:text-indigo-600 break-words">Phòng {{ $invoice->room->name }}</p>
+                                        <p class="font-semibold text-slate-900 group-hover:text-orange-600 break-words">Phòng {{ $invoice->room->name }}</p>
                                         <p class="text-xs text-slate-500 break-words">{{ $invoice->room->property->name }}</p>
                                     </td>
                                     <td class="data-td text-slate-700 break-words">{{ $owner ?? '-' }}</td>
@@ -133,7 +139,7 @@
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             <span class="badge {{ $status->color() }}">{{ $status->label() }}</span>
                                             @if($overdue > 0)<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20">Quá hạn {{ $overdue }} ngày</span>@endif
-                                            @if($invoice->paid_amount > 0 && $invoice->remaining() > 0)<span class="badge bg-sky-50 text-sky-700 ring-sky-600/20">Thu một phần</span>@endif
+                                            @if($invoice->paid_amount > 0 && $invoice->remaining() > 0)<span class="badge bg-slate-100 text-slate-700 ring-slate-500/15">Thu một phần</span>@endif
                                         </div>
                                     </td>
                                     <td class="data-td text-slate-600 tabular-nums whitespace-nowrap">{{ $invoice->due_date->format('d/m/Y') }}</td>
@@ -141,7 +147,7 @@
                                     <td class="data-td text-right font-semibold tabular-nums whitespace-nowrap {{ !$isDraft && $invoice->remaining() > 0 ? 'text-rose-600' : 'text-slate-400' }}">
                                         {{ $isDraft ? '-' : ($invoice->remaining() > 0 ? $vnd($invoice->remaining()) : '0 đ') }}
                                     </td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

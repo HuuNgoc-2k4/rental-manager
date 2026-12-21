@@ -20,25 +20,13 @@
 
 @if($item['locked'])
     <div data-meter-locked data-meter-type="{{ $meter->type }}" data-locked-consumption="{{ $reading ? (float) $reading->consumption : 0 }}"
-         class="flex items-center gap-2.5 min-w-0 py-0.5">
-        <span class="lg:hidden inline-flex items-center justify-center w-5 shrink-0 {{ $tone }}" title="{{ $typeLabel }}">
-            <i data-lucide="{{ $icon }}" class="w-4 h-4"></i>
+         class="flex flex-wrap lg:flex-nowrap items-center gap-x-2.5 gap-y-1 min-w-0 py-0.5">
+        <span class="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+            <i data-lucide="{{ $icon }}" class="w-3.5 h-3.5 {{ $tone }}"></i>
+            {{ $typeLabel }}
         </span>
 
-        <div class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 h-10 sm:h-9 text-sm tabular-nums shrink-0">
-            <span class="text-xs text-slate-400">{{ $item['previous'] }}</span>
-            <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 shrink-0"></i>
-            <span class="font-semibold text-slate-800">{{ $reading ? $reading->reading : '-' }}</span>
-            @if($savedImageUrl)
-                <button type="button" onclick="window.openPhotoLightbox(@js($savedImageUrl), @js($meterCaption))"
-                        aria-label="Xem ảnh {{ $meterCaption }}" title="Xem ảnh đồng hồ"
-                        class="ml-1 pl-1.5 border-l border-slate-200 text-indigo-600 hover:text-indigo-700">
-                    <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                </button>
-            @endif
-        </div>
-
-        <div class="min-w-0 flex-1 leading-tight">
+        <div class="ml-auto lg:ml-0 lg:order-3 min-w-0 lg:flex-1 leading-tight text-right lg:text-left">
             <p class="text-xs font-semibold text-slate-700 tabular-nums">
                 @if($reading)+{{ $reading->consumption }} {{ $unit }}@else Chưa chốt @endif
                 @if($meter->replaced_at)<span class="font-normal text-slate-400"> · đồng hồ cũ</span>@endif
@@ -46,6 +34,21 @@
             <p class="text-[11px] text-slate-400 break-words">
                 {{ $item['lock_reason'] === 'billed' ? 'Đã thu tiền' : 'Đã có kỳ sau nên không sửa được' }}
             </p>
+        </div>
+
+        <div class="basis-full lg:basis-auto lg:order-2 inline-flex items-center justify-between lg:justify-start gap-1.5 rounded-lg bg-slate-50 border border-slate-200/70 px-3 lg:px-2.5 min-h-[44px] lg:min-h-0 lg:h-9 text-sm tabular-nums shrink-0">
+            <span class="inline-flex items-center gap-1.5">
+                <span class="text-xs text-slate-400">{{ $item['previous'] }}</span>
+                <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 shrink-0"></i>
+                <span class="font-semibold text-slate-800">{{ $reading ? $reading->reading : '-' }}</span>
+            </span>
+            @if($savedImageUrl)
+                <button type="button" onclick="window.openPhotoLightbox(@js($savedImageUrl), @js($meterCaption))"
+                        aria-label="Xem ảnh {{ $meterCaption }}" title="Xem ảnh đồng hồ"
+                        class="inline-flex items-center justify-center min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 -mr-1.5 lg:mr-0 lg:ml-1 lg:pl-1.5 lg:border-l border-slate-200 text-orange-600 hover:text-orange-700">
+                    <i data-lucide="image" class="w-4 h-4 lg:w-3.5 lg:h-3.5"></i>
+                </button>
+            @endif
         </div>
     </div>
 @else
@@ -65,15 +68,25 @@
             <p class="text-[11px] text-slate-400">Thay {{ $meter->replaced_at->format('d/m') }} (đồng hồ cũ)</p>
         @endif
 
-        <div class="flex items-center gap-2.5 min-w-0">
-            <span class="lg:hidden inline-flex items-center justify-center w-5 shrink-0 {{ $tone }}" title="{{ $typeLabel }}">
-                <i data-lucide="{{ $icon }}" class="w-4 h-4"></i>
+        <div class="flex flex-wrap lg:flex-nowrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
+            {{-- Trên mobile hiện nhãn + tiêu thụ ở dòng trên để cụm nhập số rộng 100% bề ngang --}}
+            <span class="lg:hidden inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+                <i data-lucide="{{ $icon }}" class="w-3.5 h-3.5 {{ $tone }}"></i>
+                {{ $typeLabel }}
             </span>
+
+            {{-- Mức tiêu thụ & trung bình: phải dòng 1 ở mobile, sau cụm nhập ở desktop --}}
+            <div class="ml-auto lg:ml-0 lg:order-3 lg:min-w-[4.75rem] flex items-baseline gap-1.5 lg:block leading-tight shrink-0" aria-live="polite">
+                <p data-consumption class="text-xs font-semibold tabular-nums text-slate-400">-</p>
+                @if($item['average'] !== null)
+                    <p class="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">trung bình {{ $item['average'] }}</p>
+                @endif
+            </div>
 
             {{-- Cụm nhập liền mạch: [ Số cũ -> | Ô nhập mới | Ảnh / Camera ] --}}
             <div data-input-group
-                 class="flex items-center flex-1 sm:flex-none sm:w-56 rounded-lg border bg-white transition-colors focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 {{ $errors->has($field) ? 'border-rose-400' : 'border-slate-200 hover:border-slate-300' }}">
-                <span class="inline-flex items-center gap-1 pl-2.5 pr-2 h-11 sm:h-9 text-xs text-slate-400 bg-slate-50/90 border-r border-slate-200/80 rounded-l-[7px] tabular-nums whitespace-nowrap shrink-0 select-none"
+                 class="basis-full lg:basis-auto lg:order-2 flex items-center lg:flex-none lg:w-56 rounded-lg border bg-white transition-colors focus-within:border-orange-500 focus-within:ring-2 focus-within:ring-orange-100 {{ $errors->has($field) ? 'border-rose-400' : 'border-slate-200 hover:border-slate-300' }}">
+                <span class="inline-flex items-center gap-1 pl-2.5 pr-2 h-11 lg:h-9 text-xs text-slate-400 bg-slate-50/90 border-r border-slate-200/80 rounded-l-[7px] tabular-nums whitespace-nowrap shrink-0 select-none"
                       title="Chỉ số kỳ trước">
                     {{ $item['previous'] }}
                     <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300"></i>
@@ -86,28 +99,20 @@
                        value="{{ old($field, $reading?->reading) }}"
                        placeholder="Số mới"
                        data-reading-input
-                       class="w-full min-w-0 h-11 sm:h-9 px-2.5 bg-transparent text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-300 tabular-nums outline-none disabled:text-slate-500 disabled:cursor-not-allowed">
+                       class="w-full min-w-0 h-11 lg:h-9 px-2.5 bg-transparent text-sm font-semibold text-slate-900 placeholder:font-normal placeholder:text-slate-300 tabular-nums outline-none disabled:text-slate-500 disabled:cursor-not-allowed">
 
                 <button type="button" data-thumb-btn onclick="window.openMeterPhoto(this)" aria-label="Xem ảnh {{ $meterCaption }}"
-                        class="{{ $savedImageUrl ? '' : 'hidden' }} w-7 h-7 mr-1 shrink-0 rounded overflow-hidden border border-slate-200 bg-slate-100 hover:border-indigo-400 transition-colors">
+                        class="{{ $savedImageUrl ? '' : 'hidden' }} w-8 h-8 lg:w-7 lg:h-7 mr-1 shrink-0 rounded overflow-hidden border border-slate-200 bg-slate-100 hover:border-orange-400 transition-colors">
                     <img data-thumb-img @if($savedImageUrl) src="{{ $savedImageUrl }}" @endif alt="Ảnh đồng hồ" class="w-full h-full object-cover">
                 </button>
 
                 <label data-photo-button
                        title="{{ $recognitionEnabled ? 'Chụp ảnh để AI đọc số' : 'Chụp ảnh đồng hồ' }}"
-                       class="inline-flex items-center justify-center w-10 h-11 sm:w-9 sm:h-9 shrink-0 border-l border-slate-200/70 rounded-r-[7px] text-slate-400 hover:text-indigo-600 hover:bg-slate-50 cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-indigo-300">
+                       class="inline-flex items-center justify-center w-11 h-11 lg:w-9 lg:h-9 shrink-0 border-l border-slate-200/70 rounded-r-[7px] text-slate-400 hover:text-orange-600 hover:bg-orange-50/60 cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-orange-300">
                     <i data-lucide="camera" class="w-4 h-4"></i>
                     <span class="sr-only">Ảnh đồng hồ {{ $typeLabel }} phòng {{ $room->name }}</span>
                     <input type="file" name="readings[{{ $meter->id }}][image]" accept="image/*" capture="environment" data-image-input class="sr-only">
                 </label>
-            </div>
-
-            {{-- Mức tiêu thụ & trung bình gọn nhẹ, không khung hộp gây nhiễu --}}
-            <div class="min-w-[4.75rem] leading-tight shrink-0" aria-live="polite">
-                <p data-consumption class="text-xs font-semibold tabular-nums text-slate-400">-</p>
-                @if($item['average'] !== null)
-                    <p class="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">trung bình {{ $item['average'] }}</p>
-                @endif
             </div>
         </div>
 

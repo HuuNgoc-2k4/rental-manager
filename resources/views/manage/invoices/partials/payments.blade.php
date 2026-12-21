@@ -21,9 +21,9 @@
             </form>
         @endunless
 
-        <details class="rounded-lg border border-slate-200 p-3">
-            <summary class="text-xs font-semibold text-slate-600 cursor-pointer">{{ $sepayEnabled ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần hoặc ghi chú thêm' }}</summary>
-            <form method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()" class="space-y-3 mt-3">
+        <details class="rounded-lg border border-slate-200 px-3 py-1">
+            <summary class="min-h-[40px] flex items-center text-xs font-semibold text-slate-600 cursor-pointer">{{ $sepayEnabled ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần hoặc ghi chú thêm' }}</summary>
+            <form method="POST" action="{{ route('manage.invoices.payments.store', $invoice) }}" onsubmit="window.showGlobalLoading()" class="space-y-3 pb-2 mt-1">
                 @csrf
                 <div>
                     <label for="pay-amount" class="form-label">Số tiền thu (đ)</label>
@@ -72,7 +72,7 @@
                             </div>
                             @unless($voided)
                                 <div class="flex gap-1 shrink-0">
-                                    <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-slate-500 hover:text-indigo-600 hover:bg-indigo-50" aria-label="Tải biên lai"><i data-lucide="file-down" class="w-4 h-4"></i></a>
+                                    <a href="{{ route('manage.payments.receipt', $payment) }}" class="btn-icon text-slate-500 hover:text-orange-600 hover:bg-orange-50" aria-label="Tải biên lai"><i data-lucide="file-down" class="w-4 h-4"></i></a>
                                     @unless(\App\Enums\Payment\PaymentMethod::isDeposit($payment->method))
                                         <button type="button" onclick="window.voidPayment({{ $payment->id }})" class="btn-icon text-slate-400 hover:text-rose-600 hover:bg-rose-50" aria-label="Hủy biên lai"><i data-lucide="undo-2" class="w-4 h-4"></i></button>
                                     @endunless

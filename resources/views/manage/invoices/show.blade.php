@@ -25,13 +25,15 @@
 @endsection
 
 @section('page_actions')
-    <a href="{{ route('manage.rooms.show', $invoice->room) }}" class="btn btn-outline"><i data-lucide="door-open" class="w-4 h-4"></i> Xem phòng</a>
-    @unless($isVoid)
-        <a href="{{ route('manage.invoices.pdf', $invoice) }}" class="btn btn-outline"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
-        @if($isDraft)
-            <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Phát hành phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Tạo mã QR để khách thanh toán.</p>', confirmText: 'Phát hành' })" class="btn btn-primary"><i data-lucide="qr-code" class="w-4 h-4"></i> Tạo QR</button>
-        @endif
-    @endunless
+    <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+        <a href="{{ route('manage.rooms.show', $invoice->room) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="door-open" class="w-4 h-4"></i> Xem phòng</a>
+        @unless($isVoid)
+            <a href="{{ route('manage.invoices.pdf', $invoice) }}" class="btn btn-outline flex-1 sm:flex-none"><i data-lucide="file-down" class="w-4 h-4"></i> Tải PDF</a>
+            @if($isDraft)
+                <button type="button" onclick="window.confirmSubmit('invoice-issue-form', { title: 'Phát hành phiếu thu?', html: '<p class=&quot;text-sm text-slate-600&quot;>Tạo mã QR để khách thanh toán.</p>', confirmText: 'Phát hành' })" class="btn btn-primary w-full sm:w-auto"><i data-lucide="qr-code" class="w-4 h-4"></i> Tạo QR</button>
+            @endif
+        @endunless
+    </div>
 @endsection
 
 @section('content')
@@ -100,7 +102,7 @@
                         'verifyLabel' => 'Xác nhận đã chuyển khoản'
                     ])
                 @elseif($invoice->remaining() > 0)
-                    <a href="{{ route('manage.payment-accounts.index') }}" class="card p-4 flex items-center gap-3 hover:border-indigo-300 transition-colors">
+                    <a href="{{ route('manage.payment-accounts.index') }}" class="card p-4 flex items-center gap-3 hover:border-orange-300 transition-colors">
                         <i data-lucide="qr-code" class="w-5 h-5 text-amber-600 shrink-0"></i>
                         <span class="min-w-0 flex-1 text-xs font-medium text-slate-700">Cài tài khoản nhận tiền để hiện mã QR.</span>
                         <i data-lucide="chevron-right" class="w-4 h-4 text-slate-300 shrink-0"></i>

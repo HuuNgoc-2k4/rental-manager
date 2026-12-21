@@ -7,10 +7,10 @@
     $buckets = $overview['buckets'];
     $unsettled = $overview['unsettled'];
     $bucketLabels = [
-        'not_due' => ['Chưa đến hạn', 'text-slate-700'],
-        'up_to_30' => ['Quá hạn 1-30 ngày', 'text-amber-600'],
-        'up_to_60' => ['Quá hạn 31-60 ngày', 'text-orange-600'],
-        'over_60' => ['Quá hạn trên 60 ngày', 'text-rose-600']
+        'not_due' => ['Chưa đến hạn', 'text-slate-800'],
+        'up_to_30' => ['Quá hạn 1-30 ngày', 'text-amber-700'],
+        'up_to_60' => ['Quá hạn 31-60 ngày', 'text-rose-600'],
+        'over_60' => ['Quá hạn trên 60 ngày', 'text-rose-700']
     ];
 @endphp
 
@@ -34,25 +34,25 @@
     <div class="space-y-4">
         {{-- Tóm tắt và tuổi nợ --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <div class="lg:col-span-5 grid grid-cols-3 gap-2 sm:gap-3">
-                <div class="card p-3.5 min-w-0">
+            <div class="lg:col-span-5 grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                <div class="card p-3.5 min-w-0 col-span-2 sm:col-span-1">
                     <p class="section-label">Còn nợ</p>
-                    <p class="text-sm sm:text-lg font-bold mt-0.5 tabular-nums text-slate-900 break-words">{{ $vnd($totals['remaining']) }}</p>
+                    <p class="stat-value mt-0.5 text-slate-900">{{ $vnd($totals['remaining']) }}</p>
                 </div>
                 <div class="card p-3.5 min-w-0">
                     <p class="section-label">Quá hạn</p>
-                    <p class="text-sm sm:text-lg font-bold mt-0.5 tabular-nums text-rose-600 break-words">{{ $vnd($totals['overdue']) }}</p>
+                    <p class="stat-value mt-0.5 {{ $totals['overdue'] > 0 ? 'text-rose-600' : 'text-slate-900' }}">{{ $vnd($totals['overdue']) }}</p>
                 </div>
                 <div class="card p-3.5 min-w-0">
                     <p class="section-label">Hộ quá hạn</p>
-                    <p class="text-sm sm:text-lg font-bold mt-0.5 tabular-nums text-slate-900">{{ $totals['overdue_contracts'] }}</p>
+                    <p class="stat-value mt-0.5 text-slate-900">{{ $totals['overdue_contracts'] }}</p>
                 </div>
             </div>
             <div class="lg:col-span-7 card p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-3 items-center">
                 @foreach($bucketLabels as $key => [$label, $tone])
                     <div class="min-w-0">
                         <p class="text-xs text-slate-500 break-words">{{ $label }}</p>
-                        <p class="text-sm sm:text-base font-bold mt-0.5 tabular-nums break-words {{ $tone }}">{{ $vnd($buckets[$key]) }}</p>
+                        <p class="text-sm sm:text-base font-bold mt-0.5 tabular-nums break-words {{ $buckets[$key] > 0 ? $tone : 'text-slate-300' }}">{{ $vnd($buckets[$key]) }}</p>
                     </div>
                 @endforeach
             </div>
@@ -109,7 +109,7 @@
                                 @endphp
                                 <tr onclick="window.location = '{{ $url }}'" class="group cursor-pointer hover:bg-slate-50/90 transition-colors">
                                     <td class="data-td">
-                                        <p class="font-semibold text-slate-900 group-hover:text-indigo-600 break-words">Phòng {{ $row['room']->name }}</p>
+                                        <p class="font-semibold text-slate-900 group-hover:text-orange-600 break-words">Phòng {{ $row['room']->name }}</p>
                                         <p class="text-xs text-slate-500 break-words">{{ $row['room']->property->name }}</p>
                                     </td>
                                     <td class="data-td text-slate-700 break-words">{{ $row['owner'] ?? '-' }}</td>
@@ -125,7 +125,7 @@
                                     </td>
                                     <td class="data-td text-right text-slate-600 tabular-nums">{{ $row['invoice_count'] }}</td>
                                     <td class="data-td text-right font-bold text-rose-600 tabular-nums whitespace-nowrap">{{ $vnd($row['remaining']) }}</td>
-                                    <td class="data-td text-slate-300 group-hover:text-indigo-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
+                                    <td class="data-td text-slate-300 group-hover:text-orange-500"><i data-lucide="chevron-right" class="w-4 h-4"></i></td>
                                 </tr>
                             @endforeach
                         </tbody>

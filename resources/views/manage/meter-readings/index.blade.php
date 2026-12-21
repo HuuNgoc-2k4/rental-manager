@@ -48,14 +48,16 @@
 @section('title', 'Thu tiền')
 
 @section('page_actions')
-    @if($sepayEnabled)
-        <button type="button" id="sepay-sync-btn" data-url="{{ route('manage.payments.sync-sepay') }}" class="btn btn-outline">
-            <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ SePay
-        </button>
-    @endif
-    <a href="{{ route('manage.invoices.export', ['period' => $period]) }}" class="btn btn-outline">
-        <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel
-    </a>
+    <div class="flex gap-2 w-full sm:w-auto">
+        @if($sepayEnabled)
+            <button type="button" id="sepay-sync-btn" data-url="{{ route('manage.payments.sync-sepay') }}" class="btn btn-outline flex-1 sm:flex-none">
+                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ SePay
+            </button>
+        @endif
+        <a href="{{ route('manage.invoices.export', ['period' => $period]) }}" class="btn btn-outline flex-1 sm:flex-none">
+            <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel
+        </a>
+    </div>
 @endsection
 
 @section('content')
@@ -74,19 +76,19 @@
         {{-- Thanh tổng quan kỳ: chọn kỳ + tiến độ thu + tổng tiền --}}
         <div class="card p-4">
             <div class="flex flex-col lg:flex-row lg:items-center gap-4">
-                <div class="lg:w-68 shrink-0">
+                <div class="lg:w-72 shrink-0">
                     @include('partials.period-bar', ['routeName' => 'manage.meter-readings.index'])
                 </div>
 
                 <div class="flex-1 min-w-0">
                     <div class="flex items-baseline justify-between gap-3">
                         <p class="text-sm font-semibold text-slate-900">
-                            Kỳ {{ $periodLabel }}: <span id="paid-rooms-count" class="{{ $allPaid ? 'text-emerald-600' : 'text-indigo-600' }} tabular-nums">{{ $paidRooms }}</span>/<span class="tabular-nums">{{ $totalRooms }}</span> phòng đã thu
+                            Kỳ {{ $periodLabel }}: <span id="paid-rooms-count" class="{{ $allPaid ? 'text-emerald-600' : 'text-orange-600' }} tabular-nums">{{ $paidRooms }}</span>/<span class="tabular-nums">{{ $totalRooms }}</span> phòng đã thu
                         </p>
                         <span id="progress-percent" class="text-xs font-semibold tabular-nums {{ $allPaid ? 'text-emerald-600' : 'text-slate-500' }}">{{ $percent }}%</span>
                     </div>
                     <div class="mt-1.5 h-1.5 rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow="{{ $percent }}" aria-valuemin="0" aria-valuemax="100">
-                        <div id="progress-bar" class="h-full rounded-full transition-all duration-300 {{ $allPaid ? 'bg-emerald-500' : 'bg-indigo-500' }}" style="width: {{ $percent }}%"></div>
+                        <div id="progress-bar" class="h-full rounded-full transition-all duration-300 {{ $allPaid ? 'bg-emerald-500' : 'bg-orange-500' }}" style="width: {{ $percent }}%"></div>
                     </div>
                 </div>
 
@@ -174,7 +176,7 @@
                                     {{-- Cột 1: Phòng và chủ hộ --}}
                                     <div class="flex items-center justify-between gap-2 lg:block min-w-0">
                                         <div class="min-w-0">
-                                            <a href="{{ route('manage.rooms.show', $room) }}" class="text-sm font-semibold text-slate-900 hover:text-indigo-600 break-words">Phòng {{ $room->name }}</a>
+                                            <a href="{{ route('manage.rooms.show', $room) }}" class="text-sm font-semibold text-slate-900 hover:text-orange-600 break-words">Phòng {{ $room->name }}</a>
                                             <p class="text-xs text-slate-500 break-words">{{ $row['owner'] ?? 'Chưa có chủ hộ' }}</p>
                                         </div>
                                         <div class="lg:hidden shrink-0" data-mobile-badge></div>
@@ -211,12 +213,12 @@
                 </div>
 
                 {{-- Thanh lưu hàng loạt nổi đáy màn hình --}}
-                <div id="save-bar" class="hidden sticky bottom-0 z-30 mt-4 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 items-center justify-between gap-3">
+                <div id="save-bar" class="hidden sticky bottom-0 z-30 mt-4 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3 bg-white/95 backdrop-blur border-t border-slate-200 flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                     <p class="text-sm text-slate-700 min-w-0">
-                        <b id="dirty-count" class="text-indigo-600 tabular-nums">0</b> chỉ số chưa lưu
-                        <span class="text-slate-400 hidden sm:inline">(<span id="dirty-rooms-count" class="tabular-nums">0</span> phòng)</span>
+                        <b id="dirty-count" class="text-orange-600 tabular-nums">0</b> chỉ số chưa lưu
+                        <span class="text-slate-400">(<span id="dirty-rooms-count" class="tabular-nums">0</span> phòng)</span>
                     </p>
-                    <div class="flex items-center gap-2 shrink-0">
+                    <div class="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                         <button type="button" onclick="window.resetAllDirty()" class="btn btn-outline">Hủy đổi</button>
                         <button type="submit" id="save-all-btn" class="btn btn-primary"><i data-lucide="save" class="w-4 h-4"></i> Lưu và tạo QR</button>
                     </div>
@@ -385,15 +387,15 @@
         const roomUrl = roomEl.dataset.roomUrl;
 
         roomEl.dataset.stage = stage;
-        roomEl.classList.toggle('bg-indigo-50/40', dirty);
+        roomEl.classList.toggle('bg-orange-50/40', dirty);
 
         const mobileBadge = roomEl.querySelector('[data-mobile-badge]');
         if (mobileBadge) {
-            if (dirty) mobileBadge.innerHTML = '<span class="badge bg-indigo-50 text-indigo-700 ring-indigo-600/20">Chưa lưu</span>';
+            if (dirty) mobileBadge.innerHTML = '<span class="badge bg-orange-50 text-orange-700 ring-orange-600/20">Chưa lưu</span>';
             else if (stage === 'paid') mobileBadge.innerHTML = '<span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20"><i data-lucide="check" class="w-3 h-3"></i>Đã thu</span>';
-            else if (stage === 'unpaid') mobileBadge.innerHTML = '<span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chờ thu</span>';
-            else if (!hasDoc) mobileBadge.innerHTML = '<span class="badge bg-rose-50 text-rose-700 ring-rose-600/20">Chưa duyệt HĐ</span>';
-            else mobileBadge.innerHTML = '<span class="badge bg-slate-100 text-slate-600 ring-slate-500/20">Chưa chốt số</span>';
+            else if (stage === 'unpaid') mobileBadge.innerHTML = '<span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">Chờ thu</span>';
+            else if (!hasDoc) mobileBadge.innerHTML = '<span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">Chưa duyệt HĐ</span>';
+            else mobileBadge.innerHTML = '<span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa chốt số</span>';
         }
 
         const slot = roomEl.querySelector('[data-billing-slot]');
@@ -451,8 +453,9 @@
         if (!hasDoc) {
             slot.innerHTML = `
                 <div class="flex items-center justify-between lg:justify-end gap-2">
-                    <span class="badge bg-amber-50 text-amber-700 ring-amber-600/20">Chưa duyệt HĐ</span>
-                    <a href="${roomUrl}" class="text-xs font-medium text-indigo-600 hover:underline">Mở phòng</a>
+                    <span class="hidden lg:inline-flex badge bg-amber-50 text-amber-800 ring-amber-600/20">Chưa duyệt HĐ</span>
+                    <span class="text-xs text-slate-500 lg:hidden">Cần duyệt hợp đồng để tạo QR</span>
+                    <a href="${roomUrl}" class="btn btn-outline btn-sm">Mở phòng</a>
                 </div>`;
             return;
         }
@@ -519,7 +522,7 @@
 
         if (paidRoomsEl) {
             paidRoomsEl.textContent = counts.paid;
-            paidRoomsEl.className = (allPaid ? 'text-emerald-600' : 'text-indigo-600') + ' tabular-nums';
+            paidRoomsEl.className = (allPaid ? 'text-emerald-600' : 'text-orange-600') + ' tabular-nums';
         }
         if (progressPercentEl) {
             progressPercentEl.textContent = pct + '%';
@@ -527,7 +530,7 @@
         }
         if (progressBarEl) {
             progressBarEl.style.width = pct + '%';
-            progressBarEl.className = 'h-full rounded-full transition-all duration-300 ' + (allPaid ? 'bg-emerald-500' : 'bg-indigo-500');
+            progressBarEl.className = 'h-full rounded-full transition-all duration-300 ' + (allPaid ? 'bg-emerald-500' : 'bg-orange-500');
         }
         if (summaryPaidEl) summaryPaidEl.textContent = window.formatVnd(paidSum);
         if (summaryRemainingEl) {
@@ -574,7 +577,7 @@
         const dirty = isDirty(box);
         const hasErr = !box.querySelector('[data-error]').classList.contains('hidden');
         if (group && !hasErr) {
-            group.classList.toggle('border-indigo-400', dirty);
+            group.classList.toggle('border-orange-400', dirty);
             group.classList.toggle('border-slate-200', !dirty);
         }
 
@@ -602,7 +605,7 @@
         err.classList.toggle('hidden', !message);
         if (group) {
             group.classList.toggle('border-rose-400', !!message);
-            if (message) group.classList.remove('border-slate-200', 'border-indigo-400');
+            if (message) group.classList.remove('border-slate-200', 'border-orange-400');
         }
     };
 
@@ -858,9 +861,9 @@
                             <img src="${data.qr.image}" alt="QR thanh toán" class="mx-auto w-48 h-48 rounded-lg border border-slate-100">
                             <dl class="divide-y divide-slate-100 text-xs text-left">
                                 <div class="flex justify-between gap-2 py-1.5"><dt class="text-slate-500">${data.qr.account_type === 'wallet' ? 'Ví' : 'Ngân hàng'}</dt><dd class="font-semibold text-slate-900 text-right">${esc(data.qr.bank_name)}</dd></div>
-                                <div class="flex items-center justify-between gap-2 py-1.5"><dt class="text-slate-500">Số TK</dt><dd class="flex items-center gap-1"><b class="text-slate-900 tabular-nums">${esc(data.qr.account_number)}</b><button type="button" onclick="window.copyText(${JSON.stringify(data.qr.account_number)})" class="p-1 text-slate-400 hover:text-indigo-600"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></dd></div>
-                                <div class="flex justify-between gap-2 py-1.5"><dt class="text-slate-500">Chủ TK</dt><dd class="font-semibold text-slate-900 text-right">${esc(data.qr.account_name)}</dd></div>
-                                <div class="flex items-center justify-between gap-2 py-1.5"><dt class="text-slate-500">Nội dung</dt><dd class="flex items-center gap-1"><b class="text-slate-900">${esc(data.qr.content)}</b><button type="button" onclick="window.copyText(${JSON.stringify(data.qr.content)})" class="p-1 text-slate-400 hover:text-indigo-600"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></dd></div>
+                                <div class="flex items-center justify-between gap-2 py-1"><dt class="text-slate-500 shrink-0">Số TK</dt><dd class="flex items-center gap-1 min-w-0"><b class="text-slate-900 tabular-nums break-all">${esc(data.qr.account_number)}</b><button type="button" onclick="window.copyText(${JSON.stringify(data.qr.account_number)})" aria-label="Sao chép số tài khoản" class="btn-icon shrink-0 text-slate-400 hover:text-orange-600 hover:bg-orange-50"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></dd></div>
+                                <div class="flex justify-between gap-2 py-2"><dt class="text-slate-500 shrink-0">Chủ TK</dt><dd class="font-semibold text-slate-900 text-right break-words min-w-0">${esc(data.qr.account_name)}</dd></div>
+                                <div class="flex items-center justify-between gap-2 py-1"><dt class="text-slate-500 shrink-0">Nội dung</dt><dd class="flex items-center gap-1 min-w-0"><b class="text-slate-900 break-all">${esc(data.qr.content)}</b><button type="button" onclick="window.copyText(${JSON.stringify(data.qr.content)})" aria-label="Sao chép nội dung" class="btn-icon shrink-0 text-slate-400 hover:text-orange-600 hover:bg-orange-50"><i data-lucide="copy" class="w-3.5 h-3.5"></i></button></dd></div>
                             </dl>
                        </div>`
                     : `<a href="${data.payment_account_url}" class="block rounded-xl border border-amber-200 bg-amber-50 p-4 text-center text-sm font-medium text-amber-900 hover:bg-amber-100/70">Chưa cài tài khoản nhận tiền. Bấm để cài QR.</a>`)
@@ -884,9 +887,9 @@
             const payActionBlock = data.remaining > 0 ? `
                 <div class="space-y-2.5 pt-3 border-t border-slate-100">
                     ${primaryAction}
-                    <details class="rounded-lg border border-slate-200 p-3">
-                        <summary class="text-xs font-semibold text-slate-600 cursor-pointer">${manualSummary}</summary>
-                        <div class="mt-3 space-y-2.5">
+                    <details class="rounded-lg border border-slate-200 px-3 py-1">
+                        <summary class="min-h-[40px] flex items-center text-xs font-semibold text-slate-600 cursor-pointer">${manualSummary}</summary>
+                        <div class="pb-2 space-y-2.5">
                             <input type="number" id="modal-partial-amount" min="1" max="${data.remaining}" value="${data.remaining}" class="form-input tabular-nums" placeholder="Số tiền thu">
                             <input type="text" id="modal-partial-note" maxlength="500" class="form-input" placeholder="Ghi chú (không bắt buộc)">
                             <button type="button" id="modal-pay-partial" class="btn btn-outline btn-sm w-full">Lưu khoản thu thủ công</button>

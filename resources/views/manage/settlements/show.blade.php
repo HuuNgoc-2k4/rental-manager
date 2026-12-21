@@ -21,7 +21,7 @@
                 <div class="card p-4 sm:p-5 space-y-3">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <h2 class="text-sm font-bold text-slate-900">Phiếu thu kỳ cuối ({{ $finalPeriodLabel }})</h2>
-                        <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="text-xs font-semibold text-indigo-600 hover:underline">Mở bảng chốt số</a>
+                        <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="card-link">Mở bảng chốt số</a>
                     </div>
                     <p class="text-xs text-slate-500">Chốt số điện nước kỳ cuối, lập và chốt phiếu thu trước khi tất toán cọc.</p>
                     <form method="POST" action="{{ route('manage.contracts.invoices.store', $contract) }}" onsubmit="window.showGlobalLoading()" class="flex gap-2">
@@ -92,7 +92,7 @@
                         <label for="damage_note" class="form-label">Ghi chú hư hỏng</label>
                         <input type="text" id="damage_note" name="damage_note" maxlength="500" value="{{ old('damage_note') }}" class="form-input" placeholder="VD: Hỏng khóa cửa">
                     </div>
-                    <label class="flex items-center gap-2.5 min-h-[40px] text-sm text-slate-700 cursor-pointer">
+                    <label class="flex items-center gap-2.5 min-h-[44px] text-sm text-slate-700 cursor-pointer">
                         <input type="checkbox" name="lock_accounts" value="1" checked class="form-check">
                         <span class="min-w-0">Khóa tài khoản cả hộ</span>
                     </label>

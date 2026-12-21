@@ -149,10 +149,22 @@ Bỏ 30 ảnh: 2 ảnh không có box ô số, 28 ảnh có từ 2 box ô số t
 | Zenodo giả lập: 22.286 ảnh gốc, 5.000 hàng (4.000 / 500 / 500), chia theo lần quay | Đã có, xem mục 3 |
 | Roboflow Automatic meter reading: 2.198 ảnh, giữ 2.168 (1.439 / 416 / 313) cho tầng 1 | Đã có, xem mục 3 |
 | Tự chụp: số ảnh điện / nước | |
-| Tầng 1: mAP50 trên test | |
-| Tầng 2: mAP50 trên test | |
-| Độ chính xác cả chuỗi, tỉ lệ từ chối, điểm vận hành (ngưỡng) | |
-| Tốc độ suy luận CPU / GPU (ms/ảnh) | |
+| Tầng 1: mAP50 trên test | Chưa có (cần `runs/counter/metrics.json` từ máy train); đo thay bằng tỉ lệ trúng IoU ≥ 0,5, xem mục 4.1 |
+| Tầng 2: mAP50 trên test | Chưa có (cần `runs/digits/metrics.json`); đo thay bằng khớp cả hàng, xem mục 4.1 |
+| Độ chính xác cả chuỗi, tỉ lệ từ chối, điểm vận hành (ngưỡng) | Chưa đo: chưa có ảnh công tơ Việt Nam có nhãn |
+| Tốc độ suy luận CPU / GPU (ms/ảnh) | CPU: 113–173 ms/ảnh cho cả hai tầng (7 ảnh, một máy, onnxruntime CPU). Chưa đo GPU |
+
+### 4.1 Kết quả đo trên model đã train (`counter.onnx` 640 px, `digits.onnx` 320 px)
+
+Đo bằng script chạy trực tiếp `app.main.get_reader()` (cùng code với service thật), không phải số của ultralytics.
+
+| Phép đo | Kết quả |
+|---|---|
+| Tầng 1, tập test Roboflow (313 ảnh): ảnh có ô số trúng IoU ≥ 0,5 với nhãn | 305 / 313; IoU trung bình 0,79; 2 ảnh không thấy ô số, 2 ảnh ra nhiều ô số |
+| Tầng 2, tập test giả lập Zenodo (500 hàng 5 chữ số): đọc đúng cả hàng | 500 / 500 |
+| 7 ảnh công tơ cơ Việt Nam (EMIC/Gelex), chưa có nhãn, xem bằng mắt | Tầng 1 thấy ô số ở 6/7 ảnh nhưng box thường rộng, kéo cả chữ `kWh`; tầng 2 đọc sai: nhận `kWh` thành chữ số, bỏ sót số 0 đầu và bánh xe đỏ. Không ảnh nào ra đúng chuỗi |
+
+**Kết luận cho báo cáo:** 500/500 chỉ chứng minh tầng 2 học được bộ Zenodo (cùng kiểu ảnh và cùng thiết bị chụp), không chứng minh đọc được công tơ thật. Trên công tơ cơ Việt Nam tầng 2 chưa dùng được, vì dữ liệu chữ số chỉ có Zenodo ghép giả lập và chưa có nhãn từng chữ số trên ảnh công tơ tròn thật. Hệ thống vẫn an toàn nhờ luật bên Laravel (đối chiếu số chữ số khai báo, ngưỡng tin cậy, người dùng xác nhận): các chuỗi sai độ dài ở trên đều bị từ chối. Hướng cải thiện: gắn nhãn từng chữ số trên ảnh công tơ Việt Nam tự chụp, hoặc lấy bộ Copel-AMR/UFPR-AMR (đang chờ cấp phép).
 
 ## 5. Giấy phép cần ghi vào báo cáo
 - WMR: CC0, dùng tự do.

@@ -83,6 +83,6 @@ def run(images: Path, labels_csv: Path, out: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--images", type=Path, required=True)
-    parser.add_argument("--labels", type=Path, required=True)
+    parser.add_argument("--labels", dest="labels_csv", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     run(**vars(parser.parse_args()))

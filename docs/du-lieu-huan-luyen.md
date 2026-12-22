@@ -80,7 +80,33 @@ Dùng băm này để kiểm tra file tải về (`sha256sum`).
 | `lonlonago/water-meter-number-recognition-dataset-in-yolo-format` trên GitHub | Phải tài trợ mới lấy được dữ liệu |
 | Roboflow Universe | Cần tài khoản để tải. Bản "utility-meter-reading-dataset-for-automatic-reading-yolo" (1.943 ảnh) trùng tên UFPR-AMR, có thể là bản chép lại, chưa kiểm giấy phép |
 
-Chưa có nguồn công khai nào khác có box từng chữ số mà tải thẳng được. UFPR-AMR vẫn là nguồn chính cho tầng 2.
+Chưa có nguồn nào có box từng chữ số mà tải thẳng được không cần tài khoản. Các bộ cần tài khoản Roboflow xem mục ứng viên bên dưới.
+
+### Roboflow "Utility meter reading" (đã tải, ảnh thật, có box từng chữ số)
+**Đã kiểm chứng** trên file tải về (gốc universe.roboflow.com/ernst/utility-meter-reading, bản xuất v1, `data.yaml` ghi CC BY 4.0), để ở `data/raw/rf-utility-meter`:
+- 1.943 ảnh (train 1.555, valid 388, không có test), 14.727 box chữ số `0`-`9`. Lớp `Reading Digit`, `black`, `red`, `white` rất ít, không dùng.
+- Xem 200 lượt ảnh ngẫu nhiên: đồng hồ nước và gas ở châu Âu, Nga, không thấy công tơ điện. Phần lớn ô số có 8 chữ số, gồm cả các số đỏ sau dấu phẩy. Có vài ảnh LCD.
+- **Box lệch:** khoảng 15% ảnh (đếm bằng mắt 24/160) có box nằm ngoài ô số, do ảnh bị xoay mà nhãn không xoay theo. Phải lọc trước khi train.
+- 972 ảnh có tên `id_..._value_...` là ảnh Yandex.Toloka. So nhãn với số ghi trong tên file: 876/972 khớp (38 ảnh trong đó khớp khi đọc ngược vì ảnh xoay), 96 không khớp, có cả ca chỉ thiếu số đỏ hoặc lệch chữ số cuối đang quay dở.
+- 16 ảnh valid gần giống ảnh train (so băm ảnh). Không thấy ảnh trùng với bộ "Automatic meter reading".
+- **Giấy phép:** bộ Toloka gốc ghi CC BY-NC-ND 4.0, chặt hơn nhãn CC BY 4.0 của bản đăng lại. Chỉ dùng cho học thuật và không phát hành lại ảnh.
+
+### Roboflow "Water Meter Dataset" (đã tải, đồng hồ nước, có box từng chữ số)
+**Đã kiểm chứng** trên file tải về (gốc universe.roboflow.com/water-meter-yfzw4/water-meter-dataset, bản xuất v1 không tăng cường, `data.yaml` ghi CC BY 4.0, chưa rõ nguồn ảnh gốc), để ở `data/raw/rf-water-meter`:
+- 8.978 ảnh (train 7.504, valid 795, test 679), 58.087 box chữ số `0`-`9`. Chỉ 2.171 ảnh có box khung số `border_water_meter_number`.
+- **603 ảnh PNG là ảnh ghép số:** chỉ có 18 cỡ ảnh, nhiều ảnh dùng chung một nền và chỉ khác chữ số. Không dùng. Còn 8.375 ảnh JPG.
+- **Box lệch hoặc hụt:** khoảng 8% (đếm bằng mắt 12/160), cùng kiểu lỗi xoay ảnh như bộ trên. Nhiều ảnh thiếu nhãn vài chữ số, ví dụ dòng US15 thường có 6 hoặc 7 chữ số nhưng 262 ảnh chỉ có 3 đến 5.
+- **Lệch về hai dòng đồng hồ:** US15 3.477 ảnh, TUIVICV 2.082 ảnh, cộng lại 62% cả bộ.
+- Số đỏ được gán nhãn như chữ số thường. So băm ảnh với 500 ảnh ngẫu nhiên của bộ "Utility meter reading": không thấy trùng.
+
+### Ứng viên có nhãn từng chữ số, tìm ngày 22/12/2026 (chưa tải)
+Số liệu lấy từ kết quả tìm kiếm, **chưa mở trang và chưa xem ảnh**. Phải kiểm ảnh mẫu, lớp nhãn, giấy phép và ảnh trùng sau khi tải.
+
+| Bộ | Thông tin trên trang | Dùng cho |
+|---|---|---|
+| huggingface.co/kagabo/hf_water_meter_models | Model YOLO12n/YOLO11 đã train cho đồng hồ nước Rwanda, 12 lớp (`meter`, `window`, `0`-`9`), MIT, file `.pt` | Mốc so sánh, chưa chạy thử |
+
+Không tìm thấy bộ công khai nào ghi rõ là công tơ Việt Nam.
 
 ### Chưa kiểm chứng
 Water Meters (Yandex.Toloka, 1.244 ảnh, CC BY-NC-ND 4.0) và các bộ Roboflow Universe chỉ có trong đề cương, chưa mở trang gốc. Không đưa vào báo cáo trước khi kiểm.
@@ -106,9 +132,12 @@ python -m training.prepare_ufpr --src <thư mục UFPR> --out-digits data/digits
 # Huấn luyện (cần pip install ultralytics, chỉ khi train)
 python -m training.train counter --data data/counter-wmr/data.yaml --imgsz 640
 python -m training.train digits --data data/digits-ufpr/data.yaml --imgsz 320
+# Bản train lại bằng ô số thật (mục 4.3), --project mới để không chạy tiếp từ checkpoint cũ
+python -m training.train counter --data data/counter-zoom/data.yaml --imgsz 640 --project runs-v2
+python -m training.train digits --data data/digits-real/data.yaml --imgsz 320 --project runs-v2
 # Lượng tử hoá int8 (cần pip install onnx), xem mục 4.2. Cất bản fp32 rồi thay bằng bản int8
 python -m training.quantize counter --src models/fp32/counter.onnx --calib data/counter-rf-automatic/images/train --out models/counter.onnx
-python -m training.quantize digits --src models/fp32/digits.onnx --calib data/digits-synthetic/images/train --out models/digits.onnx
+python -m training.quantize digits --src models/fp32/digits.onnx --calib data/digits-real/images/train --out models/digits.onnx
 # Đánh giá trên ảnh tự chụp
 python -m training.evaluate --images <ảnh> --labels labels.csv --out report/
 ```
@@ -141,6 +170,22 @@ Số hàng, seed và lần quay giữ lại chỉnh được trong `prepare_digi
 | Giữ lại làm tầng 1 | 1.439 | 416 | 313 | 2.168 |
 
 Bỏ 30 ảnh: 2 ảnh không có box ô số, 28 ảnh có từ 2 box ô số trở lên (pipeline từ chối ảnh nhiều ô số). Toàn bộ 2.198 ảnh không có xoay EXIF. Đã vẽ box lên 8 ảnh mẫu kiểm tra nhãn khớp. Bộ này **không có nhãn từng chữ số**, nên chỉ dùng cho tầng 1.
+
+**Ảnh chụp gần cho tầng 1:** thêm `--zoom-copies 1` (xuất ra `data/counter-zoom`) để mỗi ảnh train và val có thêm một ảnh cắt gần quanh ô số, ô số chiếm 35% đến 95% bề ngang. Tập test giữ nguyên. Lý do ở mục 4.3.
+
+### Nhãn chữ số trên ô số thật (tầng 2)
+Bộ Roboflow không có nhãn từng chữ số, nên tự gắn thêm: `training/digit_labels.csv`, 377 ô số cơ (1.885 chữ số). Số đọc chép bằng mắt từ ảnh cắt, box từng chữ số khớp tự động theo bước bánh xe đều nhau rồi soát lại bằng mắt trên ảnh vẽ box. Bỏ công tơ LCD/OLED, ảnh không đọc chắc và phần lớn ô có số đang quay dở. **Chỉ một lượt đọc, chưa có người thứ hai kiểm chéo**, báo cáo phải ghi rõ.
+
+`python -m training.prepare_digits_real --src data/counter-rf-automatic --out data/digits-real`
+
+| | Train | Val | Test | Tổng |
+|---|---|---|---|---|
+| Ô số thật sau khi loại trùng | 255 | 34 | 67 | 356 |
+| Ảnh sinh ra | 2.040 (8 ảnh cắt khác viền mỗi ô) | 102 | 67 | 2.209 |
+
+- **Trùng đồng hồ giữa các tập:** bản xuất Roboflow có nhiều ảnh của cùng một đồng hồ nằm ở cả train lẫn test. Bộ chữ số loại 21 ô có 4 chữ số đầu trùng với tập được ưu tiên trước (test, val, train). Tầng 1 vẫn giữ nguyên cách chia của bản xuất, nên số đo tầng 1 trên tập test có thể cao hơn thực tế.
+- **Bánh xe 1/10:** công tơ EMIC/Gelex có bánh xe thứ sáu trong khung trắng, bộ Roboflow hầu như không có. 65% ảnh train và val được vẽ thêm bánh xe này (nét chữ số lấy từ chính ảnh thật) và chữ `kWh`, không gán nhãn, để model coi chúng là nền. Tập test không vẽ thêm. Hệ quả: đồng hồ khai báo có chữ số thập phân nằm trên bánh xe khung trắng sẽ bị từ chối vì thiếu chữ số, phải nhập tay.
+- **Chưa có đồng hồ nước:** mọi ảnh ở trên là công tơ điện.
 
 ## 4. Bảng số liệu điền sau khi chạy
 
@@ -182,6 +227,28 @@ Mục đích: chạy được service trên VPS 1 GB RAM và giảm dung lượn
 - Chọn bản giữa: không giảm độ chính xác đo được, nhỏ 2,5 lần, nhanh hơn khoảng 40%. Bản int8 cả đầu dò bị loại vì tầng 1 mất 9 ảnh.
 - Trên 7 ảnh công tơ Việt Nam (ngoài phân phối huấn luyện), bản int8 cho chuỗi khác bản fp32 nhưng cả hai đều sai. Muốn so sánh chính xác cần ảnh Việt Nam có nhãn.
 - Train lại thì chạy lại `quantize.py` trên model mới và đo lại trước khi thay. Bản fp32 cất ở `models/fp32/`.
+
+### 4.3 Vì sao model đầu tiên đọc sai trên công tơ thật
+
+Chấm bằng `training/evaluate.py` (ngưỡng 0,6, đúng luật từ chối của hệ thống) trên ảnh thật có nhãn, không dùng để train: 67 ảnh test Roboflow và 7 ảnh công tơ Việt Nam (mỗi ảnh thêm 3 bản cắt gần, ô số chiếm khoảng 50%, 70%, 86% bề ngang).
+
+| Bản | Test Roboflow | 7 ảnh Việt Nam | 21 ảnh Việt Nam cắt gần |
+|---|---|---|---|
+| Model đầu, fp32 | 0 / 67 | 0 / 7 | 0 / 21 |
+| Model đầu, int8 | 0 / 67 | 0 / 7 | 0 / 21 |
+| Train lại với `counter-zoom` + `digits-real` | Điền sau | Điền sau | Điền sau |
+
+Đề thi nằm ở `data/eval-real` (không commit). 21 ảnh cắt gần lấy từ chính 7 ảnh Việt Nam, nên chỉ tính là 7 đồng hồ. Lệnh chấm một bộ model để ở thư mục riêng, trước khi thay vào `models/`:
+
+```bash
+METER_MODEL_DIR=models/v2 python -m training.evaluate --images data/eval-real --labels data/eval-real/labels.csv --out report/v2
+```
+
+Xem `accepted_wrong` trước: sót số 0 đầu mà lại đọc cả bánh xe 1/10 thì vẫn đủ 5 chữ số và lọt qua luật từ chối. Có ca nào như vậy thì chưa được thay model.
+
+Với model đầu, không ảnh nào bị đọc sai mà vẫn được chấp nhận, tất cả đều bị từ chối. Hai nguyên nhân, đều là dữ liệu, không phải kích thước model:
+1. Tầng 2 chỉ học hàng chữ số ghép từ bộ Zenodo, chưa từng thấy ô số thật.
+2. Tầng 1 kém khi chụp gần. Tỉ lệ tìm đúng ô số (IoU ≥ 0,5, bản fp32, 79 ảnh test cắt lại): cả ảnh 79/79, ô số chiếm 35% bề ngang 78/79, 50% 78/79, 70% 56/79, 86% 28/79. Khung ngắm cũ của máy quét rộng đúng 86%, nay thu còn 60%.
 
 ## 5. Giấy phép cần ghi vào báo cáo
 - WMR: CC0, dùng tự do.

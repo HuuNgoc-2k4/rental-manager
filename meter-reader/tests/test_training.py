@@ -1,3 +1,4 @@
+import random
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,8 +8,9 @@ from PIL import Image
 
 from training.common import random_split, yolo_line
 from training.evaluate import classify, summarize
+from training.prepare_digits_real import LABELS, compose, drop_repeated_meters, load_labels
 from training.prepare_digits_zenodo import build as build_digits, split_by_session
-from training.prepare_roboflow import build as build_roboflow, label_boxes
+from training.prepare_roboflow import build as build_roboflow, label_boxes, zoom_crop
 from training.prepare_ufpr import parse_annotation
 from training.prepare_wmr import build, mask_box
 
@@ -105,6 +107,34 @@ class TrainingToolsTest(unittest.TestCase):
             self.assertEqual([(0, (0.4, 0.4, 0.6, 0.5))], label_boxes(root / "train" / "labels" / "polygon.txt"))
             kept = [(root / "out" / "labels" / "train" / f"t_train_{i:05d}.txt").read_text().split() for i in range(2)]
             self.assertEqual(["0", "0.500000", "0.500000", "0.200000", "0.100000"], kept[0])
+
+    def test_zoom_crop_always_contains_the_whole_counter(self):
+        rng = random.Random(0)
+        for box in ((0, 0, 60, 20), (500, 300, 900, 400), (940, 700, 1000, 720)):
+            for _ in range(200):
+                left, top, right, bottom = zoom_crop(1000, 720, box, rng)
+                self.assertTrue(0 <= left <= box[0] and 0 <= top <= box[1] and box[2] <= right <= 1000 and box[3] <= bottom <= 720)
+
+    def test_digit_labels_are_complete_and_ordered(self):
+        for row in load_labels(LABELS):
+            self.assertEqual(len(row["reading"]), len(row["boxes"]), row["file"])
+            lefts = [b[0] for b in row["boxes"]]
+            self.assertEqual(lefts, sorted(lefts), row["file"])
+
+    def test_a_meter_photographed_in_several_splits_stays_only_in_test(self):
+        rows = [{"split": "train", "reading": "19523"}, {"split": "test", "reading": "19524"}, {"split": "train", "reading": "00429"}]
+        self.assertEqual([r["reading"] for r in drop_repeated_meters(rows)], ["19524", "00429"])
+
+    def test_drawn_tenths_wheel_is_background_and_does_not_cover_the_digits(self):
+        photo = Image.fromarray(np.random.default_rng(0).integers(0, 255, (200, 600, 3), dtype=np.uint8))
+        boxes = [(100.0 + 50 * i, 80.0, 130.0 + 50 * i, 120.0) for i in range(5)]
+        plain, plain_boxes = compose(photo, boxes, random.Random(3), False)
+        for seed in range(20):
+            crop, placed = compose(photo, boxes, random.Random(seed), True)
+            self.assertEqual(len(placed), 5)
+            self.assertGreater(crop.width, placed[-1][2])
+        self.assertAlmostEqual((plain_boxes[0][2] - plain_boxes[0][0]) / (plain_boxes[0][3] - plain_boxes[0][1]), 30 / 40, places=2)
+        self.assertLessEqual(plain_boxes[-1][2], plain.width)
 
     def test_ufpr_parser_fails_loudly_on_an_unknown_format(self):
         with tempfile.TemporaryDirectory() as tmp:

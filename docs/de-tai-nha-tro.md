@@ -209,7 +209,7 @@ Tách hai tầng, không làm một tầng, vì hai lý do: chữ số trên ả
 
 **Đã làm: quét trực tiếp bằng camera** (`partials/camera-scanner`, `public/js/pages/meter-camera.js`, `meter-vision.js`):
 
-- Nút "Quét camera" trên trang Thu tiền tháng, và nút máy ảnh ở từng ô (khi trình duyệt cho dùng camera), mở màn hình quét toàn màn hình: chọn phòng, Điện/Nước, xem kỳ trước và tiêu thụ, xác nhận ngay trên màn hình camera. Không mở được camera thì nút máy ảnh vẫn chụp ảnh như cũ.
+- Nút "Quét camera" trên trang Thu tiền tháng, và nút máy ảnh ở từng ô (khi trình duyệt cho dùng camera), mở màn hình quét toàn màn hình: chọn phòng (mỗi phòng ghi rõ đã chốt hay chưa chốt loại đồng hồ đang quét), Điện/Nước, xem kỳ trước và tiêu thụ, xác nhận ngay trên màn hình camera. Không mở được camera thì nút máy ảnh vẫn chụp ảnh như cũ.
 - Lấy khung hình liên tục (cạnh dài tối đa 1280 px, khớp cỡ ảnh lúc train vì tầng chữ số cắt từ khung này), luôn chỉ một lượt nhận diện đang chạy. Box ô số và từng chữ số vẽ đè lên video. Hai khung liên tiếp ra cùng một số hợp lệ thì tự dừng, giữ ảnh và điền số. Nút "Chụp khung này để nhập tay" cho trường hợp model không đọc được. Nút "Chọn ảnh" đọc từ ảnh có sẵn (máy không có camera, bị từ chối quyền, hoặc demo bằng ảnh mẫu trên máy tính).
 - Hai nơi chạy nhận diện, chọn ngay trên màn hình quét (nhớ lựa chọn trong trình duyệt):
   - **Máy chủ**: gửi khung JPEG lên `recognize` như cũ, cần `METER_READER_URL`.

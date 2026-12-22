@@ -96,11 +96,14 @@
 
     /* ---------- Chọn phòng / loại đồng hồ / chế độ ---------- */
 
-    const fillRooms = () => {
+    /** Mỗi phòng kèm tình trạng chốt số của loại đồng hồ đang quét; đồng hồ bị khoá thì chỉ hiện tên phòng. */
+    const fillRooms = (type) => {
         roomSelect.replaceChildren(...roomsWithMeters().map(({ roomEl }) => {
             const option = document.createElement('option');
             option.value = roomEl.dataset.roomId;
-            option.textContent = `Phòng ${roomEl.dataset.roomName}`;
+            const box = meterOf(roomEl, type);
+            const state = box ? ` · ${box.dataset.original ? '✓ Đã' : 'Chưa'} chốt ${LABELS[type].toLowerCase()}` : '';
+            option.textContent = `Phòng ${roomEl.dataset.roomName}${state}`;
             return option;
         }));
     };
@@ -108,6 +111,7 @@
     const selectMeter = (box) => {
         current = box;
         const roomEl = box.closest('[data-room]');
+        fillRooms(box.dataset.meterType); // dựng lại mỗi lần chọn để cập nhật ngay sau khi lưu
         roomSelect.value = roomEl.dataset.roomId;
         typeButtons.forEach((btn) => {
             btn.disabled = !meterOf(roomEl, btn.dataset.scannerType);
@@ -397,7 +401,6 @@
     };
 
     window.openMeterScanner = async function (startBox) {
-        fillRooms();
         const list = allMeters();
         if (!list.length) return;
 

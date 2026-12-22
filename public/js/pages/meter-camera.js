@@ -96,13 +96,13 @@
 
     /* ---------- Chọn phòng / loại đồng hồ / chế độ ---------- */
 
-    /** Mỗi phòng kèm tình trạng chốt số của loại đồng hồ đang quét; đồng hồ bị khoá thì chỉ hiện tên phòng. */
+    /** Sau tên phòng: ✓ đã chốt, ✗ chưa chốt loại đồng hồ đang quét; đồng hồ bị khoá thì chỉ hiện tên phòng. */
     const fillRooms = (type) => {
         roomSelect.replaceChildren(...roomsWithMeters().map(({ roomEl }) => {
             const option = document.createElement('option');
             option.value = roomEl.dataset.roomId;
             const box = meterOf(roomEl, type);
-            const state = box ? ` · ${box.dataset.original ? '✓ Đã' : 'Chưa'} chốt ${LABELS[type].toLowerCase()}` : '';
+            const state = box ? (box.dataset.original ? ' ✓' : ' ✗') : '';
             option.textContent = `Phòng ${roomEl.dataset.roomName}${state}`;
             return option;
         }));

@@ -38,7 +38,8 @@
     <div class="flex-1 flex flex-col overflow-hidden min-w-0">
         @include('layouts.navbar')
 
-        <main class="flex-1 overflow-x-hidden overflow-y-auto thin-scroll px-3.5 py-3 sm:px-6 sm:py-5">
+        {{-- relative: giữ phần tử absolute (vd. sr-only) trong khung cuộn, không thì iPhone cuộn được cả app lên, hở khoảng trắng dưới menu --}}
+        <main class="relative flex-1 overflow-x-hidden overflow-y-auto thin-scroll px-3.5 py-3 sm:px-6 sm:py-5">
             <div @class(['max-w-5xl mx-auto' => !$isAdminLayout])>
                 @include('layouts.breadcrumb')
 

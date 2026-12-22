@@ -133,11 +133,11 @@ python -m training.prepare_ufpr --src <thư mục UFPR> --out-digits data/digits
 python -m training.train counter --data data/counter-wmr/data.yaml --imgsz 640
 python -m training.train digits --data data/digits-ufpr/data.yaml --imgsz 320
 # Bản train lại bằng ô số thật (mục 4.3), --project mới để không chạy tiếp từ checkpoint cũ
-python -m training.train counter --data data/counter-zoom/data.yaml --imgsz 640 --project runs-v2
-python -m training.train digits --data data/digits-real/data.yaml --imgsz 320 --project runs-v2
+python -m training.train counter --data data/counter-all/data.yaml --imgsz 640 --project runs-v3
+python -m training.train digits --data data/digits-all/data.yaml --imgsz 320 --project runs-v3
 # Lượng tử hoá int8 (cần pip install onnx), xem mục 4.2. Cất bản fp32 rồi thay bằng bản int8
 python -m training.quantize counter --src models/fp32/counter.onnx --calib data/counter-rf-automatic/images/train --out models/counter.onnx
-python -m training.quantize digits --src models/fp32/digits.onnx --calib data/digits-real/images/train --out models/digits.onnx
+python -m training.quantize digits --src models/fp32/digits.onnx --calib data/digits-all/images/train --out models/digits.onnx
 # Đánh giá trên ảnh tự chụp
 python -m training.evaluate --images <ảnh> --labels labels.csv --out report/
 ```
@@ -174,7 +174,7 @@ Bỏ 30 ảnh: 2 ảnh không có box ô số, 28 ảnh có từ 2 box ô số t
 **Ảnh chụp gần cho tầng 1:** thêm `--zoom-copies 1` (xuất ra `data/counter-zoom`) để mỗi ảnh train và val có thêm một ảnh cắt gần quanh ô số, ô số chiếm 35% đến 95% bề ngang. Tập test giữ nguyên. Lý do ở mục 4.3.
 
 ### Nhãn chữ số trên ô số thật (tầng 2)
-Bộ Roboflow không có nhãn từng chữ số, nên tự gắn thêm: `training/digit_labels.csv`, 377 ô số cơ (1.885 chữ số). Số đọc chép bằng mắt từ ảnh cắt, box từng chữ số khớp tự động theo bước bánh xe đều nhau rồi soát lại bằng mắt trên ảnh vẽ box. Bỏ công tơ LCD/OLED, ảnh không đọc chắc và phần lớn ô có số đang quay dở. **Chỉ một lượt đọc, chưa có người thứ hai kiểm chéo**, báo cáo phải ghi rõ.
+Bộ Roboflow không có nhãn từng chữ số, nên tự gắn thêm: `training/digit_labels.csv`, 375 ô số cơ (1.875 chữ số). Số đọc chép bằng mắt từ ảnh cắt, box từng chữ số khớp tự động theo bước bánh xe đều nhau rồi soát lại bằng mắt trên ảnh vẽ box. Bỏ công tơ LCD/OLED, ảnh không đọc chắc và phần lớn ô có số đang quay dở. Đã soát lần hai bằng AI: không thấy số đọc sai, chỉnh box lệch ở 10 ô, bỏ 2 ô có chữ số cuối không chắc. **Chưa có người thứ hai kiểm chéo**, báo cáo phải ghi rõ.
 
 `python -m training.prepare_digits_real --src data/counter-rf-automatic --out data/digits-real`
 
@@ -186,6 +186,49 @@ Bộ Roboflow không có nhãn từng chữ số, nên tự gắn thêm: `traini
 - **Trùng đồng hồ giữa các tập:** bản xuất Roboflow có nhiều ảnh của cùng một đồng hồ nằm ở cả train lẫn test. Bộ chữ số loại 21 ô có 4 chữ số đầu trùng với tập được ưu tiên trước (test, val, train). Tầng 1 vẫn giữ nguyên cách chia của bản xuất, nên số đo tầng 1 trên tập test có thể cao hơn thực tế.
 - **Bánh xe 1/10:** công tơ EMIC/Gelex có bánh xe thứ sáu trong khung trắng, bộ Roboflow hầu như không có. 65% ảnh train và val được vẽ thêm bánh xe này (nét chữ số lấy từ chính ảnh thật) và chữ `kWh`, không gán nhãn, để model coi chúng là nền. Tập test không vẽ thêm. Hệ quả: đồng hồ khai báo có chữ số thập phân nằm trên bánh xe khung trắng sẽ bị từ chối vì thiếu chữ số, phải nhập tay.
 - **Chưa có đồng hồ nước:** mọi ảnh ở trên là công tơ điện.
+
+### Ba bộ Roboflow gộp lại (dùng để train bản tiếp theo)
+Bộ "Water Meter Dataset" (8.978 ảnh) và "Utility meter reading" (1.943 ảnh) có box từng chữ số, đều ghi giấy phép CC BY 4.0, tải từ Roboflow ngày 22/12/2026. Ảnh soát bằng mắt do AI làm trên tấm ảnh thu nhỏ, **không phải người soát**; quyết định từng ảnh nằm ở `training/{water,utility,roboflow}_review.csv`.
+
+```bash
+python -m training.prepare_water --src data/raw/rf-water-meter --out-counter data/counter-water --out-digits data/digits-water
+python -m training.prepare_utility --src data/raw/rf-utility-meter --out-counter data/counter-utility --out-digits data/digits-utility
+python -m training.prepare_digits_real --src data/counter-rf-automatic --out data/digits-real-v2
+python -m training.combine --electric data/counter-zoom --others data/counter-water data/counter-utility --out data/counter-all
+python -m training.combine --electric data/digits-real-v2 --others data/digits-water data/digits-utility --out data/digits-all --photos data/counter-zoom
+```
+
+`data/*-all` phải chưa tồn tại trước khi gộp. Ảnh trong đó là liên kết cứng tới các bộ con nên gần như không tốn thêm đĩa.
+
+| Bộ đồng hồ nước | Số ảnh |
+|---|---|
+| Ảnh ghép số, bỏ | 603 |
+| Không xác định được phần nguyên (thiếu nhãn, màu đỏ không khớp dòng đồng hồ) | 926 |
+| Nhãn không thành một hàng | 249 |
+| Số chữ số bất thường | 82 |
+| Vượt mức 600 ảnh của US15, TUIVICV | 3.813 |
+| Loại khi soát | 458 |
+| **Giữ lại (train / val / test)** | **2.847 (2.337 / 248 / 262)** |
+
+| Bộ Utility | Số ảnh |
+|---|---|
+| Ảnh giữ lại có nhãn bị xoay, đã xoay lại | 127 |
+| Bỏ vì luật (không thành hàng, phần nguyên không rõ, thiếu chữ số, lệch số đọc trong tên file) | 268 |
+| Loại khi soát | 393 |
+| **Giữ lại (train / val / test)**, ảnh gas chỉ vào train | **1.282 (1.085 / 97 / 100)** |
+
+Công tơ điện: bỏ 21 ảnh có box ô số sai, xoay 26 ảnh chụp ngang, cắt bánh 1/10 khỏi box của khoảng 50 công tơ Ấn Độ (giữ 82% bề ngang, ước lượng chung). Ảnh cùng công tơ (gần trùng, hoặc trùng 4 chữ số đầu) được dồn về một tập. Cách nhận "cùng công tơ" chỉ gần đúng.
+
+| Bộ gộp | Train | Val | Test |
+|---|---|---|---|
+| `counter-all` (tầng 1, gồm ảnh cắt gần) | 9.468 | 1.489 | 778 |
+| `digits-all` (tầng 2) | 5.302 | 438 | 429 |
+
+- Tập test đã đổi nên **không so trực tiếp** với 305/313 và 67 ô số cũ; muốn so thì chấm lại model cũ trên tập mới.
+- Ảnh train gần trùng ảnh val/test (tương quan > 0,95) đã bỏ khỏi bộ gộp. Ngưỡng này không bắt được cùng một công tơ chụp ở góc khác.
+- Mức 600 ảnh của US15, TUIVICV chỉ chia đều theo đồng hồ, không chọn riêng theo góc chụp hay ánh sáng.
+- 5 ảnh Utility lệch với số đọc trong tên file đã bỏ.
+- Đồng hồ nước và gas là loại Brazil, Thái Lan, Nga, Bỉ, không phải công tơ Việt Nam. Số liệu trên tập này không thay được ảnh tự chụp.
 
 ## 4. Bảng số liệu điền sau khi chạy
 
@@ -228,6 +271,23 @@ Mục đích: chạy được service trên VPS 1 GB RAM và giảm dung lượn
 - Trên 7 ảnh công tơ Việt Nam (ngoài phân phối huấn luyện), bản int8 cho chuỗi khác bản fp32 nhưng cả hai đều sai. Muốn so sánh chính xác cần ảnh Việt Nam có nhãn.
 - Train lại thì chạy lại `quantize.py` trên model mới và đo lại trước khi thay. Bản fp32 cất ở `models/fp32/`.
 
+**Đo lại cho bộ model `counter-all` + `digits-all` (22/12/2026, YOLOv8n).** Ngưỡng 0,6; bản int8 nằm ở `models/int8/`.
+
+| Phép đo | fp32 | int8 cả hai |
+|---|---|---|
+| Kích thước hai file | 25,4 MB | 12,3 MB |
+| Tầng 1, test `counter-all`: đúng một ô số, IoU ≥ 0,5 | 758 / 778 | 762 / 778 |
+| Tầng 2, test `digits-all`: đúng và được nhận / sai mà được nhận | 334 / 8 trên 429 | 313 / 5 trên 429 |
+
+| Cả hai tầng trên `eval-real` (95 ảnh) | Đúng | Sai mà được nhận | Từ chối |
+|---|---|---|---|
+| fp32 | 80 | 3 | 12 |
+| int8 tầng 1 + fp32 tầng 2 (19 MB) | 79 | 1 | 15 |
+| fp32 tầng 1 + int8 tầng 2 | 78 | 1 | 16 |
+| int8 cả hai | 73 | 3 | 19 |
+
+`models/` đang dùng int8 tầng 1 + fp32 tầng 2 (thay ngày 22/12/2026, bản fp32 gốc vẫn ở `models/fp32/`): int8 tầng 2 làm mất 21 hàng đọc đúng trên tập test. Ca sai còn lại trên `eval-real` là ảnh Roboflow chữ số đầu bị che. Thời gian chạy trên máy đo (64–84 ms/ảnh) không khác nhau rõ.
+
 ### 4.3 Vì sao model đầu tiên đọc sai trên công tơ thật
 
 Chấm bằng `training/evaluate.py` (ngưỡng 0,6, đúng luật từ chối của hệ thống) trên ảnh thật có nhãn, không dùng để train: 67 ảnh test Roboflow và 7 ảnh công tơ Việt Nam (mỗi ảnh thêm 3 bản cắt gần, ô số chiếm khoảng 50%, 70%, 86% bề ngang).
@@ -236,7 +296,9 @@ Chấm bằng `training/evaluate.py` (ngưỡng 0,6, đúng luật từ chối c
 |---|---|---|---|
 | Model đầu, fp32 | 0 / 67 | 0 / 7 | 0 / 21 |
 | Model đầu, int8 | 0 / 67 | 0 / 7 | 0 / 21 |
-| Train lại với `counter-zoom` + `digits-real` | Điền sau | Điền sau | Điền sau |
+| Train lại với `counter-all` + `digits-all`, fp32 | 61 / 67 | 4 / 7 | 15 / 21 |
+
+Bản train lại còn đọc sai mà vẫn chấp nhận ở ngưỡng 0,6: 1 ảnh Roboflow (chữ số đầu bị che, 0 đọc thành 8) và 1 đồng hồ Việt Nam (ảnh gốc và bản cắt 86%, một số 0 đọc thành 8). Hai ca Việt Nam có chữ số tin cậy thấp nhất 0,65 và 0,63, nên ngưỡng 0,7 chặn được cả hai (số đọc đúng từ 80 xuống 79 / 95, đọc sai từ 3 còn 1). Ca Roboflow (0,88) không chữa được bằng ngưỡng. Ngưỡng 0,7 chọn ngay trên đề thi và hai lỗi Việt Nam cùng một đồng hồ, nên mới là đề xuất; hệ thống vẫn để 0,6 (`METER_READER_MIN_CONFIDENCE`). Các ảnh bị từ chối còn lại của 7 công tơ Việt Nam do model đọc thêm bánh xe 1/10. Model này chưa lượng tử hoá int8.
 
 Đề thi nằm ở `data/eval-real` (không commit). 21 ảnh cắt gần lấy từ chính 7 ảnh Việt Nam, nên chỉ tính là 7 đồng hồ. Lệnh chấm một bộ model để ở thư mục riêng, trước khi thay vào `models/`:
 

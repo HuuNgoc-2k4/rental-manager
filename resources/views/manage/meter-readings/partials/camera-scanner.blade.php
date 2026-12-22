@@ -58,7 +58,7 @@
         <video id="scanner-video" playsinline muted autoplay class="absolute inset-0 w-full h-full object-cover"></video>
         <img id="scanner-frozen" alt="Khung hình đã chụp" class="hidden absolute inset-0 w-full h-full object-cover">
         <canvas id="scanner-overlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
-        <div aria-hidden="true" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[86%] max-w-xl h-24 sm:h-28 rounded-xl border-2 border-dashed border-white/50 pointer-events-none"></div>
+        <div aria-hidden="true" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[60%] max-w-md h-20 sm:h-24 rounded-xl border-2 border-dashed border-white/50 pointer-events-none"></div>
         <p id="scanner-status" role="status" aria-live="polite"
            class="absolute left-3 right-3 top-3 mx-auto max-w-md text-center text-sm rounded-xl px-3 py-2 bg-black/60 backdrop-blur break-words">
             Đưa ô số của đồng hồ vào khung

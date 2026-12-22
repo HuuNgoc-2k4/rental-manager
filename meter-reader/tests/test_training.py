@@ -1,17 +1,21 @@
 import random
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+from training.combine import drop_train_copies, group_splits, photo_of, trim_right, turn_left
 from training.common import random_split, yolo_line
 from training.evaluate import classify, summarize
 from training.prepare_digits_real import LABELS, compose, drop_repeated_meters, load_labels
 from training.prepare_digits_zenodo import build as build_digits, split_by_session
 from training.prepare_roboflow import build as build_roboflow, label_boxes, zoom_crop
 from training.prepare_ufpr import parse_annotation
+from training.prepare_utility import integer_length
+from training.prepare_water import apply_review, integer_count, label_quarter, rotate, spread, turn
 from training.prepare_wmr import build, mask_box
 
 
@@ -135,6 +139,82 @@ class TrainingToolsTest(unittest.TestCase):
             self.assertGreater(crop.width, placed[-1][2])
         self.assertAlmostEqual((plain_boxes[0][2] - plain_boxes[0][0]) / (plain_boxes[0][3] - plain_boxes[0][1]), 30 / 40, places=2)
         self.assertLessEqual(plain_boxes[-1][2], plain.width)
+
+    def test_integer_part_follows_the_meter_line_and_red_wheels_give_the_direction(self):
+        red = lambda pattern: [c == "R" for c in pattern]
+        self.assertEqual((4, False), integer_count("US15", red("....RR")))
+        self.assertEqual((4, True), integer_count("US15", red("RR....")))
+        self.assertEqual((5, False), integer_count("TUIVICV", red(".....RRR")))
+        self.assertIsNone(integer_count("US15", red("...RRR")))  # thiếu nhãn một bánh đen
+        self.assertIsNone(integer_count("US15", red(".....")))  # không biết thiếu bánh nào
+        self.assertEqual((5, False), integer_count("IMG", red(".....RR")))
+        self.assertIsNone(integer_count("IMG", red("......")))
+
+    def test_integer_length_trusts_the_value_in_the_file_name(self):
+        self.assertEqual(5, integer_length("00095220", "95", [False] * 8))
+        self.assertIsNone(integer_length("00095220", "96", [False] * 8))
+        self.assertEqual(5, integer_length("00095220", None, [False] * 8))
+
+    def test_rotated_labels_are_turned_back_onto_the_digits(self):
+        pixels = np.full((200, 200), 128, dtype=np.uint8)
+        boxes = [(0.2 + 0.15 * i, 0.1, 0.3 + 0.15 * i, 0.2) for i in range(4)]
+        for x1, y1, x2, y2 in boxes:
+            pixels[int(y1 * 200):int(y2 * 200), int(x1 * 200):int((x1 + x2) * 100)] = 255
+        photo = Image.fromarray(pixels).convert("RGB")
+        self.assertEqual(0, label_quarter(photo, boxes))
+        self.assertEqual(3, label_quarter(photo, [turn(b, 1) for b in boxes]))
+
+    def test_rotate_levels_a_vertical_row(self):
+        photo = Image.new("RGB", (200, 400))
+        _, placed = rotate(photo, [(90, 100 + 40 * i, 120, 120 + 40 * i) for i in range(3)], 90, 1.5)
+        self.assertAlmostEqual(placed[0][1], placed[2][1], places=3)
+        self.assertLess(placed[0][0], placed[2][0])
+
+    def test_family_cap_takes_every_meter_before_a_second_photo_of_one(self):
+        samples = [{"stem": f"{m}_{i}", "meter": m} for m in "abc" for i in range(5)]
+        self.assertEqual({"a", "b", "c"}, {s["meter"] for s in spread(samples, 3)})
+
+    def test_one_meter_moves_to_the_highest_priority_split(self):
+        splits = {"a": "train", "b": "val", "c": "test", "d": "train"}
+        self.assertEqual({"a": "test", "b": "test", "c": "test", "d": "train"}, group_splits(splits, [("a", "b"), ("b", "c")]))
+        self.assertEqual("rfamr_train_00001", photo_of("rfamr_train_00001_zoom0"))
+        self.assertEqual("rfamr_train_00001", photo_of("rfamr_train_00001_7"))
+        self.assertEqual("rfamr_train_00001", photo_of("rfamr_train_00001"))
+
+    def test_sideways_photo_and_its_box_turn_together(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out = Path(tmp) / "src", Path(tmp) / "out"
+            (src / "images/train").mkdir(parents=True)
+            (src / "labels/train").mkdir(parents=True)
+            Image.new("RGB", (100, 200)).save(src / "images/train/a.jpg")
+            (src / "labels/train/a.txt").write_text(yolo_line(0, (10, 20, 30, 120), 100, 200) + "\n")
+            turn_left(src / "images/train/a.jpg", out, "train")
+            self.assertEqual((200, 100), Image.open(out / "images/train/a.jpg").size)
+            (_, box), = label_boxes(out / "labels/train/a.txt")
+            for got, want in zip(box, (0.1, 0.7, 0.6, 0.9)):
+                self.assertAlmostEqual(want, got, places=5)
+
+    def test_trimmed_box_loses_only_its_right_edge_and_train_copies_of_test_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src, out = Path(tmp) / "src", Path(tmp) / "out"
+            (src / "images/test").mkdir(parents=True)
+            (src / "labels/test").mkdir(parents=True)
+            photo = Image.fromarray(np.random.default_rng(1).integers(0, 255, (64, 64, 3), dtype=np.uint8))
+            photo.save(src / "images/test/a.jpg")
+            (src / "labels/test/a.txt").write_text("0 0.5 0.5 0.6 0.2\n")
+            trim_right(src / "images/test/a.jpg", out, "test")
+            (_, (x1, _, x2, _)), = label_boxes(out / "labels/test/a.txt")
+            self.assertAlmostEqual(0.2, x1, places=5)
+            self.assertAlmostEqual(0.2 + 0.6 * 0.82, x2, places=5)
+            self.assertEqual("0 0.5 0.5 0.6 0.2\n", (src / "labels/test/a.txt").read_text())
+            trim_right(src / "images/test/a.jpg", out, "train")
+            self.assertEqual(1, drop_train_copies(out))
+            self.assertEqual([], list(out.glob("*/train/*")))
+
+    def test_review_actions_can_be_combined(self):
+        sample = {"stem": "s", "angle": 0, "boxes": [1, 2], "reading": "12"}
+        (kept,) = apply_review([sample], {"s": "q1_flip_gas"}, Counter())
+        self.assertEqual(("21", "train", 180), (kept["reading"], kept["split"], kept["angle"]))
 
     def test_ufpr_parser_fails_loudly_on_an_unknown_format(self):
         with tempfile.TemporaryDirectory() as tmp:

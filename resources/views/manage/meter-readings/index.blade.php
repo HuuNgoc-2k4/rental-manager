@@ -62,7 +62,7 @@
                 <i data-lucide="smartphone" class="w-4 h-4"></i> Đi ghi số
             </button>
         @endif
-        @if($sepayEnabled)
+        @if($sepaySyncEnabled)
             <button type="button" id="sepay-sync-btn" data-url="{{ route('manage.payments.sync-sepay') }}" class="btn btn-outline flex-1 sm:flex-none">
                 <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ SePay
             </button>

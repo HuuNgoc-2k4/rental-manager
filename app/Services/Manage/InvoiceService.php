@@ -3,6 +3,7 @@
 namespace App\Services\Manage;
 
 use App\Enums\Contract\ContractDocumentStatus;
+use App\Enums\Contract\ContractStatus;
 use App\Enums\Invoice\InvoiceItemType;
 use App\Enums\Invoice\InvoiceStatus;
 use App\Enums\Meter\MeterType;
@@ -41,6 +42,9 @@ class InvoiceService extends BaseService
 
     /** Số phòng bị bỏ qua tối đa liệt kê trong thông báo khi lập hàng loạt. */
     const MAX_SKIPPED_LISTED = 30;
+
+    /** Độ dài tối đa của cột invoice_items.detail. */
+    const MAX_DETAIL_LENGTH = 255;
 
     const UNITS = [MeterType::Electric->value => 'kWh', MeterType::Water->value => 'm³'];
 
@@ -151,9 +155,10 @@ class InvoiceService extends BaseService
      * @param Contract $contract
      * @param string $period YYYY-MM
      * @param User $actor
+     * @param string|null $endedAt Y-m-d, ngày trả phòng dự kiến khi lập phiếu kỳ cuối (hợp đồng chưa kết thúc)
      * @return array{status: bool, message: string, invoice?: Invoice}
      */
-    public function generate(Contract $contract, string $period, User $actor): array
+    public function generate(Contract $contract, string $period, User $actor, ?string $endedAt = null): array
     {
         try {
             DB::beginTransaction();
@@ -164,6 +169,8 @@ class InvoiceService extends BaseService
                 throw new BusinessException('Hợp đồng này đã có phiếu thu kỳ '.$this->periodLabel($period).'.', 'invoice_exists');
             }
 
+            // Chỉ gán trên instance để build() tính đến ngày trả, hợp đồng chỉ thật sự kết thúc khi tất toán.
+            $contract->ended_at = $endedAt ?? $contract->ended_at;
             $built = $this->build($contract, $period);
             $total = $this->sumItems($built['items']);
             $invoice = $this->invoiceRepository->create([
@@ -194,6 +201,68 @@ class InvoiceService extends BaseService
 
             return ['status' => false, 'message' => 'Có lỗi xảy ra khi lập phiếu thu.'];
         }
+    }
+
+    /**
+     * Phiếu thu kỳ cuối trước khi trả phòng: lập mới, hoặc tính lại phiếu đã có, chỉ tính đến ngày trả.
+     *
+     * @param Contract $contract
+     * @param string $endedAt Y-m-d
+     * @param User $actor
+     * @return array{status: bool, message: string}
+     */
+    public function prepareFinal(Contract $contract, string $endedAt, User $actor): array
+    {
+        if (!ContractStatus::isActive($contract->status)) {
+            return ['status' => false, 'message' => 'Hợp đồng đã kết thúc, ngày trả phòng không đổi được nữa.'];
+        }
+
+        $period = substr($endedAt, 0, 7);
+        $existing = $this->invoiceRepository->findActiveForPeriod($contract->id, $period);
+
+        return $existing ? $this->recalculate($existing, $endedAt) : $this->generate($contract, $period, $actor, $endedAt);
+    }
+
+    /**
+     * Cộng phần hư hỏng tiền cọc không trừ hết vào phiếu thu kỳ trả phòng (chưa có thì lập phiếu riêng) để thu tiếp như nợ thường.
+     * Gọi trong transaction tất toán, sau khi đã trừ cọc: phiếu đã thu đủ sẽ mở lại đúng bằng phần hư hỏng còn thiếu.
+     *
+     * @param Contract $contract
+     * @param string $endedAt Y-m-d
+     * @param int $amount
+     * @param string|null $note
+     * @param User $actor
+     * @return void
+     */
+    public function chargeDamage(Contract $contract, string $endedAt, int $amount, ?string $note, User $actor): void
+    {
+        $period = substr($endedAt, 0, 7);
+        $existing = $this->invoiceRepository->findActiveForPeriod($contract->id, $period);
+        $detail = filled($note) ? mb_substr(trim($note), 0, self::MAX_DETAIL_LENGTH) : null;
+        $item = $this->makeItem(InvoiceItemType::Extra->value, 'Hư hỏng vượt tiền cọc', $detail, 1, null, $amount);
+
+        if ($existing) {
+            $invoice = $this->invoiceRepository->findForUpdate($existing->id);
+            $this->invoiceRepository->createItems($invoice, [$item + ['sort' => $invoice->items()->count()]]);
+            $this->invoiceRepository->update($invoice, ['total' => $invoice->total + $amount, 'status' => InvoiceStatus::Issued->value]);
+
+            return;
+        }
+
+        $invoice = $this->invoiceRepository->create([
+            'contract_id' => $contract->id,
+            'room_id' => $contract->room_id,
+            'period' => $period,
+            'period_start' => $endedAt,
+            'period_end' => $endedAt,
+            'due_date' => $endedAt,
+            'status' => InvoiceStatus::Issued->value,
+            'issued_at' => now(),
+            'total' => $amount,
+            'created_by' => $actor->id
+        ]);
+        $this->invoiceRepository->update($invoice, ['code' => $this->makeCode($invoice)]);
+        $this->invoiceRepository->createItems($invoice, [$item]);
     }
 
     /**
@@ -259,15 +328,17 @@ class InvoiceService extends BaseService
      * Tính lại các dòng hệ thống của phiếu thu chưa thu tiền (sau khi sửa chỉ số / hợp đồng), dòng phát sinh thêm tay được giữ.
      *
      * @param Invoice $invoice
+     * @param string|null $endedAt Y-m-d, ngày trả phòng dự kiến (hợp đồng chưa kết thúc)
      * @return array{status: bool, message: string}
      */
-    public function recalculate(Invoice $invoice): array
+    public function recalculate(Invoice $invoice, ?string $endedAt = null): array
     {
         try {
             DB::beginTransaction();
 
             $invoice = $this->lockEditable($invoice);
             $contract = $this->contractRepository->findForUpdate($invoice->contract_id);
+            $contract->ended_at = $endedAt ?? $contract->ended_at;
             $built = $this->build($contract, $invoice->period);
 
             $this->invoiceRepository->deleteAutoItems($invoice);

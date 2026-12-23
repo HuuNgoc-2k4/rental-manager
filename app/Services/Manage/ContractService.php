@@ -255,43 +255,6 @@ class ContractService extends BaseService
     }
 
     /**
-     * Trả phòng: kết thúc hợp đồng, đóng mọi dòng đang ở, phòng về Trống. Tài khoản cả hộ vẫn mở
-     * để xem công nợ còn lại (khóa thủ công sau khi tất toán).
-     *
-     * @param Contract $contract
-     * @param string $endedAt Y-m-d
-     * @return array{status: bool, message: string}
-     */
-    public function checkout(Contract $contract, string $endedAt): array
-    {
-        try {
-            DB::beginTransaction();
-
-            if (!ContractStatus::isActive($contract->status)) {
-                throw new BusinessException('Hợp đồng này đã kết thúc.', 'contract_ended');
-            }
-            if ($endedAt < $contract->start_date->toDateString()) {
-                throw new BusinessException('Ngày trả phòng không được trước ngày vào ở.', 'invalid_end_date');
-            }
-
-            $this->closeContract($contract, $endedAt);
-
-            DB::commit();
-
-            return ['status' => true, 'message' => 'Đã trả phòng, phòng chuyển về trạng thái trống.'];
-        } catch (BusinessException $e) {
-            DB::rollBack();
-
-            return ['status' => false, 'message' => $e->getMessage()];
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Checkout error: '.$e->getMessage());
-
-            return ['status' => false, 'message' => 'Có lỗi xảy ra khi trả phòng.'];
-        }
-    }
-
-    /**
      * Gia hạn: dời ngày hết hạn của hợp đồng đang hiệu lực. Văn bản hợp đồng (nếu có) đổi theo để bản in khớp,
      * và vì nhắc "sắp hết hạn" tính theo ngày mới nên hợp đồng được nhắc lại ở kỳ hạn mới.
      *
@@ -411,13 +374,14 @@ class ContractService extends BaseService
     }
 
     /**
-     * Kết thúc hợp đồng: đóng mọi dòng đang ở, đánh dấu đã kết thúc, trả phòng về Trống (dùng chung cho trả phòng và đổi phòng).
+     * Kết thúc hợp đồng: đóng mọi dòng đang ở, đánh dấu đã kết thúc, trả phòng về Trống. Gọi trong transaction của người gọi:
+     * trả phòng chỉ đi qua SettlementService::settle (tất toán xong mới kết thúc), đổi phòng qua transferRoom.
      *
      * @param Contract $contract
      * @param string $endedAt Y-m-d
      * @return void
      */
-    private function closeContract(Contract $contract, string $endedAt): void
+    public function closeContract(Contract $contract, string $endedAt): void
     {
         foreach ($this->linkRepository->getLiveLinks($contract) as $link) {
             $this->linkRepository->update($link, ['left_at' => $endedAt]);

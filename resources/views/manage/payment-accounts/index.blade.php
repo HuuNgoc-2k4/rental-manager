@@ -91,14 +91,14 @@
                         <dl class="divide-y divide-slate-100 text-sm">
                             <div class="flex justify-between gap-3 py-2 first:pt-0">
                                 <dt class="text-slate-500">Đồng bộ API</dt>
-                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? 'Đã kết nối' : 'Chưa cài token' }}</dd>
+                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? ($sepayWebhookEnabled ? 'Chỉ khi bấm tay' : 'Mỗi 2 phút') : 'Chưa cài token' }}</dd>
                             </div>
                             <div class="flex justify-between gap-3 py-2">
                                 <dt class="text-slate-500">Webhook tức thì</dt>
-                                <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Sẵn sàng' : 'Chưa cài khóa' }}</dd>
+                                <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Đang dùng' : 'Chưa cài khóa' }}</dd>
                             </div>
                             <div class="py-2 last:pb-0 space-y-1.5">
-                                <dt class="text-xs text-slate-500">URL nhận Webhook</dt>
+                                <dt class="text-xs text-slate-500">URL nhận Webhook (chứng thực kiểu API Key, bật tự động gửi lại khi server trả lỗi)</dt>
                                 <dd class="flex items-start gap-2">
                                     <code class="flex-1 min-w-0 break-all rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 text-xs text-slate-700">{{ route('webhooks.sepay') }}</code>
                                     <button type="button" onclick="window.copyText(@js(route('webhooks.sepay')), 'Đã sao chép URL Webhook')" class="btn btn-outline btn-sm shrink-0">Chép</button>

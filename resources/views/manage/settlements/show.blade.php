@@ -7,22 +7,33 @@
     $debt = $overview['debt'];
     $invoices = $overview['invoices'];
     $room = $contract->room;
+    $isActive = $overview['isActive'];
+    $pageTitle = ($isActive ? 'Trả phòng ' : 'Tất toán phòng ').$room->name;
     $breadcrumbs = [
         ['name' => 'Công nợ & Tất toán', 'url' => route('manage.debts.index')],
-        ['name' => 'Tất toán phòng '.$room->name, 'url' => '#']
+        ['name' => $pageTitle, 'url' => '#']
     ];
-    $finalPeriodLabel = $overview['finalPeriod'] ? \App\Models\MeterReading::periodStart($overview['finalPeriod'])->format('m/Y') : '-';
-    $step1Done = $invoices->contains('period', $overview['finalPeriod']) && !$overview['hasDraft'];
+    $endedAt = \Illuminate\Support\Carbon::parse($overview['endedAt']);
+    $finalInvoice = $overview['finalInvoice'];
+    $finalPeriodLabel = \App\Models\MeterReading::periodStart($overview['finalPeriod'])->format('m/Y');
+    $missingPeriodLabel = $overview['missingPeriod'] ? \App\Models\MeterReading::periodStart($overview['missingPeriod'])->format('m/Y') : null;
+    // Phiếu kỳ cuối đã có tiền thu mà tính đến ngày khác ngày trả: hệ thống không tự tính lại được.
+    $billedToOtherDate = $isActive && $finalInvoice && $finalInvoice->paid_amount > 0 && !$finalInvoice->period_end->isSameDay($endedAt);
+    $settleWarnings = $isActive ? array_values(array_filter([
+        $missingPeriodLabel ? "Kỳ {$missingPeriodLabel} chưa có phiếu thu." : null,
+        $billedToOtherDate ? "Phiếu kỳ {$finalPeriodLabel} đang tính đến ngày {$finalInvoice->period_end->format('d/m/Y')}, khác ngày trả phòng." : null
+    ])) : [];
+    $step1Done = $overview['isFinalReady'] && !$overview['hasDraft'];
 @endphp
 
-@section('title', 'Tất toán phòng '.$room->name)
-@section('subtitle', $room->property->name.' · '.($overview['owner'] ?? '-').' · trả phòng '.$contract->ended_at?->format('d/m/Y'))
+@section('title', $pageTitle)
+@section('subtitle', $room->property->name.' · '.($overview['owner'] ?? '-').' · trả phòng '.$endedAt->format('d/m/Y'))
 
 @section('title_action')
     @if($settlement)
         <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đã tất toán</span>
     @else
-        <span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">Chờ tất toán</span>
+        <span class="badge bg-amber-50 text-amber-800 ring-amber-600/20">{{ $isActive ? 'Chưa trả phòng' : 'Chờ tất toán' }}</span>
     @endif
 @endsection
 
@@ -55,7 +66,7 @@
                     </span>
                     <div class="min-w-0">
                         <p class="font-semibold text-slate-900">Bước 3: Hoàn tất &amp; Khóa TK</p>
-                        <p class="text-slate-500">Hoàn lại khách hoặc ghi nhận thiếu, khóa tài khoản hộ</p>
+                        <p class="text-slate-500">Hoàn lại khách hoặc ghi nhận thiếu, hợp đồng kết thúc</p>
                     </div>
                 </div>
             </div>
@@ -63,7 +74,40 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
             <div class="lg:col-span-7 space-y-4">
-                @unless($settlement)
+                @if($isActive)
+                    <x-ui.card title="Bước 1: Ngày trả và phiếu thu kỳ cuối">
+                        <x-slot:actions>
+                            <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="card-link">Mở bảng chốt số</a>
+                        </x-slot:actions>
+                        <div class="space-y-3">
+                            <form method="GET" action="{{ route('manage.contracts.settlement.show', $contract) }}">
+                                <label for="ended-at" class="form-label">Ngày trả phòng</label>
+                                <input type="date" id="ended-at" name="ended_at" required value="{{ $overview['endedAt'] }}" min="{{ $contract->start_date->toDateString() }}" max="{{ now()->toDateString() }}" onchange="this.form.submit()" class="form-input sm:max-w-[13rem]">
+                            </form>
+                            @if(!$overview['canInvoice'])
+                                <x-ui.alert tone="warning">Hợp đồng chưa có văn bản được duyệt nên không lập được phiếu thu kỳ cuối. Vẫn trả phòng được, tiền điện nước và tiền phòng còn lại phải thu ngoài hệ thống.</x-ui.alert>
+                            @else
+                                @if($missingPeriodLabel)
+                                    <x-ui.alert tone="warning" :href="route('manage.rooms.show', $room).'#invoices'" actionLabel="Lập phiếu">Kỳ {{ $missingPeriodLabel }} chưa có phiếu thu. Hãy chốt số và lập phiếu kỳ đó trước khi chốt số kỳ cuối. Nếu đã chốt số kỳ cuối, thêm tiền kỳ thiếu thành dòng phát sinh ở phiếu kỳ cuối.</x-ui.alert>
+                                @endif
+                                @if($billedToOtherDate)
+                                    <x-ui.alert tone="warning" :href="route('manage.invoices.show', $finalInvoice)" actionLabel="Xem phiếu">Phiếu kỳ {{ $finalPeriodLabel }} đã có tiền thu và đang tính đến ngày {{ $finalInvoice->period_end->format('d/m/Y') }}. Muốn tính lại đến ngày trả, hãy hủy biên lai của phiếu trước.</x-ui.alert>
+                                @elseif($overview['isFinalReady'])
+                                    <x-ui.alert tone="success">Phiếu kỳ {{ $finalPeriodLabel }} đã tính đến ngày {{ $endedAt->format('d/m/Y') }}.</x-ui.alert>
+                                @else
+                                    <p class="text-xs text-slate-500 break-words">Chốt chỉ số điện nước kỳ {{ $finalPeriodLabel }} trước, sau đó lập phiếu để tiền phòng tính đúng số ngày ở.</p>
+                                @endif
+                                @if(!$finalInvoice || $finalInvoice->paid_amount === 0)
+                                    <form method="POST" action="{{ route('manage.contracts.settlement.final-invoice', $contract) }}" onsubmit="window.showGlobalLoading()">
+                                        @csrf
+                                        <input type="hidden" name="ended_at" value="{{ $overview['endedAt'] }}">
+                                        <button type="submit" class="btn {{ $overview['isFinalReady'] ? 'btn-outline' : 'btn-primary' }} w-full sm:w-auto"><i data-lucide="calculator" class="w-4 h-4"></i> {{ $finalInvoice ? 'Tính lại đến ngày '.$endedAt->format('d/m/Y') : 'Lập phiếu kỳ cuối' }}</button>
+                                    </form>
+                                @endif
+                            @endif
+                        </div>
+                    </x-ui.card>
+                @elseif(!$settlement)
                     <x-ui.card :title="'Bước 1: Phiếu thu kỳ cuối ('.$finalPeriodLabel.')'">
                         <x-slot:actions>
                             <a href="{{ route('manage.meter-readings.index', ['period' => $overview['finalPeriod']]) }}#room-{{ $room->id }}" class="card-link">Mở bảng chốt số</a>
@@ -76,7 +120,7 @@
                             <button type="submit" class="btn btn-primary w-full sm:w-auto shrink-0"><i data-lucide="plus" class="w-4 h-4"></i> Lập phiếu thu</button>
                         </form>
                     </x-ui.card>
-                @endunless
+                @endif
 
                 <x-ui.card title="Phiếu thu của hợp đồng" :padded="false" :overflow="true">
                     @if($invoices->isEmpty())
@@ -133,6 +177,7 @@
                         <form id="settle-form" method="POST" action="{{ route('manage.contracts.settlement.store', $contract) }}" onsubmit="window.showGlobalLoading()" class="space-y-4"
                               data-deposit="{{ $deposit }}" data-debt="{{ $debt }}">
                             @csrf
+                            @if($isActive)<input type="hidden" name="ended_at" value="{{ $overview['endedAt'] }}">@endif
                             <dl class="divide-y divide-slate-100 text-sm">
                                 <div class="flex justify-between gap-3 py-2 first:pt-0"><dt class="text-slate-500">Tiền cọc hiện có</dt><dd class="font-semibold text-slate-900 tabular-nums">{{ $vnd($deposit) }}</dd></div>
                                 <div class="flex justify-between gap-3 py-2"><dt class="text-slate-500">Nợ phiếu thu còn lại</dt><dd class="font-semibold text-rose-600 tabular-nums">{{ $vnd($debt) }}</dd></div>
@@ -144,6 +189,7 @@
                             <div>
                                 <label for="damage_note" class="form-label">Ghi chú hư hỏng</label>
                                 <input type="text" id="damage_note" name="damage_note" maxlength="500" value="{{ old('damage_note') }}" class="form-input" placeholder="VD: Hỏng khóa cửa">
+                                <p class="text-xs text-slate-500 mt-1.5 break-words">Phần vượt quá tiền cọc được cộng vào phiếu thu kỳ {{ $finalPeriodLabel }} và theo dõi ở Công nợ.</p>
                             </div>
                             <label class="flex items-center gap-2.5 min-h-[44px] rounded-xl border border-slate-200 px-3 text-sm text-slate-700 cursor-pointer">
                                 <input type="checkbox" name="lock_accounts" value="1" checked class="form-check">
@@ -156,7 +202,10 @@
                             @if($overview['hasDraft'])
                                 <x-ui.alert tone="warning">Còn phiếu thu nháp, hãy phát hành hoặc hủy trước khi tất toán.</x-ui.alert>
                             @endif
-                            <button type="button" onclick="window.settleContract()" class="btn btn-primary w-full"><i data-lucide="badge-check" class="w-4 h-4"></i> Xác nhận tất toán</button>
+                            @if($isActive && !$overview['isFinalReady'])
+                                <x-ui.alert tone="warning">Hoàn thành bước 1 để tất toán và trả phòng.</x-ui.alert>
+                            @endif
+                            <button type="button" onclick="window.settleContract()" @disabled($isActive && !$step1Done) class="btn btn-primary w-full"><i data-lucide="badge-check" class="w-4 h-4"></i> {{ $isActive ? 'Tất toán và trả phòng' : 'Xác nhận tất toán' }}</button>
                         </form>
                     @endif
                 </x-ui.card>
@@ -177,14 +226,23 @@
                 const debtDeducted = Math.min(deposit, debt);
                 const damageDeducted = Math.min(damage, deposit - debtDeducted);
                 document.getElementById('preview-refund').textContent = window.formatVnd(deposit - debtDeducted - damageDeducted);
-                document.getElementById('preview-shortfall').textContent = window.formatVnd((debt - debtDeducted) + (damage - damageDeducted));
+                const shortfall = (debt - debtDeducted) + (damage - damageDeducted);
+                document.getElementById('preview-shortfall').textContent = window.formatVnd(shortfall);
+                // Còn thiếu tiền thì để khách đăng nhập được mà xem QR và trả nốt.
+                form.elements.lock_accounts.checked = shortfall === 0;
             };
 
             document.getElementById('damage_amount').addEventListener('input', preview);
             preview();
 
             window.settleContract = function () {
-                window.confirmSubmit('settle-form', { title: 'Tất toán hợp đồng?', html: '<p class="text-sm text-slate-600 break-words">Tiền cọc sẽ trừ vào nợ và hư hỏng, thao tác không hoàn tác được.</p>', confirmText: 'Tất toán' });
+                const refund = document.getElementById('preview-refund').textContent;
+                const shortfall = document.getElementById('preview-shortfall').textContent;
+                window.confirmSubmit('settle-form', {
+                    title: @js($isActive ? 'Tất toán và trả phòng?' : 'Tất toán hợp đồng?'),
+                    html: `<p class="text-sm text-slate-600 break-words">Hoàn lại khách <b>${refund}</b>, khách còn thiếu <b>${shortfall}</b>. ${@js($isActive ? 'Hợp đồng kết thúc ngày '.$endedAt->format('d/m/Y').', phòng về trống. ' : '')}Thao tác không hoàn tác được.</p>` + @js($settleWarnings).map((text) => `<p class="mt-2 text-sm font-medium text-amber-800 break-words">${window.escapeHtml(text)}</p>`).join(''),
+                    confirmText: @js($isActive ? 'Trả phòng' : 'Tất toán')
+                });
             };
         </script>
     @endunless

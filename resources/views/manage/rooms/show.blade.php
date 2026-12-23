@@ -81,7 +81,7 @@
                         <button type="button" onclick="window.openOverlay('extend-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="calendar-plus" class="w-4 h-4 text-slate-400"></i> Gia hạn hợp đồng</button>
                     @endif
                     <button type="button" onclick="window.openOverlay('transfer-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="arrow-right-left" class="w-4 h-4 text-slate-400"></i> Đổi phòng</button>
-                    <button type="button" onclick="window.checkoutRoom()" class="{{ $menuItem }} text-amber-800"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng</button>
+                    <a href="{{ route('manage.contracts.settlement.show', $contract) }}" class="{{ $menuItem }} text-amber-800"><i data-lucide="door-open" class="w-4 h-4"></i> Trả phòng và tất toán</a>
                     <div class="my-1 border-t border-slate-100"></div>
                 @endif
                 <button type="button" onclick="window.openOverlay('room-edit-modal')" class="{{ $menuItem }} text-slate-700"><i data-lucide="pencil" class="w-4 h-4 text-slate-400"></i> Sửa phòng</button>
@@ -372,7 +372,6 @@
     <form id="link-leave-form" method="POST" class="hidden">@csrf @method('DELETE')</form>
     <form id="account-form" method="POST" class="hidden">@csrf</form>
     @if($contract)
-        <form id="checkout-form" method="POST" action="{{ route('manage.contracts.checkout', $contract) }}" class="hidden">@csrf<input type="hidden" name="ended_at"></form>
         <form id="document-generate-form" method="POST" action="{{ route('manage.contracts.documents.store', $contract) }}" class="hidden">@csrf</form>
     @endif
 
@@ -456,11 +455,6 @@
 
     window.generateDocument = function () {
         window.confirmSubmit('document-generate-form', { title: 'Lập hợp đồng phòng ' + roomName + '?', html: '<p class="text-sm text-slate-600 break-words">Hệ thống tự điền sẵn thông tin, bạn có thể sửa trước khi gửi duyệt.</p>', confirmText: 'Lập hợp đồng' });
-    };
-
-    window.checkoutRoom = function () {
-        document.getElementById('checkout-form').querySelector('[name="ended_at"]').value = new Date().toISOString().slice(0, 10);
-        window.confirmSubmit('checkout-form', { title: 'Trả phòng ' + roomName + '?', html: '<p class="text-sm text-slate-600 break-words">Hợp đồng kết thúc hôm nay, cọc và nợ xử lý ở bước tất toán.</p>', confirmText: 'Trả phòng', danger: true });
     };
 </script>
 @endpush

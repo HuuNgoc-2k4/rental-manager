@@ -54,20 +54,6 @@ class ContractValidator
      * @param array $input
      * @return \Illuminate\Validation\Validator
      */
-    public function checkoutValidator(array $input)
-    {
-        return Validator::make($input, [
-            'ended_at' => ['required', 'date', 'before_or_equal:today']
-        ], [
-            'ended_at.required' => 'Vui lòng chọn ngày trả phòng.',
-            'ended_at.before_or_equal' => 'Ngày trả phòng không được ở tương lai.'
-        ]);
-    }
-
-    /**
-     * @param array $input
-     * @return \Illuminate\Validation\Validator
-     */
     public function extendValidator(array $input)
     {
         return Validator::make($input, [

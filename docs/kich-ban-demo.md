@@ -71,7 +71,7 @@ Phòng **B203** có hợp đồng mới từ 15/12 nhưng văn bản đang chờ
 
 ### Bước 8. Gia hạn, trả phòng và tất toán cọc (admin, 3 phút)
 - **A102** hết hạn 10/01/2027 và **B102** hết hạn 31/12/2026: hai hợp đồng sắp hết hạn (đã có thư nhắc). Gia hạn A102.
-- Trả phòng **B102** → tất toán cọc: trừ nợ cũ nhất trước, rồi hư hỏng, còn lại hoàn khách.
+- Phòng **B102** → Thao tác → **Trả phòng và tất toán**: chọn ngày trả, chốt điện nước, lập phiếu kỳ cuối, rồi tất toán (hợp đồng kết thúc cùng lúc): trừ nợ cũ nhất trước, rồi hư hỏng, còn lại hoàn khách.
 - Các biên bản tất toán có sẵn để so sánh: A103 (hỏng khóa trừ 300.000, hoàn 3.500.000), A203 và B103 (hoàn đủ), A202 (cọc trừ hết vẫn thiếu 823.500).
 
 ### Bước 9. Cổng chủ hộ và thành viên (cửa sổ ẩn danh, 4 phút)

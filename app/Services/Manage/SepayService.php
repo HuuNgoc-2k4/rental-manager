@@ -31,6 +31,12 @@ class SepayService
     /** Độ dài tối đa của cột payments.external_ref. */
     const MAX_EXTERNAL_REF_LENGTH = 100;
 
+    /** Lý do một khoản tiền vào không gạch được phiếu thu nào, cần đối chiếu tay. */
+    const UNMATCHED_REASONS = ['account_mismatch', 'missing_identifier', 'no_invoice_code', 'invoice_not_payable'];
+
+    /** Lỗi kỹ thuật khi ghi biên lai, webhook phải báo thất bại để SePay gửi lại. */
+    const REASON_ERROR = 'error';
+
     /** Khớp mã phiếu thu dạng HD2026110001 (VietQR bỏ dấu gạch) hoặc HD202611-0001. */
     const INVOICE_CODE_PATTERN = '/HD(\d{6})[- ]?(\d{4})/i';
 
@@ -65,6 +71,16 @@ class SepayService
     public function isWebhookConfigured(): bool
     {
         return filled(config('services.sepay.webhook_secret'));
+    }
+
+    /**
+     * Có ít nhất một kênh nhận giao dịch (API hoặc Webhook) thì mới hiện nút xác nhận chuyển khoản.
+     *
+     * @return bool
+     */
+    public function isEnabled(): bool
+    {
+        return $this->isConfigured() || $this->isWebhookConfigured();
     }
 
     /**
@@ -157,12 +173,17 @@ class SepayService
             return $this->verifyResponse(false, false, 0, 0, $wait, 429, "Vui lòng đợi {$wait} giây trước khi xác nhận lại.", $invoice);
         }
 
-        if (!$this->isConfigured()) {
+        if (!$this->isEnabled()) {
             return $this->verifyResponse(false, false, 0, 0, 0, 503, 'Hệ thống chưa bật kiểm tra tự động qua SePay.', $invoice);
         }
 
         // Tính cooldown 5 giây từ lúc gọi API để tránh spam yêu cầu lên SePay.
         RateLimiter::hit($throttleKey, self::VERIFY_COOLDOWN_SECONDS);
+
+        // Chỉ dùng Webhook: tiền về là phiếu thu tự cập nhật, ở đây chỉ báo lại trạng thái hiện tại.
+        if (!$this->isConfigured()) {
+            return $this->verifyResponse(true, false, 0, 0, self::VERIFY_COOLDOWN_SECONDS, 200, 'Chưa nhận được giao dịch cho phiếu thu này. Tiền về hệ thống sẽ tự cập nhật, vui lòng đợi vài giây rồi bấm Xác nhận lại.', $invoice);
+        }
 
         $fetched = $this->fetchIncomingTransactions();
         if (!$fetched['status']) {
@@ -348,21 +369,34 @@ class SepayService
      */
     public function processWebhook(array $payload): array
     {
-        return $this->processTransaction([
+        $result = $this->processTransaction([
             'id' => (string) ($payload['id'] ?? ''),
             'transfer_type' => strtolower((string) ($payload['transferType'] ?? '')),
             'amount' => (int) round((float) ($payload['transferAmount'] ?? 0)),
             'account_number' => (string) ($payload['accountNumber'] ?? ''),
+            'sub_account' => (string) ($payload['subAccount'] ?? ''),
             'content' => (string) ($payload['content'] ?? ''),
             'transaction_date' => (string) ($payload['transactionDate'] ?? ''),
             'reference' => (string) ($payload['referenceCode'] ?? '')
         ], null);
+
+        // Tiền đã vào tài khoản nhưng không gạch được phiếu nào: để lại dấu vết để đối chiếu tay.
+        if (in_array($result['reason'], self::UNMATCHED_REASONS, true)) {
+            Log::warning('SePay webhook unmatched transaction', [
+                'reason' => $result['reason'],
+                'id' => $payload['id'] ?? null,
+                'reference' => $payload['referenceCode'] ?? null,
+                'amount' => $payload['transferAmount'] ?? null
+            ]);
+        }
+
+        return $result;
     }
 
     /**
      * Đối soát một giao dịch đã chuẩn hóa vào phiếu thu tương ứng.
      *
-     * @param array{id: string, transfer_type: string, amount: int, account_number: string, content: string, transaction_date: string, reference: string} $tx
+     * @param array{id: string, transfer_type: string, amount: int, account_number: string, sub_account?: string, content: string, transaction_date: string, reference: string} $tx
      * @param User|null $actor
      * @return array{matched: bool, reason: string, payment?: Payment}
      */
@@ -372,7 +406,7 @@ class SepayService
             return ['matched' => false, 'reason' => 'ignored_transaction'];
         }
 
-        if (!$this->matchesConfiguredAccount($tx['account_number'])) {
+        if (!$this->matchesConfiguredAccount($tx['account_number'], $tx['sub_account'] ?? '')) {
             return ['matched' => false, 'reason' => 'account_mismatch'];
         }
 
@@ -432,27 +466,28 @@ class SepayService
             DB::rollBack();
             Log::error('SePay process transaction error: '.$e->getMessage(), ['external_ref' => $externalRef]);
 
-            return ['matched' => false, 'reason' => 'error'];
+            return ['matched' => false, 'reason' => self::REASON_ERROR];
         }
     }
 
     /**
      * Chỉ nhận giao dịch vào đúng số tài khoản đang cài (nếu đã cài tài khoản nhận tiền).
+     * Tài khoản đang cài có thể là tài khoản ảo (VA), khi đó SePay gửi số VA ở subAccount.
      *
      * @param string $incomingAccount
+     * @param string $subAccount
      * @return bool
      */
-    private function matchesConfiguredAccount(string $incomingAccount): bool
+    private function matchesConfiguredAccount(string $incomingAccount, string $subAccount): bool
     {
         $configured = $this->accountService->getAccount();
         if (!$configured || $incomingAccount === '') {
             return true;
         }
 
-        $expected = preg_replace('/\s+/', '', strtoupper($configured->account_number));
-        $actual = preg_replace('/\s+/', '', strtoupper($incomingAccount));
+        $normalize = fn (string $account) => preg_replace('/\s+/', '', strtoupper($account));
 
-        return $expected === $actual;
+        return in_array($normalize($configured->account_number), [$normalize($incomingAccount), $normalize($subAccount)], true);
     }
 
     /**

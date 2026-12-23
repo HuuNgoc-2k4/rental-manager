@@ -27,17 +27,23 @@ class SepayWebhookController extends Controller
             return response()->json(['success' => false, 'message' => 'Unauthorized'], 401);
         }
 
-        // 2. Đối soát giao dịch vào phiếu thu (luôn trả 200 để SePay không retry với giao dịch không khớp)
+        // 2. Đối soát giao dịch vào phiếu thu (giao dịch không khớp vẫn trả 200 để SePay không gửi lại)
         $result = $this->sepayService->processWebhook($request->only([
             'id',
             'gateway',
             'transactionDate',
             'accountNumber',
+            'subAccount',
             'content',
             'transferType',
             'transferAmount',
             'referenceCode'
         ]));
+
+        // Lỗi kỹ thuật thì trả 500 để SePay gửi lại, nếu không khoản tiền này sẽ mất dấu.
+        if ($result['reason'] === SepayService::REASON_ERROR) {
+            return response()->json(['success' => false, 'message' => 'Processing error'], 500);
+        }
 
         // 3. Phản hồi theo chuẩn SePay Webhook
         return response()->json([

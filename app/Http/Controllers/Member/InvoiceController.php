@@ -50,7 +50,7 @@ class InvoiceController extends Controller
         return view('member.invoices.show', [
             'invoice' => $invoice,
             'qr' => $this->billingService->getPaymentQr($invoice),
-            'sepayEnabled' => $this->sepayService->isConfigured(),
+            'sepayEnabled' => $this->sepayService->isEnabled(),
             'verifyCooldown' => $this->sepayService->verifyCooldownRemaining($invoice->id)
         ]);
     }

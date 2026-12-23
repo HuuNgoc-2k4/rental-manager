@@ -66,7 +66,8 @@ class MeterReadingController extends Controller
             'onDeviceEnabled' => $this->recognitionService->isOnDeviceAvailable(),
             'modelVersion' => $this->recognitionService->modelVersion(),
             'hasPaymentAccount' => (bool) $this->paymentAccountService->getAccount(),
-            'sepayEnabled' => $this->sepayService->isConfigured()
+            'sepayEnabled' => $this->sepayService->isEnabled(),
+            'sepaySyncEnabled' => $this->sepayService->isConfigured()
         ]);
     }
 

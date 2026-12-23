@@ -117,27 +117,6 @@ class ContractController extends Controller
     }
 
     /**
-     * Trả phòng.
-     *
-     * @param Request $request
-     * @param Contract $contract
-     * @return RedirectResponse
-     */
-    public function checkout(Request $request, Contract $contract)
-    {
-        $data = $request->only(['ended_at']);
-
-        // 1. Validate dữ liệu
-        $validator = $this->contractValidator->checkoutValidator($data);
-        if ($validator->fails()) {
-            return back()->withErrors($validator);
-        }
-
-        // 2. Gọi Service xử lý và phản hồi
-        return $this->respond($this->contractService->checkout($contract, $data['ended_at']));
-    }
-
-    /**
      * Gia hạn hợp đồng.
      *
      * @param Request $request

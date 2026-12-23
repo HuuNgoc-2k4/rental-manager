@@ -86,7 +86,6 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
                 Route::get('/word', [ContractDocumentController::class, 'word'])->name('word');
             });
             Route::post('/{contract}/members', [ContractController::class, 'addMember'])->name('members.store');
-            Route::post('/{contract}/checkout', [ContractController::class, 'checkout'])->name('checkout');
             Route::post('/{contract}/extend', [ContractController::class, 'extend'])->name('extend');
             Route::post('/{contract}/transfer', [ContractController::class, 'transfer'])->name('transfer');
         });
@@ -135,6 +134,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::post('reminders/run', [ReminderController::class, 'run'])->name('reminders.run');
         Route::get('contracts/{contract}/settlement', [SettlementController::class, 'show'])->name('contracts.settlement.show');
         Route::post('contracts/{contract}/settlement', [SettlementController::class, 'store'])->name('contracts.settlement.store');
+        Route::post('contracts/{contract}/settlement/final-invoice', [SettlementController::class, 'storeFinalInvoice'])->name('contracts.settlement.final-invoice');
 
         Route::delete('members/{link}', [ContractController::class, 'leave'])->name('members.leave');
 

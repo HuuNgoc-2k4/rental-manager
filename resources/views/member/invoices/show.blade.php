@@ -33,7 +33,7 @@
                 @include('partials.payment-qr', [
                     'qr' => $qr,
                     'verifyUrl' => route('member.invoices.verify-payment', $invoice),
-                    'sepayEnabled' => $sepayEnabled,
+                    'sepayMode' => $sepayMode,
                     'verifyCooldown' => $verifyCooldown,
                     'verifyLabel' => 'Tôi đã chuyển khoản'
                 ])

@@ -172,7 +172,7 @@
                 </div>
             </div>
 
-            <form id="sheet-form" method="POST" action="{{ route('manage.meter-readings.store') }}" enctype="multipart/form-data" data-sepay-enabled="{{ $sepayEnabled ? '1' : '0' }}">
+            <form id="sheet-form" method="POST" action="{{ route('manage.meter-readings.store') }}" enctype="multipart/form-data" data-sepay-mode="{{ $sepayMode }}">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
 

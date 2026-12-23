@@ -22,6 +22,15 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 class SepayService
 {
+    /** Đã cấu hình Webhook: SePay tự đẩy giao dịch về, không cần khách hay admin bấm xác nhận. */
+    const MODE_WEBHOOK = 'webhook';
+
+    /** Chưa có Webhook, chỉ có API Token: cron kéo định kỳ, khách bấm xác nhận để kiểm tra ngay. */
+    const MODE_API = 'api';
+
+    /** Chưa cấu hình SePay: admin ghi nhận thanh toán bằng tay. */
+    const MODE_OFF = 'off';
+
     /** Số giao dịch tiền vào lấy mỗi lần đồng bộ qua API v2. */
     const DEFAULT_PER_PAGE = 50;
 
@@ -74,13 +83,17 @@ class SepayService
     }
 
     /**
-     * Có ít nhất một kênh nhận giao dịch (API hoặc Webhook) thì mới hiện nút xác nhận chuyển khoản.
+     * Chế độ đối soát đang chạy, có Webhook thì Webhook luôn là chính. Nút xác nhận chuyển khoản chỉ có ở MODE_API.
      *
-     * @return bool
+     * @return string
      */
-    public function isEnabled(): bool
+    public function mode(): string
     {
-        return $this->isConfigured() || $this->isWebhookConfigured();
+        return match (true) {
+            $this->isWebhookConfigured() => self::MODE_WEBHOOK,
+            $this->isConfigured() => self::MODE_API,
+            default => self::MODE_OFF
+        };
     }
 
     /**
@@ -173,17 +186,16 @@ class SepayService
             return $this->verifyResponse(false, false, 0, 0, $wait, 429, "Vui lòng đợi {$wait} giây trước khi xác nhận lại.", $invoice);
         }
 
-        if (!$this->isEnabled()) {
+        $mode = $this->mode();
+        if ($mode === self::MODE_WEBHOOK) {
+            return $this->verifyResponse(false, false, 0, 0, 0, 422, 'Hệ thống tự cập nhật khi nhận được tiền, không cần xác nhận. Vui lòng tải lại trang để xem.', $invoice);
+        }
+        if ($mode === self::MODE_OFF) {
             return $this->verifyResponse(false, false, 0, 0, 0, 503, 'Hệ thống chưa bật kiểm tra tự động qua SePay.', $invoice);
         }
 
         // Tính cooldown 5 giây từ lúc gọi API để tránh spam yêu cầu lên SePay.
         RateLimiter::hit($throttleKey, self::VERIFY_COOLDOWN_SECONDS);
-
-        // Chỉ dùng Webhook: tiền về là phiếu thu tự cập nhật, ở đây chỉ báo lại trạng thái hiện tại.
-        if (!$this->isConfigured()) {
-            return $this->verifyResponse(true, false, 0, 0, self::VERIFY_COOLDOWN_SECONDS, 200, 'Chưa nhận được giao dịch cho phiếu thu này. Tiền về hệ thống sẽ tự cập nhật, vui lòng đợi vài giây rồi bấm Xác nhận lại.', $invoice);
-        }
 
         $fetched = $this->fetchIncomingTransactions();
         if (!$fetched['status']) {

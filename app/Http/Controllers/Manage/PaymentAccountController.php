@@ -33,7 +33,7 @@ class PaymentAccountController extends Controller
             'account' => $this->accountService->getAccount(),
             'providers' => config('vietqr.providers'),
             'sepayEnabled' => $this->sepayService->isConfigured(),
-            'sepayWebhookEnabled' => $this->sepayService->isWebhookConfigured()
+            'sepayMode' => $this->sepayService->mode()
         ]);
     }
 

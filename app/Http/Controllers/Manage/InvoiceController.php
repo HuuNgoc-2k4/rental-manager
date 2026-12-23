@@ -175,7 +175,7 @@ class InvoiceController extends Controller
                 'pdf_url' => route('manage.invoices.pdf', $invoice),
                 'pay_url' => route('manage.invoices.payments.store', $invoice),
                 'verify_url' => route('manage.invoices.verify-payment', $invoice),
-                'sepay_enabled' => $this->sepayService->isEnabled(),
+                'sepay_mode' => $this->sepayService->mode(),
                 'verify_cooldown' => $this->sepayService->verifyCooldownRemaining($invoice->id),
                 'payment_account_url' => route('manage.payment-accounts.index')
             ]);
@@ -184,7 +184,7 @@ class InvoiceController extends Controller
         return view('manage.invoices.show', [
             'invoice' => $invoice,
             'qr' => $qr,
-            'sepayEnabled' => $this->sepayService->isEnabled(),
+            'sepayMode' => $this->sepayService->mode(),
             'verifyCooldown' => $this->sepayService->verifyCooldownRemaining($invoice->id)
         ]);
     }

@@ -51,7 +51,7 @@
     const LOW_FACTOR = 0.5;
     const period = form.querySelector('[name="period"]').value;
     const storeUrl = form.action;
-    const sepayEnabled = form.dataset.sepayEnabled === '1';
+    const sepayMode = form.dataset.sepayMode; // webhook | api | off
 
     const sheetCard = document.getElementById('sheet-card');
     const rooms = Array.from(form.querySelectorAll('[data-room]'));
@@ -178,9 +178,9 @@
             const partialNote = inv.paid_amount > 0
                 ? `<p class="text-[11px] text-slate-500 tabular-nums">Còn / ${window.formatVnd(inv.total)}</p>`
                 : `<p class="text-[11px] text-slate-400">Hạn ${esc(inv.due_date)}</p>`;
-            const actionButtons = sepayEnabled
-                ? `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-primary btn-sm px-3" title="Xem mã QR và kiểm tra chuyển khoản">
-                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR &amp; Xác nhận
+            const actionButtons = sepayMode !== 'off'
+                ? `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-primary btn-sm px-3" title="Xem mã QR và thu tiền">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> ${sepayMode === 'api' ? 'QR &amp; Xác nhận' : 'QR &amp; Thu tiền'}
                    </button>`
                 : `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm px-2.5" title="Xem mã QR và chi tiết">
                         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
@@ -628,7 +628,9 @@
                         <p class="text-sm font-bold text-emerald-900">Đã thu đủ ${window.formatVnd(data.total)}</p>
                    </div>`;
 
-            const primaryAction = data.sepay_enabled
+            const primaryAction = data.sepay_mode === 'webhook'
+                ? '<p class="rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs leading-relaxed text-teal-900 break-words">Khách chuyển khoản đúng nội dung thì phiếu thu tự cập nhật khi tiền về.</p>'
+                : data.sepay_mode === 'api'
                 ? `<button type="button" id="modal-verify-sepay" class="btn btn-primary w-full">
                         <i data-lucide="check-circle-2" class="w-4 h-4"></i>
                         <span id="modal-verify-text">Xác nhận đã chuyển khoản</span>
@@ -638,7 +640,7 @@
                         <i data-lucide="check" class="w-4 h-4"></i> Xác nhận đã thu đủ (${window.formatVnd(data.remaining)})
                    </button>`;
 
-            const manualSummary = data.sepay_enabled ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần / ghi chú';
+            const manualSummary = data.sepay_mode !== 'off' ? 'Ghi nhận tiền mặt hoặc thu thủ công' : 'Thu một phần / ghi chú';
 
             const payActionBlock = data.remaining > 0 ? `
                 <div class="space-y-2.5 pt-3 border-t border-slate-100">

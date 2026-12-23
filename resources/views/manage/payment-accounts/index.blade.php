@@ -82,20 +82,21 @@
 
                     <x-ui.card title="Đối soát tự động SePay">
                         <x-slot:actions>
-                            @if($sepayEnabled || $sepayWebhookEnabled)
-                                <span class="badge bg-emerald-50 text-emerald-700 ring-emerald-600/20">Đang bật</span>
-                            @else
-                                <span class="badge bg-slate-100 text-slate-600 ring-slate-500/15">Chưa bật</span>
-                            @endif
+                            <span class="badge {{ $sepayMode === 'off' ? 'bg-slate-100 text-slate-600 ring-slate-500/15' : 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' }}">{{ ['webhook' => 'Webhook', 'api' => 'API', 'off' => 'Chưa bật'][$sepayMode] }}</span>
                         </x-slot:actions>
+                        <p class="text-xs text-slate-500 mb-3 break-words">{{ [
+                            'webhook' => 'Đã cấu hình Webhook: tiền về là phiếu thu tự cập nhật, khách không cần bấm xác nhận.',
+                            'api' => 'Chưa cấu hình Webhook: hệ thống kiểm tra giao dịch mỗi 2 phút, khách bấm "Tôi đã chuyển khoản" để kiểm tra ngay.',
+                            'off' => 'Chưa cấu hình SePay: bạn ghi nhận thanh toán bằng tay.'
+                        ][$sepayMode] }}</p>
                         <dl class="divide-y divide-slate-100 text-sm">
                             <div class="flex justify-between gap-3 py-2 first:pt-0">
                                 <dt class="text-slate-500">Đồng bộ API</dt>
-                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? ($sepayWebhookEnabled ? 'Chỉ khi bấm tay' : 'Mỗi 2 phút') : 'Chưa cài token' }}</dd>
+                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? ($sepayMode === 'webhook' ? 'Chỉ khi bấm tay' : 'Mỗi 2 phút') : 'Chưa cài token' }}</dd>
                             </div>
                             <div class="flex justify-between gap-3 py-2">
                                 <dt class="text-slate-500">Webhook tức thì</dt>
-                                <dd class="font-semibold {{ $sepayWebhookEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayWebhookEnabled ? 'Đang dùng' : 'Chưa cài khóa' }}</dd>
+                                <dd class="font-semibold {{ $sepayMode === 'webhook' ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayMode === 'webhook' ? 'Đang dùng' : 'Chưa cài khóa' }}</dd>
                             </div>
                             <div class="py-2 last:pb-0 space-y-1.5">
                                 <dt class="text-xs text-slate-500">URL nhận Webhook (chứng thực kiểu API Key, bật tự động gửi lại khi server trả lỗi)</dt>

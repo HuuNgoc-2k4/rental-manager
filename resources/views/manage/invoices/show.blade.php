@@ -96,7 +96,7 @@
                     @include('partials.payment-qr', [
                         'qr' => $qr,
                         'verifyUrl' => route('manage.invoices.verify-payment', $invoice),
-                        'sepayEnabled' => $sepayEnabled,
+                        'sepayMode' => $sepayMode,
                         'verifyCooldown' => $verifyCooldown,
                         'verifyLabel' => 'Xác nhận đã chuyển khoản'
                     ])
@@ -106,7 +106,7 @@
                     </x-ui.alert>
                 @endif
 
-                @include('manage.invoices.partials.payments', ['invoice' => $invoice, 'sepayEnabled' => $sepayEnabled])
+                @include('manage.invoices.partials.payments', ['invoice' => $invoice, 'sepayEnabled' => $sepayMode !== \App\Services\Manage\SepayService::MODE_OFF])
             @endunless
 
             <x-ui.card title="Thông tin phiếu">

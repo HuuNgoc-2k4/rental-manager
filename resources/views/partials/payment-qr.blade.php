@@ -1,10 +1,11 @@
 {{--
     Mã QR thanh toán của phiếu thu (dùng chung admin và cổng hộ thuê).
-    Khi truyền $verifyUrl và $sepayEnabled = true, hiện thêm nút xác nhận chuyển khoản kéo API SePay (giới hạn 5 giây/lần).
+    Chưa có Webhook (MODE_API): hiện nút xác nhận chuyển khoản kéo API SePay (giới hạn 5 giây/lần).
+    Đã có Webhook (MODE_WEBHOOK): không có nút, chỉ báo phiếu thu tự cập nhật khi tiền về.
 
     @param array{image: string, bank_name: string, account_type: string, account_number: string, account_name: string, amount: int, content: string} $qr
     @param string|null $verifyUrl
-    @param bool $sepayEnabled
+    @param string $sepayMode
     @param int $verifyCooldown
     @param string $verifyLabel
 --}}
@@ -17,11 +18,12 @@
         ['label' => 'Nội dung', 'value' => $qr['content'], 'copy' => $qr['content']]
     ];
     $verifyUrl = $verifyUrl ?? null;
-    $sepayEnabled = (bool) ($sepayEnabled ?? false);
+    $sepayMode = $sepayMode ?? \App\Services\Manage\SepayService::MODE_OFF;
+    $showVerify = $verifyUrl && $sepayMode === \App\Services\Manage\SepayService::MODE_API;
     $verifyCooldown = (int) ($verifyCooldown ?? 0);
     $verifyLabel = $verifyLabel ?? 'Xác nhận đã chuyển khoản';
 @endphp
-<div class="card p-4 sm:p-5 space-y-3" @if($verifyUrl && $sepayEnabled) data-sepay-box @endif>
+<div class="card p-4 sm:p-5 space-y-3" @if($showVerify) data-sepay-box @endif>
     <p class="text-sm font-semibold text-slate-900">Quét mã thanh toán</p>
     <img src="{{ $qr['image'] }}" alt="Mã QR thanh toán {{ $vnd($qr['amount']) }}" class="mx-auto w-full max-w-[200px] rounded-lg border border-slate-200">
     <dl class="divide-y divide-slate-100 text-xs">
@@ -39,7 +41,7 @@
         @endforeach
     </dl>
 
-    @if($verifyUrl && $sepayEnabled)
+    @if($showVerify)
         <div class="pt-3 border-t border-slate-100 space-y-2.5">
             <button type="button"
                     data-sepay-verify
@@ -53,9 +55,12 @@
             </button>
             <div data-sepay-status class="hidden rounded-lg border px-3 py-2 text-xs leading-relaxed break-words"></div>
         </div>
+    @elseif($sepayMode === \App\Services\Manage\SepayService::MODE_WEBHOOK)
+        <p class="rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs leading-relaxed text-teal-900 break-words">Chuyển khoản đúng nội dung, phiếu thu tự cập nhật khi tiền về. Tải lại trang để xem kết quả.</p>
     @endif
 </div>
 
+@if($showVerify)
 @once
     @push('scripts')
         <script>
@@ -177,3 +182,4 @@
         </script>
     @endpush
 @endonce
+@endif

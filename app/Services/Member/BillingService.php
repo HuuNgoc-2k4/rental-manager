@@ -74,12 +74,25 @@ class BillingService extends BaseService
      */
     public function getOwnInvoice(User $user, Invoice $invoice): Invoice
     {
-        $owned = in_array($invoice->contract_id, $this->contractIds($user), true) && in_array($invoice->status, ['issued', 'paid'], true);
-        if (!$owned) {
-            throw (new ModelNotFoundException)->setModel(Invoice::class, [$invoice->id]);
-        }
+        $this->assertOwned($user, $invoice);
 
         return $this->invoiceService->getDetail($invoice);
+    }
+
+    /**
+     * Số tiền đã thu của phiếu hộ mình, không nạp chi tiết vì trang phiếu thu gọi lại vài giây một lần.
+     *
+     * @param User $user
+     * @param Invoice $invoice
+     * @return int
+     *
+     * @throws ModelNotFoundException
+     */
+    public function getPaidAmount(User $user, Invoice $invoice): int
+    {
+        $this->assertOwned($user, $invoice);
+
+        return (int) $invoice->paid_amount;
     }
 
     /**
@@ -101,6 +114,21 @@ class BillingService extends BaseService
     public function exportPdf(User $user, Invoice $invoice): array
     {
         return $this->invoiceService->exportPdf($this->getOwnInvoice($user, $invoice));
+    }
+
+    /**
+     * @param User $user
+     * @param Invoice $invoice
+     * @return void
+     *
+     * @throws ModelNotFoundException
+     */
+    private function assertOwned(User $user, Invoice $invoice): void
+    {
+        $owned = in_array($invoice->contract_id, $this->contractIds($user), true) && in_array($invoice->status, ['issued', 'paid'], true);
+        if (!$owned) {
+            throw (new ModelNotFoundException)->setModel(Invoice::class, [$invoice->id]);
+        }
     }
 
     /**

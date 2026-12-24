@@ -157,6 +157,7 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::get('/contract', [MemberContractController::class, 'show'])->name('contract.show');
         Route::get('/invoices', [MemberInvoiceController::class, 'index'])->name('invoices.index');
         Route::get('/invoices/{invoice}', [MemberInvoiceController::class, 'show'])->name('invoices.show');
+        Route::get('/invoices/{invoice}/status', [MemberInvoiceController::class, 'status'])->name('invoices.status');
         Route::post('/invoices/{invoice}/verify-payment', [MemberInvoiceController::class, 'verifyPayment'])->name('invoices.verify-payment');
         Route::get('/invoices/{invoice}/pdf', [MemberInvoiceController::class, 'pdf'])->name('invoices.pdf');
 

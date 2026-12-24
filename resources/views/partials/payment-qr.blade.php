@@ -8,6 +8,8 @@
     @param string $sepayMode
     @param int $verifyCooldown
     @param string $verifyLabel
+    @param string|null $statusUrl Có thì trang tự hỏi số tiền đã thu và tải lại khi thay đổi
+    @param int $paidAmount Số tiền đã thu đang hiển thị trên trang
 --}}
 @php
     $vnd = fn ($amount) => number_format((int) $amount, 0, ',', '.').' đ';
@@ -18,6 +20,7 @@
         ['label' => 'Nội dung', 'value' => $qr['content'], 'copy' => $qr['content']]
     ];
     $verifyUrl = $verifyUrl ?? null;
+    $statusUrl = $statusUrl ?? null;
     $sepayMode = $sepayMode ?? \App\Services\Manage\SepayService::MODE_OFF;
     $showVerify = $verifyUrl && $sepayMode === \App\Services\Manage\SepayService::MODE_API;
     $verifyCooldown = (int) ($verifyCooldown ?? 0);
@@ -56,9 +59,43 @@
             <div data-sepay-status class="hidden rounded-lg border px-3 py-2 text-xs leading-relaxed break-words"></div>
         </div>
     @elseif($sepayMode === \App\Services\Manage\SepayService::MODE_WEBHOOK)
-        <p class="rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs leading-relaxed text-teal-900 break-words">Chuyển khoản đúng nội dung, phiếu thu tự cập nhật khi tiền về. Tải lại trang để xem kết quả.</p>
+        <p class="rounded-lg border border-teal-200/80 bg-teal-50/70 px-3 py-2 text-xs leading-relaxed text-teal-900 break-words">Chuyển khoản đúng nội dung, phiếu thu tự cập nhật khi tiền về. {{ $statusUrl ? 'Bạn không cần tải lại trang.' : 'Tải lại trang để xem kết quả.' }}</p>
     @endif
 </div>
+
+@if($statusUrl)
+    @push('scripts')
+        <script>
+            (() => {
+                const POLL_INTERVAL_MS = 2000;
+                const POLL_TIMEOUT_MS = 10000;
+                const shownPaidAmount = {{ (int) ($paidAmount ?? 0) }};
+                let checking = false;
+
+                const checkPaidAmount = async () => {
+                    // Đang ở app ngân hàng hoặc tab khác thì nghỉ, quay lại trang sẽ kiểm tra ngay (visibilitychange).
+                    if (checking || document.hidden) return;
+                    checking = true;
+                    try {
+                        const data = await window.apiRequest(@js($statusUrl), { timeoutMs: POLL_TIMEOUT_MS });
+                        if (data.paid_amount !== shownPaidAmount) {
+                            clearInterval(timer);
+                            window.location.reload();
+                        }
+                    } catch (e) {
+                        // Mất mạng hoặc máy chủ lỗi thì lần sau thử lại, hết phiên hoặc phiếu đã hủy thì dừng.
+                        if (e.status > 0 && e.status < 500) clearInterval(timer);
+                    } finally {
+                        checking = false;
+                    }
+                };
+
+                const timer = setInterval(checkPaidAmount, POLL_INTERVAL_MS);
+                document.addEventListener('visibilitychange', checkPaidAmount);
+            })();
+        </script>
+    @endpush
+@endif
 
 @if($showVerify)
 @once

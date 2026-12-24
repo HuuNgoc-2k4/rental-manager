@@ -43,7 +43,7 @@ Sang cửa sổ ẩn danh, tải lại trang **Hợp đồng** → **Đồng ý 
 ### 4. Khách xem và trả tiền (1 phút)
 - Cửa sổ ẩn danh: **Phiếu thu** → mở phiếu vừa lập, có chi tiết điện nước và mã QR chuyển khoản.
 - Admin: **Sổ phiếu thu** → mở phiếu A303 → ghi nhận tiền mặt, **Lưu khoản thu**. Phiếu chuyển sang đã thu.
-- Chuyển khoản thật, chỉ **50.000 đ**: cửa sổ `chuho1` → mở phiếu tháng này của **A101** (đã trả gần đủ, còn thiếu 50.000) → quét mã QR bằng app ngân hàng rồi chuyển. Đợi vài giây, tải lại trang: SePay tự gạch, phiếu chuyển sang đã thu đủ.
+- Chuyển khoản thật, chỉ **50.000 đ**: cửa sổ `chuho1` → mở phiếu tháng này của **A101** (đã trả gần đủ, còn thiếu 50.000) → quét mã QR bằng app ngân hàng rồi chuyển. Giữ nguyên trang, đợi vài giây: SePay tự gạch, phiếu tự chuyển sang đã thu đủ.
 - Không tiện chuyển thì mở phiếu A201 ở cửa sổ admin, khoản này đã được SePay tự gạch sẵn.
 
 ### 5. Công nợ và trả phòng (1 phút)

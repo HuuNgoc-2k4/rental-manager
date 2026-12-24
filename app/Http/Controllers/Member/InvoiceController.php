@@ -56,6 +56,17 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Số tiền đã thu hiện tại, trang phiếu thu hỏi định kỳ để tự tải lại khi tiền về.
+     *
+     * @param Invoice $invoice
+     * @return JsonResponse
+     */
+    public function status(Invoice $invoice)
+    {
+        return response()->json(['paid_amount' => $this->billingService->getPaidAmount(Auth::user(), $invoice)]);
+    }
+
+    /**
      * Khách bấm xác nhận sau khi chuyển khoản: kéo API SePay kiểm tra giao dịch khớp phiếu thu này (giới hạn 5 giây/lần).
      *
      * @param Request $request

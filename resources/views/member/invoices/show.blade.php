@@ -35,7 +35,9 @@
                     'verifyUrl' => route('member.invoices.verify-payment', $invoice),
                     'sepayMode' => $sepayMode,
                     'verifyCooldown' => $verifyCooldown,
-                    'verifyLabel' => 'Tôi đã chuyển khoản'
+                    'verifyLabel' => 'Tôi đã chuyển khoản',
+                    'statusUrl' => route('member.invoices.status', $invoice),
+                    'paidAmount' => $invoice->paid_amount
                 ])
             @endif
 

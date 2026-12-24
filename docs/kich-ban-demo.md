@@ -1,114 +1,73 @@
-# Kịch bản demo hệ thống quản lý nhà cho thuê
+# Kịch bản demo 5 phút
 
-Dữ liệu mẫu do `ReportDemoSeeder` dựng (2 toà, 15 phòng, 15 hợp đồng, 11 kỳ phiếu thu gần nhất, "hôm nay" = ngày chạy seed). Mọi mốc thời gian tính theo tháng hiện tại nên chạy lúc nào cũng ra đúng 11 kỳ gần nhất; các số tiền bên dưới là số tại thời điểm seed ngày 20/12/2026, số thật xem trên màn hình.
+Một mạch xuyên suốt ở phòng **A303**: ký hợp đồng → chốt số bằng ảnh → phiếu thu tự lập → khách trả tiền. Sau đó xem công nợ và trả phòng. Dữ liệu đã có sẵn, chỉ bấm.
 
-## 0. Chuẩn bị (5 phút trước khi demo)
+## Chuẩn bị
 
 ```bash
-php artisan migrate:fresh --seed --seeder=ReportDemoSeeder
+php artisan demo:reset
 ```
 
-- Lệnh xóa sạch DB, kể cả tài khoản ngân hàng nhận tiền (seed chỉ tạo số giả `10001234567`). Vào **Cài đặt → Tài khoản nhận tiền** nhập lại số thật để mã QR đúng.
-- `MAIL_MAILER=log`: nhắc nợ không gửi mail thật, nội dung ghi vào `storage/logs/laravel.log`.
-- Mở sẵn hai cửa sổ: một cửa sổ admin, một cửa sổ ẩn danh cho chủ hộ / thành viên.
-- Seed chỉ chạy một lần trên DB trống. Sau mỗi buổi demo chạy lại lệnh trên để về trạng thái ban đầu.
+- Lệnh **xóa toàn bộ dữ liệu** của database trong `.env` rồi dựng lại dữ liệu demo, có hỏi lại trước khi chạy (`--force` để bỏ qua). Tài khoản nhận tiền đã cài được giữ nguyên. Chạy lại trước mỗi buổi demo.
+- Mở sẵn và đăng nhập trước 2 cửa sổ, mật khẩu chung là `password`:
 
-### Tài khoản (mật khẩu chung: `password`)
-
-| Vai trò | Email | Dùng để demo |
+| Cửa sổ | Tài khoản | Trang mở sẵn |
 | --- | --- | --- |
-| Quản trị | `admin@gmail.com` | Toàn bộ phần quản lý |
-| Chủ hộ A101 | `an.nguyen@example.com` | Hộ trả đúng hạn, không nợ |
-| Thành viên A101 | `bich.tran@example.com` | Thành viên chỉ được xem |
-| Chủ hộ A102 | `cuong.le@example.com` | Hộ nợ quá hạn 2 kỳ |
-| Chủ hộ A103 | `ha.dang@example.com` | Khai báo CCCD bị trả lại, phải sửa gửi lại |
-| Chủ hộ A303 | `tuan.kieu@example.com` | Hộ 4 người, có vợ chưa có tài khoản để chủ hộ tự cấp |
-| Chủ hộ B202 | `thanh.cao@example.com` | Hộ nợ quá hạn |
-| Chủ hộ B201 | `hai.do@example.com` | Hộ đổi phòng, đang trả góp phiếu tháng trước |
-| Đã khóa | `anh.vu@example.com` | Khách đã trả phòng còn nợ, đăng nhập bị chặn |
+| Thường | `admin@gmail.com` | Tổng quan |
+| Ẩn danh | `chuho2@gmail.com` (Kiều Anh Tuấn, chủ hộ A303) | Hợp đồng |
 
-Còn lại cùng quy ước `tên.họ@example.com`: `hoa.vu` (A201), `minh.dinh` (A301), `bao.trinh` (B101), `mai.ngo` (B102). Chưa có tài khoản (để demo cấp tài khoản): Mai Xuân Trường và Lương Thị Hoa (B203), Nguyễn Thị Dung (A102), Hồ Thị Phương (A301), Lê Mai Hương (A303), Vương Thảo Nhi (B102).
+- Để sẵn ảnh công tơ `meter-reader/data/eval-real/vn3.jpg` trên máy trình chiếu. Quét thử một lần trước buổi demo rồi đóng lại, không lưu.
 
-## 1. Thứ tự demo gợi ý (khoảng 25 phút)
+## Trình bày
 
-### Bước 1. Tổng quan và báo cáo (admin, 3 phút)
-- Đăng nhập `admin@gmail.com`. Trang **Tổng quan**: tỷ lệ lấp đầy (11/15 phòng), doanh thu phát hành và thực thu 12 tháng, công nợ còn phải thu (khoảng 13,9 triệu), thực thu tháng này (khoảng 27 triệu).
-- Đổi năm / khoảng lọc, bấm xuất CSV doanh thu.
-- Nói rõ cách tính: phát hành theo phiếu đã chốt, thực thu theo biên lai không hủy và không tính khoản trừ cọc.
+### 1. Tổng quan và báo cáo (45 giây)
+- **Tổng quan**: việc cần xử lý, tiến độ thu tiền trong kỳ.
+- **Báo cáo**: 12/15 phòng đang thuê, doanh thu từng tháng. Chọn một **tháng** để xem riêng tháng đó.
 
-### Bước 2. Phòng trọ (2 phút)
-- **Phòng trọ**: hai toà, mã phòng có tiền tố toà (A101, B203...). Ba phòng trống (A202, A302, B103), một phòng đang bảo trì (A203, chống thấm).
-- Mở **A101**: nội thất, xu hướng phiếu thu, lịch sử chỉ số. Đồng hồ điện được thay ngày 12/08 nên kỳ đó có hai đoạn chỉ số.
-- Mở **B201**: hợp đồng chuyển từ B103 (đổi phòng, cùng nhóm người ở).
+### 2. Hợp đồng (1 phút)
+Mở **Hợp đồng**, danh sách có đủ 3 trạng thái:
 
-### Bước 3. Duyệt thành viên và khai báo (admin, 3 phút)
-Vào **Thành viên** (huy hiệu đỏ là số mục chờ):
-- Duyệt **Lê Hoàng Nam** xin vào ở phòng A102.
-- Xem khai báo **Mai Xuân Trường**, **Lương Thị Hoa** (B203) trạng thái "đã gửi" → xác nhận hồ sơ.
-- **Đặng Thu Hà** (A103) đang ở trạng thái bị trả lại, lý do "ảnh CCCD bị mờ" (dùng ở bước 9).
-
-### Bước 4. Hợp đồng chờ duyệt, cấp tài khoản chủ hộ (4 phút)
-Phòng **B203** có hợp đồng mới từ 15/12 nhưng văn bản đang chờ chủ hộ duyệt, nên chưa lập được phiếu thu.
-- Admin cấp tài khoản cho **Mai Xuân Trường** (ở danh sách Thành viên), ghi lại mật khẩu tạm.
-- Cửa sổ ẩn danh: đăng nhập anh Trường, hệ thống bắt đổi mật khẩu → vào **Hợp đồng thuê** → duyệt hợp đồng.
-- Quay lại admin: văn bản hợp đồng đã ở trạng thái duyệt, xuất PDF / Word.
-
-### Bước 5. Chốt chỉ số và lập phiếu thu tháng này (admin, 5 phút)
-- Vào **Thu tiền → Phiếu thu**, chọn kỳ tháng hiện tại, bấm lập phiếu hàng loạt. Danh sách bỏ qua nêu lý do: **A301** và **B101** chưa chốt chỉ số.
-- Sang tab **Chốt chỉ số**: nhập chỉ số cho A301, B101 (nhập số nhỏ hơn kỳ trước để thấy cảnh báo âm). Nếu đã cấu hình dịch vụ nhận dạng ảnh đồng hồ thì chụp / tải ảnh để hệ thống gợi ý số.
-- Lập phiếu lại: giờ có đủ phiếu nháp. Mở một phiếu: dòng tiền phòng, điện, nước, dịch vụ; sửa / thêm dòng phát sinh, chốt phiếu.
-- Phiếu nháp kỳ trước của **A201** (`HD202611-0104`) còn chưa chốt: chốt ở đây.
-
-### Bước 6. Thu tiền (admin, 3 phút)
-- **B201**, phiếu `HD202611-0109`: đã thu 2.146.000, còn 2.145.000 → ghi đợt thu thứ hai, in biên lai PDF.
-- Mở phiếu bất kỳ để xem mã QR chuyển khoản theo tài khoản đã cài.
-- Biên lai `PT000036` là khoản thu nhập nhầm đã hủy và thu lại: dùng để nói về hủy biên lai (phiếu vẫn nhận lại đúng số tiền).
-- Phiếu `HD202606-0050` (A201) đã hủy do nhập sai chỉ số điện, kỳ đó đã lập lại phiếu đúng.
-
-### Bước 7. Công nợ và nhắc nợ (admin, 3 phút)
-- Tab **Công nợ**: **A102** nợ 2 kỳ (10 và 11), **B202** nợ kỳ 11, **B201** nợ một phần, **A202** (đã trả phòng) còn nợ sau khi trừ cọc.
-- **Cài đặt → Nhắc nợ**: nhật ký 34 lần nhắc (sắp đến hạn, quá hạn theo tuần, hợp đồng sắp hết hạn), có một dòng gửi lỗi. Bấm chạy nhắc ngay, mở `storage/logs/laravel.log` để cho xem nội dung thư.
-
-### Bước 8. Gia hạn, trả phòng và tất toán cọc (admin, 3 phút)
-- **A102** hết hạn 10/01/2027 và **B102** hết hạn 31/12/2026: hai hợp đồng sắp hết hạn (đã có thư nhắc). Gia hạn A102.
-- Phòng **B102** → Thao tác → **Trả phòng và tất toán**: chọn ngày trả, chốt điện nước, lập phiếu kỳ cuối, rồi tất toán (hợp đồng kết thúc cùng lúc): trừ nợ cũ nhất trước, rồi hư hỏng, còn lại hoàn khách.
-- Các biên bản tất toán có sẵn để so sánh: A103 (hỏng khóa trừ 300.000, hoàn 3.500.000), A203 và B103 (hoàn đủ), A202 (cọc trừ hết vẫn thiếu 823.500).
-
-### Bước 9. Cổng chủ hộ và thành viên (cửa sổ ẩn danh, 4 phút)
-- `an.nguyen@example.com`: **Phòng của tôi**, phiếu thu có QR + tải PDF, hợp đồng, hồ sơ. Không có nợ.
-- `bich.tran@example.com` (thành viên): chỉ xem, không có quyền thêm người.
-- `cuong.le@example.com`: phiếu quá hạn hiển thị rõ; người ở cùng đang chờ duyệt (hoặc đã duyệt nếu bạn làm bước 3).
-- `ha.dang@example.com`: thấy lý do hồ sơ bị trả lại → chụp lại CCCD, gửi lại → admin xác nhận.
-- `tuan.kieu@example.com`: hộ 4 người (2 trẻ em chưa có CCCD); chủ hộ tự cấp tài khoản cho vợ **Lê Mai Hương** và đặt lại mật khẩu.
-- `anh.vu@example.com`: đăng nhập bị chặn do tài khoản khóa; admin mở khóa ở **Cài đặt → Người dùng**.
-
-## 2. Bản đồ tình huống trong dữ liệu
-
-| Tình huống | Ở đâu | Ghi chú |
+| Trạng thái | Phòng | Thao tác |
 | --- | --- | --- |
-| Hộ trả đúng hạn, chuyển khoản | A101, A301 | Không nợ |
-| Hộ trả muộn, nợ quá hạn nhiều kỳ | A102 (2 kỳ), B202 | Có nhắc nợ theo tuần |
-| Trả hai đợt | A303, B102, B201 | B201 còn một đợt chưa trả |
-| Tiền mặt / hỗn hợp | A201, A103 cũ, B101, A203 | Thu theo cả hai hình thức |
-| Phiếu nháp chưa chốt | A201 kỳ trước | `HD202611-0104` |
-| Phiếu đã hủy | A201 tháng 6 | Nhập sai chỉ số điện |
-| Biên lai đã hủy | `PT000036` (B101) | Nhập nhầm số tiền |
-| Thay đồng hồ giữa kỳ | A101 điện, tháng 8 | Hai đoạn chỉ số trong một phiếu |
-| Thiếu chỉ số tháng này | A301, B101 | Demo nhập chỉ số, lập phiếu |
-| Tiền phòng ở lẻ ngày | Hợp đồng bắt đầu / kết thúc giữa tháng | Chia theo số ngày |
-| Hợp đồng sắp hết hạn | A102, B102 | Thư nhắc 30 và 7 ngày |
-| Trả phòng + tất toán cọc | A103, A202, A203, B103 | Hoàn đủ / trừ hư hỏng / thiếu |
-| Đổi phòng, giữ nhóm người ở | B103 → B201 | Hợp đồng liên kết `previous` |
-| Hợp đồng chờ chủ hộ duyệt | B203 | Chưa lập được phiếu thu |
-| Thành viên chờ duyệt vào ở | Lê Hoàng Nam (A102) | |
-| Khai báo đã gửi / bị trả lại | B203 / Đặng Thu Hà | |
-| Trẻ em chưa có CCCD | A201, A303, B103 | Chỉ tính vào số người ở |
-| Phòng bảo trì, phòng trống | A203; A202, A302, B103 | |
-| Tài khoản bị khóa | `anh.vu@example.com` | Khách đã trả phòng |
-| Người ở chưa có tài khoản | Dung, Phương, Hương, Nhi, B203 | Demo cấp tài khoản |
+| Chưa lập | A302, Tạ Đình Phong | Chỉ vào trạng thái, nói hệ thống tự điền hợp đồng từ hồ sơ |
+| Bản nháp đã nhập đủ | **A303, Kiều Anh Tuấn** | Mở văn bản → **Gửi duyệt** |
+| Đã duyệt | A101, Nguyễn Văn An | Nói văn bản đã khóa, tải được PDF và Word |
 
-## 3. Lưu ý
+Sang cửa sổ ẩn danh, tải lại trang **Hợp đồng** → **Đồng ý hợp đồng**.
 
-- Kịch bản bám theo nhãn menu trong code (Tổng quan, Phòng trọ, Thành viên, Thu tiền → Chốt chỉ số / Phiếu thu / Công nợ, Cài đặt); tên nút cụ thể có thể lệch đôi chút, hãy chạy thử một lượt trước khi demo.
-- Bước 5 dùng dịch vụ nhận dạng ảnh đồng hồ chỉ khi đã khai báo khóa dịch vụ trong `.env`; nếu chưa, nhập tay.
-- Các bước ghi dữ liệu (duyệt, thu tiền, trả phòng) làm đổi số liệu báo cáo; chạy lại seed để quay về ban đầu.
+### 3. Chốt số bằng ảnh, phiếu thu tự lập (1 phút)
+- Admin: **Thu tiền tháng → Chốt số & AI** → **Quét camera** → phòng A303, Điện → **Chọn ảnh** → `vn3.jpg`. Hệ thống đọc ra **9795**. Không đọc được thì nhập tay số này.
+- Lưu. Phiếu thu của A303 tự lập ngay, không phải tính tay.
+
+### 4. Khách xem và trả tiền (1 phút)
+- Cửa sổ ẩn danh: **Phiếu thu** → mở phiếu vừa lập, có chi tiết điện nước và mã QR chuyển khoản.
+- Admin: **Sổ phiếu thu** → mở phiếu A303 → ghi nhận tiền mặt, **Lưu khoản thu**. Phiếu chuyển sang đã thu.
+- Mở phiếu A101: khoản này do SePay tự gạch khi khách chuyển khoản.
+
+### 5. Công nợ và trả phòng (1 phút)
+- **Công nợ & Tất toán**: chỉ **A102** quá hạn, đúng một phiếu gần nhất. Hệ thống tự gửi nhắc.
+- Phòng **B102** sắp hết hạn: Thao tác → **Trả phòng và tất toán** → **Tính lại đến ngày ...** → nhập hư hỏng `200000` → **Tất toán và trả phòng**. Cọc tự trừ phiếu cuối và hư hỏng, còn lại hoàn cho khách.
+- Demo từ ngày 1 đến 10: chọn ngày trả là ngày cuối tháng trước. Từ ngày 6 đến 10 thì phiếu của A201 và B102 cũng vừa quá hạn.
+
+### 6. Kết (15 giây)
+Quay lại **Tổng quan**: tiền thu và số phòng trống đã thay đổi theo những gì vừa làm.
+
+## Nếu được hỏi thêm
+
+| Hỏi về | Mở |
+| --- | --- |
+| Lập hợp đồng từ đầu | A302 → **Lập hợp đồng** |
+| Cho thuê phòng trống | A202 → **Cho thuê phòng** → chọn **Phùng Thu Trang** |
+| Gia hạn | B102 → Thao tác → **Gia hạn hợp đồng** (trước khi làm mục 5) |
+| Biên bản tất toán cũ | A202, khách cũ Vũ Đức Anh: trừ 300.000, hoàn phần còn lại |
+| Nhắc nợ, tài khoản nhận tiền, phân quyền | **Cài đặt** |
+| Quyền của người ở cùng | Đăng nhập `thanhvien1@gmail.com` (A101), chỉ được xem |
+| Lịch sử điện nước, phiếu thu của khách | Đăng nhập `chuho1@gmail.com` (A101) |
+
+## Lưu ý
+
+- Làm đúng thứ tự 2 → 3 → 4: hợp đồng A303 chưa được duyệt thì phiếu thu không tự lập.
+- Email `chuho...@gmail.com`, `thanhvien...@gmail.com` có thể là hộp thư thật của người khác, nên **bắt buộc để `MAIL_MAILER=log`**, kể cả trên VPS vì lịch nhắc nợ tự gửi lúc 08:00.
+- Trên VPS cần chép riêng ảnh `vn3.jpg` và hai file trong `meter-reader/models/`, chúng không nằm trong git.
+- SePay chế độ API: nếu lần demo trước đã chuyển khoản thật, sau khi reset giao dịch cũ có thể tự gạch vào phiếu mới trùng mã. Chế độ webhook không bị.
+- Dữ liệu nằm ở `database/seeders/ReportDemoSeeder.php`, hàm `scenario()`.

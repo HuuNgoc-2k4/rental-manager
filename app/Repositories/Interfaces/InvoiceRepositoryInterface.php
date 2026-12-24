@@ -186,21 +186,23 @@ interface InvoiceRepositoryInterface extends BaseRepositoryInterface
     public function countOpenInPeriod(string $period): int;
 
     /**
-     * Tổng tiền các dòng chi tiết phiếu thu (phòng, điện, nước, dịch vụ, phát sinh) trong năm.
+     * Tổng tiền các dòng chi tiết phiếu thu (phòng, điện, nước, dịch vụ, phát sinh) trong năm hoặc trong một kỳ.
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @param int|null $propertyId
      * @return array<string, int>
      */
-    public function sumItemsByTypeInYear(int $year, ?int $propertyId = null): array;
+    public function sumItemsByType(int $year, ?int $month = null, ?int $propertyId = null): array;
 
     /**
-     * Tổng phải thu theo từng khu trọ trong năm (chỉ tính phiếu đã phát hành / đã thu).
+     * Tổng phải thu và phần đã thu của chính các phiếu đó theo từng khu trọ, trong năm hoặc trong một kỳ (chỉ tính phiếu đã phát hành / đã thu).
      *
      * @param int $year
-     * @return array<int, int>
+     * @param int|null $month 1-12, null = cả năm
+     * @return array<int, array{billed: int, paid: int}>
      */
-    public function sumBilledByPropertyInYear(int $year): array;
+    public function sumBilledByProperty(int $year, ?int $month = null): array;
 
     /**
      * Thống kê phễu thu tiền trong một kỳ (số phòng phát hành, thu đủ, tổng tiền).

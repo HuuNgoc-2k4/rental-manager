@@ -16,6 +16,7 @@ use App\Repositories\Interfaces\ContractTenantRepositoryInterface;
 use App\Repositories\Interfaces\RoomRepositoryInterface;
 use App\Services\BaseService;
 use App\Services\Pdf\PdfService;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -219,7 +220,7 @@ class ContractDocumentService extends BaseService
             $current = $this->profileValues($this->snapshotHousehold($contract));
             $last = $document->profile_snapshot;
             // Không ghi khi hồ sơ không đổi: updated_at là phiên bản chủ hộ đang xem, đụng vào sẽ làm họ không duyệt được.
-            if ($last !== null && json_encode($current) === json_encode($last)) {
+            if ($last !== null && $this->sameValue($current, $last)) {
                 DB::rollBack();
 
                 return [];
@@ -230,7 +231,7 @@ class ContractDocumentService extends BaseService
             // Văn bản lập trước khi có cơ chế này chưa có mốc, lấy hồ sơ hiện tại làm mốc và không đổi nội dung.
             if ($last !== null) {
                 foreach ($current as $key => $value) {
-                    if (json_encode($value) === json_encode($last[$key] ?? null)) {
+                    if ($this->sameValue($value, $last[$key] ?? null)) {
                         continue;
                     }
                     $labels[self::PROFILE_LABELS[explode('.', $key)[0]]] = true;
@@ -440,6 +441,18 @@ class ContractDocumentService extends BaseService
             'equipment_items' => $room->furniture ?? [],
             'rent' => (int) $room->base_rent
         ];
+    }
+
+    /**
+     * So sánh không phụ thuộc thứ tự khóa: cột JSON của MySQL tự sắp lại khóa khi lưu, so nguyên văn thì lúc nào cũng thấy khác.
+     *
+     * @param mixed $current
+     * @param mixed $saved
+     * @return bool
+     */
+    private function sameValue(mixed $current, mixed $saved): bool
+    {
+        return json_encode(Arr::sortRecursive([$current])) === json_encode(Arr::sortRecursive([$saved]));
     }
 
     /**

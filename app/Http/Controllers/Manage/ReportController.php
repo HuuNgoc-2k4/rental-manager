@@ -33,11 +33,11 @@ class ReportController extends Controller
      */
     public function index(Request $request): View
     {
-        // 1. Chuẩn hóa bộ lọc năm, kỳ và khu trọ
-        $filters = $this->reportService->resolveFilters($request->only(['year', 'period', 'property_id']));
+        // 1. Chuẩn hóa bộ lọc năm, tháng, kỳ và khu trọ
+        $filters = $this->reportService->resolveFilters($request->only(['year', 'month', 'period', 'property_id']));
         $propertyId = $filters['property_id'];
 
-        // 2. Tính toán các chỉ số quản trị tài sản và dòng tiền năm
+        // 2. Tính toán các chỉ số quản trị tài sản và dòng tiền
         $portfolio = $this->reportService->getPortfolioEconomics($propertyId);
         $debt = $this->debtService->getOverview($propertyId);
         $debtByProperty = $debt['rows']
@@ -50,9 +50,9 @@ class ReportController extends Controller
             'properties' => $this->propertyService->getList(),
             'portfolio' => $portfolio,
             'revenue' => $this->reportService->getRevenue($filters['year'], $propertyId),
-            'revenueBreakdown' => $this->reportService->getRevenueBreakdown($filters['year'], $propertyId),
+            'revenueBreakdown' => $this->reportService->getRevenueBreakdown($filters['year'], $filters['month'], $propertyId),
             'turnover' => $this->reportService->getTurnover($filters['year'], $propertyId),
-            'propertyMatrix' => $this->reportService->getPropertyPerformance($filters['year'], $propertyId, $portfolio, $debtByProperty),
+            'propertyMatrix' => $this->reportService->getPropertyPerformance($filters['year'], $filters['month'], $portfolio, $debtByProperty),
             'consumption' => $this->reportService->getConsumption($filters['period'], $propertyId)
         ]);
     }
@@ -65,8 +65,8 @@ class ReportController extends Controller
      */
     public function exportRevenue(Request $request)
     {
-        $filters = $this->reportService->resolveFilters($request->only(['year', 'period', 'property_id']));
-        $rows = $this->reportService->exportRevenueRows($filters['year'], $filters['property_id']);
+        $filters = $this->reportService->resolveFilters($request->only(['year', 'month', 'period', 'property_id']));
+        $rows = $this->reportService->exportRevenueRows($filters['year'], $filters['month'], $filters['property_id']);
 
         return response()->streamDownload(function () use ($rows) {
             $out = fopen('php://output', 'w');
@@ -75,6 +75,6 @@ class ReportController extends Controller
                 fputcsv($out, $row);
             }
             fclose($out);
-        }, 'doanh-thu-'.$filters['year'].'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+        }, 'doanh-thu-'.($filters['month'] ? $filters['period'] : $filters['year']).'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

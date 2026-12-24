@@ -7,32 +7,44 @@
     $kwh = fn ($value) => rtrim(rtrim(number_format((float) $value, 1, ',', '.'), '0'), ',');
     $currentYear = (int) now()->year;
     $yearOptions = range(max($currentYear, (int) $filters['year']), min($currentYear - 4, (int) $filters['year']));
-    $exportQuery = ['year' => $filters['year'], 'property_id' => $filters['property_id']];
+    $exportQuery = ['year' => $filters['year'], 'month' => $filters['month'], 'property_id' => $filters['property_id']];
     $totalBilled = (int) $revenue['totals']['billed'];
     $totalCollected = (int) $revenue['totals']['collected'];
-    $collectionRate = $totalBilled > 0 ? (int) round($totalCollected * 100 / $totalBilled) : 0;
+    // Lọc theo tháng: thẻ, cơ cấu và bảng khu lấy số của tháng, hai biểu đồ 12 tháng giữ nguyên và tô đậm tháng đang chọn.
+    $month = $filters['month'];
+    $scopeShort = $month ? $month.'/'.$filters['year'] : (string) $filters['year'];
+    $scopeLabel = ($month ? 'tháng ' : 'năm ').$scopeShort;
+    $scopeRevenue = $month ? $revenue['rows'][$month - 1] : $revenue['totals'];
+    $scopeTurnover = $month ? $turnover['rows'][$month - 1] : $turnover['totals'];
+    $collectionRate = $scopeRevenue['billed'] > 0 ? (int) round($propertyMatrix->sum('recovered') * 100 / $scopeRevenue['billed']) : 0;
     $periodLabel = \App\Models\MeterReading::periodStart($filters['period'])->format('m/Y');
-    $netTurnover = $turnover['totals']['net'];
+    $netTurnover = $scopeTurnover['move_ins'] - $scopeTurnover['move_outs'];
     $avgElec = $consumption['rows']->isNotEmpty() ? round($consumption['totals']['electric'] / $consumption['rows']->count(), 1) : 0;
     $avgWater = $consumption['rows']->isNotEmpty() ? round($consumption['totals']['water'] / $consumption['rows']->count(), 1) : 0;
 @endphp
 
 @section('page_actions')
-    <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto">
-        <form id="report-filter" method="GET" action="{{ route('manage.reports.index') }}" class="col-span-2 sm:col-span-1 flex items-center gap-2">
-            <select name="property_id" onchange="this.form.submit()" class="form-input flex-1 sm:w-40" aria-label="Khu trọ">
+    <div class="grid grid-cols-2 md:flex items-center gap-2 w-full sm:w-72 md:w-auto">
+        <form id="report-filter" method="GET" action="{{ route('manage.reports.index') }}" class="col-span-2 md:col-span-1 grid grid-cols-2 md:flex items-center gap-2">
+            <select name="property_id" onchange="this.form.submit()" class="form-input col-span-2 md:w-40" aria-label="Khu trọ">
                 <option value="">Tất cả khu</option>
                 @foreach($properties as $property)
                     <option value="{{ $property->id }}" @selected($filters['property_id'] === $property->id)>{{ $property->name }}</option>
                 @endforeach
             </select>
-            <select name="year" onchange="this.form.submit()" class="form-input w-[132px] shrink-0 whitespace-nowrap tabular-nums" aria-label="Năm">
+            <select name="month" onchange="this.form.submit()" class="form-input md:w-[120px] shrink-0 whitespace-nowrap tabular-nums" aria-label="Tháng">
+                <option value="">Cả năm</option>
+                @foreach(range(1, 12) as $monthOption)
+                    <option value="{{ $monthOption }}" @selected($month === $monthOption)>Tháng {{ $monthOption }}</option>
+                @endforeach
+            </select>
+            <select name="year" onchange="this.form.submit()" class="form-input md:w-[132px] shrink-0 whitespace-nowrap tabular-nums" aria-label="Năm">
                 @foreach($yearOptions as $yearOption)
                     <option value="{{ $yearOption }}" @selected((int) $filters['year'] === $yearOption)>Năm {{ $yearOption }}</option>
                 @endforeach
             </select>
         </form>
-        <a href="{{ route('manage.reports.revenue.export', $exportQuery) }}" class="btn btn-outline col-span-2 sm:col-span-1 shrink-0">
+        <a href="{{ route('manage.reports.revenue.export', $exportQuery) }}" class="btn btn-outline col-span-2 md:col-span-1 shrink-0">
             <i data-lucide="download" class="w-4 h-4"></i> Xuất CSV
         </a>
     </div>
@@ -43,9 +55,9 @@
         {{-- Hàng 1: 4 Chỉ số Kinh doanh Cốt lõi cho Chủ tòa nhà --}}
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
             <x-ui.stat-card
-                label="Thực thu {{ $filters['year'] }}"
-                :value="$vnd($totalCollected)"
-                :sub="'Thu hồi '.$collectionRate.'% / '.$vnd($totalBilled)"
+                label="Thực thu {{ $scopeLabel }}"
+                :value="$vnd($scopeRevenue['collected'])"
+                :sub="$month ? 'Phiếu kỳ '.$scopeShort.' đã thu '.$collectionRate.'% / '.$vnd($scopeRevenue['billed']) : 'Thu hồi '.$collectionRate.'% / '.$vnd($scopeRevenue['billed'])"
                 icon="wallet"
                 tone="emerald"
                 :hero="true"
@@ -53,7 +65,7 @@
             <x-ui.stat-card
                 label="Hiệu suất khai thác kinh tế"
                 :value="$portfolio['economic_rate'].'%'"
-                :sub="number_format($portfolio['actual_rent'] / 1000000, 1, ',', '').'tr / '.number_format($portfolio['potential_rent'] / 1000000, 1, ',', '').'tr tiềm năng'"
+                :sub="'Hiện tại '.number_format($portfolio['actual_rent'] / 1000000, 1, ',', '').'tr / '.number_format($portfolio['potential_rent'] / 1000000, 1, ',', '').'tr tiềm năng'"
                 icon="gauge"
                 :tone="$portfolio['economic_rate'] >= 85 ? 'teal' : 'amber'"
                 :hero="true"
@@ -61,14 +73,14 @@
             <x-ui.stat-card
                 label="TB / phòng (RevPAR)"
                 :value="$vnd($portfolio['revpar'])"
-                :sub="'Giữ cọc '.$vnd($portfolio['deposits_held'])"
+                :sub="'Hiện giữ cọc '.$vnd($portfolio['deposits_held'])"
                 icon="landmark"
                 tone="blue"
                 :hero="true"
             />
             <x-ui.stat-card
-                label="Biến động {{ $filters['year'] }}"
-                :value="'+'.$turnover['totals']['move_ins'].' / -'.$turnover['totals']['move_outs'].' HĐ'"
+                label="Biến động {{ $scopeLabel }}"
+                :value="'+'.$scopeTurnover['move_ins'].' / -'.$scopeTurnover['move_outs'].' HĐ'"
                 :sub="$portfolio['residents_count'].' cư dân đang ở'"
                 icon="arrow-left-right"
                 :tone="$netTurnover >= 0 ? 'slate' : 'rose'"
@@ -76,11 +88,11 @@
             />
         </div>
 
-        {{-- Hàng 2: Biểu đồ Donut Tỷ lệ Lấp đầy & Kinh tế phòng + Cơ cấu Nguồn thu năm --}}
+        {{-- Hàng 2: Biểu đồ Donut Tỷ lệ Lấp đầy & Kinh tế phòng + Cơ cấu Nguồn thu --}}
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
             {{-- Trái (5/12): Tỷ lệ lấp đầy vật lý vs kinh tế --}}
             <div class="lg:col-span-5">
-                <x-ui.card title="Tỷ lệ lấp đầy và Công suất tài sản" subtitle="Đối chiếu lấp đầy theo số phòng và theo giá trị tiền thuê" class="h-full">
+                <x-ui.card title="Tỷ lệ lấp đầy và Công suất tài sản" subtitle="Số liệu hiện tại, không đổi theo tháng hay năm đang lọc" class="h-full">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
                         <div class="relative h-44 flex items-center justify-center">
                             <canvas id="report-occupancy-donut" aria-label="Biểu đồ tròn tỷ lệ lấp đầy"></canvas>
@@ -133,11 +145,11 @@
                 </x-ui.card>
             </div>
 
-            {{-- Phải (7/12): Cơ cấu nguồn thu trong năm --}}
+            {{-- Phải (7/12): Cơ cấu nguồn thu theo năm hoặc tháng đang lọc --}}
             <div class="lg:col-span-7">
-                <x-ui.card :title="'Cơ cấu nguồn thu năm '.$filters['year']" subtitle="Phân tách tiền phòng, điện, nước, dịch vụ và phát sinh từ các phiếu thu đã phát hành" class="h-full">
+                <x-ui.card :title="'Cơ cấu nguồn thu '.$scopeLabel" subtitle="Phân tách tiền phòng, điện, nước, dịch vụ và phát sinh từ các phiếu thu đã phát hành" class="h-full">
                     @if($revenueBreakdown['total'] <= 0)
-                        <x-ui.empty-state icon="pie-chart" :title="'Chưa có dữ liệu doanh thu năm '.$filters['year']" text="Các phiếu thu phát hành trong năm sẽ tự động phân tích tỷ trọng từng nguồn thu tại đây." />
+                        <x-ui.empty-state icon="pie-chart" :title="'Chưa có dữ liệu doanh thu '.$scopeLabel" text="Các phiếu thu phát hành trong kỳ sẽ tự động phân tích tỷ trọng từng nguồn thu tại đây." />
                     @else
                         <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-center">
                             <div class="sm:col-span-5 relative h-48">
@@ -202,7 +214,7 @@
                                     $diff = $row['collected'] - $row['billed'];
                                     $rate = $row['billed'] > 0 ? (int) round($row['collected'] * 100 / $row['billed']) : null;
                                 @endphp
-                                <tr class="hover:bg-slate-50/80">
+                                <tr class="{{ $month === $loop->iteration ? 'bg-teal-50' : 'hover:bg-slate-50/80' }}">
                                     <td class="data-td font-semibold text-slate-800">
                                         <a href="{{ route('manage.meter-readings.index', ['period' => $row['month']]) }}" class="hover:text-teal-700">
                                             Tháng {{ ltrim(substr($row['month'], 5), '0') }}/{{ $filters['year'] }}
@@ -250,8 +262,8 @@
                                     <dd class="font-semibold tabular-nums {{ $p['vacancy_loss'] > 0 ? 'text-rose-600' : 'text-slate-400' }}">{{ $vnd($p['vacancy_loss']) }}</dd>
                                 </div>
                                 <div>
-                                    <dt class="text-slate-400">Thực thu {{ $filters['year'] }}</dt>
-                                    <dd class="font-semibold text-emerald-700 tabular-nums">{{ $vnd($p['collected_year']) }} @if($p['collection_rate'] !== null)<span class="text-slate-400 font-normal">({{ $p['collection_rate'] }}%)</span>@endif</dd>
+                                    <dt class="text-slate-400">Thực thu {{ $scopeShort }}</dt>
+                                    <dd class="font-semibold text-emerald-700 tabular-nums">{{ $vnd($p['collected']) }} @if($p['collection_rate'] !== null)<span class="text-slate-400 font-normal">({{ $p['collection_rate'] }}%)</span>@endif</dd>
                                 </div>
                                 <div>
                                     <dt class="text-slate-400">Nợ hiện tại</dt>
@@ -271,7 +283,7 @@
                                 <th class="data-th">Lấp đầy</th>
                                 <th class="data-th text-right">Đang khai thác / th</th>
                                 <th class="data-th text-right">Thất thoát trống / th</th>
-                                <th class="data-th text-right">Thực thu / Phải thu ({{ $filters['year'] }})</th>
+                                <th class="data-th text-right">Thực thu / Phải thu ({{ $scopeShort }})</th>
                                 <th class="data-th text-right">Thu hồi</th>
                                 <th class="data-th text-right">Nợ hiện tại</th>
                             </tr>
@@ -299,8 +311,8 @@
                                         {{ $p['vacancy_loss'] > 0 ? $vnd($p['vacancy_loss']) : '0 đ' }}
                                     </td>
                                     <td class="data-td text-right whitespace-nowrap">
-                                        <p class="font-semibold text-emerald-700 tabular-nums">{{ $vnd($p['collected_year']) }}</p>
-                                        <p class="text-xs text-slate-400 tabular-nums">/ {{ $vnd($p['billed_year']) }}</p>
+                                        <p class="font-semibold text-emerald-700 tabular-nums">{{ $vnd($p['collected']) }}</p>
+                                        <p class="text-xs text-slate-400 tabular-nums">/ {{ $vnd($p['billed']) }}</p>
                                     </td>
                                     <td class="data-td text-right tabular-nums whitespace-nowrap">
                                         @if($p['collection_rate'] !== null)
@@ -332,9 +344,11 @@
 
             <div class="lg:col-span-6">
                 <x-ui.card :title="'Tiêu thụ điện nước kỳ '.$periodLabel" subtitle="Phòng tiêu thụ cao nhất đứng trước để phát hiện bất thường">
-                    <x-slot:actions>
-                        <input type="month" name="period" form="report-filter" value="{{ $filters['period'] }}" onchange="this.form.submit()" class="form-input w-44 shrink-0" aria-label="Kỳ điện nước">
-                    </x-slot:actions>
+                    @if(!$month)
+                        <x-slot:actions>
+                            <input type="month" name="period" form="report-filter" value="{{ $filters['period'] }}" onchange="this.form.submit()" class="form-input w-44 shrink-0" aria-label="Kỳ điện nước">
+                        </x-slot:actions>
+                    @endif
 
                     @if($consumption['rows']->isEmpty())
                         <x-ui.empty-state icon="gauge" :title="'Chưa chốt số kỳ '.$periodLabel" text="Chọn kỳ khác hoặc mở mục Chốt số để ghi nhận chỉ số." />
@@ -367,6 +381,10 @@
 (function () {
     if (typeof Chart === 'undefined') return;
 
+    // Tháng đang lọc giữ màu đậm, các tháng khác mờ đi. Lọc cả năm thì cột nào cũng đậm.
+    const selectedMonth = @json($filters['month']);
+    const byMonth = (strong, faded) => Array.from({ length: 12 }, (_, i) => !selectedMonth || i + 1 === selectedMonth ? strong : faded);
+
     // 1. Donut Tỷ lệ lấp đầy
     const occCtx = document.getElementById('report-occupancy-donut');
     if (occCtx) {
@@ -395,7 +413,7 @@
         });
     }
 
-    // 2. Cơ cấu nguồn thu năm
+    // 2. Cơ cấu nguồn thu
     const breakdownItems = @json($revenueBreakdown['items']);
     const bdCtx = document.getElementById('report-breakdown-chart');
     if (bdCtx) {
@@ -442,8 +460,8 @@
                     {
                         label: 'Phải thu',
                         data: revenueRows.map(r => r.billed),
-                        backgroundColor: 'rgba(15, 118, 110, 0.25)',
-                        borderColor: '#0f766e',
+                        backgroundColor: byMonth('rgba(15, 118, 110, 0.25)', 'rgba(15, 118, 110, 0.08)'),
+                        borderColor: byMonth('#0f766e', 'rgba(15, 118, 110, 0.3)'),
                         borderWidth: 1,
                         borderRadius: 5,
                         maxBarThickness: 22
@@ -451,7 +469,7 @@
                     {
                         label: 'Thực thu',
                         data: revenueRows.map(r => r.collected),
-                        backgroundColor: '#059669',
+                        backgroundColor: byMonth('#059669', 'rgba(5, 150, 105, 0.25)'),
                         borderRadius: 5,
                         maxBarThickness: 22
                     }
@@ -495,8 +513,8 @@
             data: {
                 labels: turnoverRows.map(r => 'T' + Number(r.month.slice(5))),
                 datasets: [
-                    { label: 'Ký mới (Vào)', data: turnoverRows.map(r => r.move_ins), backgroundColor: '#0d9488', borderRadius: 4, maxBarThickness: 16 },
-                    { label: 'Trả phòng (Ra)', data: turnoverRows.map(r => r.move_outs), backgroundColor: '#f43f5e', borderRadius: 4, maxBarThickness: 16 }
+                    { label: 'Ký mới (Vào)', data: turnoverRows.map(r => r.move_ins), backgroundColor: byMonth('#0d9488', 'rgba(13, 148, 136, 0.25)'), borderRadius: 4, maxBarThickness: 16 },
+                    { label: 'Trả phòng (Ra)', data: turnoverRows.map(r => r.move_outs), backgroundColor: byMonth('#f43f5e', 'rgba(244, 63, 94, 0.25)'), borderRadius: 4, maxBarThickness: 16 }
                 ]
             },
             options: {

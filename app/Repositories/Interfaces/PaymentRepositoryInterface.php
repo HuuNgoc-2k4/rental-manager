@@ -23,12 +23,13 @@ interface PaymentRepositoryInterface extends BaseRepositoryInterface
     public function existsByExternalRef(string $externalRef): bool;
 
     /**
-     * Tiền thực thu theo từng khu trọ trong một năm (bỏ phiếu hủy và trừ cọc).
+     * Tiền thực thu theo từng khu trọ trong một năm hoặc một tháng (bỏ phiếu hủy và trừ cọc).
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @return array<int, int>
      */
-    public function sumCollectedByPropertyInYear(int $year): array;
+    public function sumCollectedByProperty(int $year, ?int $month = null): array;
 
     /**
      * Tiền thực thu theo ngày trong một năm: bỏ phiếu đã hủy và bỏ phần trừ cọc (không phải tiền khách nộp).

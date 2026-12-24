@@ -30,22 +30,22 @@ use App\Models\RoomMeter;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Services\Manage\ContractDocumentService;
+use App\Services\Manage\MeterReadingService;
 use App\Services\Manage\ReminderService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 /**
- * Dữ liệu mẫu giống hệ thống đã chạy gần một năm để xem báo cáo: 15 phòng, 15 hợp đồng (đang ở, đã trả phòng, đổi phòng,
- * sắp hết hạn, chờ duyệt), chốt điện nước + phiếu thu + biên lai từng tháng, nợ quá hạn, thu nhiều đợt, phiếu hủy, tất toán cọc, nhắc nợ.
- * Mọi mốc thời gian tính theo "tháng hiện tại" (offset 0) nên chạy lúc nào cũng ra 11 kỳ gần nhất.
- * Chạy: php artisan migrate:fresh --seed --seeder=ReportDemoSeeder
+ * Dữ liệu demo bám theo docs/kich-ban-demo.md: 15 phòng vận hành bình thường với 11 kỳ phiếu thu cũ cho báo cáo, chỉ vài phòng giữ
+ * tình huống dùng trong kịch bản (A102, A302, A303, B102). Đổi scenario() thì sửa kịch bản theo.
+ * Mọi mốc thời gian tính theo kỳ trang Thu tiền tháng đang mở (offset 0) nên chạy ngày nào cũng ra đủ tình huống.
+ * Chạy: php artisan demo:reset
  */
 class ReportDemoSeeder extends Seeder
 {
-    /** Kỳ đầu / cuối được lập phiếu (offset so với tháng hiện tại): 11 kỳ gần nhất, kỳ hiện tại chưa chốt. */
+    /** Kỳ đầu / cuối đã khép lại (offset so với kỳ hiện tại): 11 kỳ gần nhất. */
     private const FIRST_OFFSET = -11;
 
     private const LAST_OFFSET = -1;
@@ -66,18 +66,27 @@ class ReportDemoSeeder extends Seeder
     /** Hệ số điện nước theo tháng dương lịch (mùa hè dùng nhiều). */
     private const SEASON = [1 => 1.0, 2 => 0.9, 3 => 0.95, 4 => 1.1, 5 => 1.3, 6 => 1.5, 7 => 1.6, 8 => 1.55, 9 => 1.3, 10 => 1.05, 11 => 0.95, 12 => 1.0];
 
-    /** Thay đồng hồ điện phòng 101 giữa kỳ: [offset tháng, ngày]. */
-    private const METER_REPLACEMENT = ['room' => 'A101', 'type' => 'electric', 'at' => [-4, 12]];
+    /** Đồng hồ chưa chốt kỳ hiện tại: A303 chỉ còn điện để demo đọc ảnh, A102 và A302 chưa ghi số. */
+    private const UNREAD_CURRENT = ['A102' => ['electric', 'water'], 'A302' => ['electric', 'water'], 'A303' => ['electric']];
 
-    private const INSTALLMENT_FIRST_RATIO = 0.5;
+    /** Ảnh công tơ demo meter-reader/data/eval-real/vn3.jpg đọc ra 9795, chỉ số đầu đặt sao cho tháng đầu dùng 160 kWh. */
+    private const PHOTO_ROOM = 'A303';
 
-    /** Phòng chưa chốt chỉ số tháng hiện tại, để demo nhập chỉ số và lập phiếu thu ngay trên màn hình. */
-    private const UNREAD_CURRENT_ROOMS = ['A301', 'B101'];
+    private const PHOTO_ROOM_INITIAL = 9635;
 
-    /** Mật khẩu chung của mọi tài khoản mẫu; tuổi tối thiểu để được cấp tài khoản. */
+    private const MAINTENANCE_ROOM = 'A203';
+
+    /** Hợp đồng mới ký: bắt đầu trước hôm nay mấy ngày, hoặc ngày này của kỳ hiện tại nếu demo rơi vào đầu tháng sau. */
+    private const RECENT_DAYS = 4;
+
+    private const RECENT_FALLBACK_DAY = 25;
+
+    /** Mật khẩu chung của mọi tài khoản mẫu. */
     private const ACCOUNT_PASSWORD = 'password';
 
-    private const ADULT_AGE = 18;
+    private const NO_DOCUMENT = 'missing';
+
+    private const SEPAY_REFERENCE = 'FT26DEMO0001';
 
     /** Hai toà, mỗi phòng: [diện tích m², giá thuê, loại phòng]. */
     private const BUILDINGS = [
@@ -113,6 +122,9 @@ class ReportDemoSeeder extends Seeder
 
     private Carbon $today;
 
+    /** Ngày đầu của kỳ hiện tại, cùng kỳ trang Thu tiền tháng mở mặc định. */
+    private Carbon $currentMonth;
+
     private User $admin;
 
     private int $personSeq = 0;
@@ -123,7 +135,7 @@ class ReportDemoSeeder extends Seeder
     /** @var array<string, array<string, array{meter: RoomMeter, last: float}>> room name => type => meter đang dùng */
     private array $meterState = [];
 
-    /** @var array<string, array<string, array<string, array<int, array{0: float, 1: float}>>>> room => period => type => [[trước, sau]] */
+    /** @var array<string, array<string, array<string, array{0: float, 1: float}>>> room => period => type => [trước, sau] */
     private array $readings = [];
 
     /** @var array<string, array<string, mixed>> */
@@ -145,6 +157,7 @@ class ReportDemoSeeder extends Seeder
 
         mt_srand(20261220);
         $this->today = Carbon::parse(now(ReminderService::BUSINESS_TIMEZONE)->toDateString());
+        $this->currentMonth = $this->today->copy()->startOfMonth()->subMonthsNoOverflow($this->today->day <= MeterReadingService::PREVIOUS_PERIOD_UNTIL_DAY ? 1 : 0);
         // Quản trị viên tạo trước; tài khoản chủ hộ / thành viên tạo sau khi đã có hợp đồng (seedAccounts).
         $this->admin = User::query()->updateOrCreate(['email' => 'admin@gmail.com'], [
             'name' => 'Quản trị viên',
@@ -165,6 +178,7 @@ class ReportDemoSeeder extends Seeder
             $this->seedReminders();
             $this->syncRoomStatus();
             $this->seedPaymentAccount();
+            $this->seedProspect();
         });
     }
 
@@ -186,15 +200,21 @@ class ReportDemoSeeder extends Seeder
                     'name' => (string) $name,
                     'room_type' => $type,
                     'area' => $area,
-                    'furniture' => $this->furnitureFor($type, $index),
+                    'furniture' => $name === self::MAINTENANCE_ROOM
+                        ? array_replace_recursive($this->furnitureFor($type, $index), [1 => ['condition' => 'broken', 'note' => 'Rò điện, chờ thay mới']])
+                        : $this->furnitureFor($type, $index),
                     'base_rent' => $rent,
                     'status' => RoomStatus::Vacant->value
                 ], $this->today->copy()->subYears(2));
-                $room->setRelation('property', $property);
+                // Đọc lại từ DB để diện tích cùng kiểu với lúc hệ thống so hồ sơ với văn bản hợp đồng.
+                $room->refresh()->setRelation('property', $property);
                 $this->rooms[$name] = $room;
                 $index++;
 
                 foreach ([MeterType::Electric->value => [0, mt_rand(800, 3000)], MeterType::Water->value => [1, mt_rand(400, 2200) / 10]] as $meterType => [$decimals, $initial]) {
+                    if ($name === self::PHOTO_ROOM && $meterType === MeterType::Electric->value) {
+                        $initial = self::PHOTO_ROOM_INITIAL;
+                    }
                     $meter = $this->create(RoomMeter::class, [
                         'room_id' => $room->id,
                         'type' => $meterType,
@@ -229,45 +249,37 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * Mỗi hợp đồng: khách, liên kết ở, văn bản hợp đồng (bản duyệt hoặc chờ duyệt).
+     * Mỗi hợp đồng: khách, liên kết ở, văn bản hợp đồng (đã duyệt, bản nháp hoặc chưa lập).
      *
      * @return void
      */
     private function seedContracts(): void
     {
-        $tenantsByKey = [];
-
         foreach ($this->scenario() as $key => $spec) {
             $room = $this->rooms[$spec['room']];
             $start = $this->at($spec['start']);
             $ended = isset($spec['ended']) ? $this->at($spec['ended']) : null;
             $contract = $this->create(Contract::class, [
                 'room_id' => $room->id,
-                'previous_contract_id' => isset($spec['prev']) ? $this->contracts[$spec['prev']]['model']->id : null,
                 'start_date' => $start->toDateString(),
                 'end_date' => isset($spec['end']) ? $this->at($spec['end'])->toDateString() : null,
                 'ended_at' => $ended?->toDateString(),
-                'status' => ($ended ? ContractStatus::Ended : ContractStatus::Active)->value,
-                'note' => $spec['note'] ?? null
+                'status' => ($ended ? ContractStatus::Ended : ContractStatus::Active)->value
             ], $start->copy()->subDays(2), $ended);
 
             $people = [];
-            foreach ($spec['people'] ?? $this->contracts[$spec['same_people_as']]['spec']['people'] as $position => $person) {
-                $tenant = $tenantsByKey[$person[0]] ??= $this->makeTenant($person, $start);
-                $options = $person[6] ?? [];
-                $joined = isset($options['joined']) ? $this->at($options['joined']) : $start->copy();
-                $left = isset($options['left']) ? $this->at($options['left']) : $ended?->copy();
-                $pending = !empty($options['pending']);
+            foreach ($spec['people'] as $position => $person) {
+                $tenant = $this->makeTenant($person, $start);
                 $this->create(ContractTenant::class, [
                     'contract_id' => $contract->id,
                     'tenant_id' => $tenant->id,
                     'is_primary' => $position === 0,
-                    'approval_status' => ($pending ? MemberApproval::Pending : MemberApproval::Approved)->value,
-                    'joined_at' => $joined->toDateString(),
-                    'left_at' => $left?->toDateString(),
+                    'approval_status' => MemberApproval::Approved->value,
+                    'joined_at' => $start->toDateString(),
+                    'left_at' => $ended?->toDateString(),
                     'created_by' => $this->admin->id
-                ], $joined);
-                $people[] = ['tenant' => $tenant, 'pending' => $pending, 'joined' => $joined, 'left' => $left, 'options' => $options];
+                ], $start);
+                $people[] = $tenant;
             }
 
             $this->contracts[$key] = ['model' => $contract, 'spec' => $spec, 'people' => $people, 'room' => $room, 'start' => $start, 'ended' => $ended];
@@ -276,29 +288,23 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * Tài khoản đăng nhập (mật khẩu `password`, email tạo từ tên) cho người lớn đang ở và đã được duyệt: chủ hộ → Owner, còn lại → Member.
-     * Bỏ qua người có option no_account (để demo "cấp tài khoản"); option blocked là khách đã trả phòng bị khóa tài khoản.
+     * Tài khoản đăng nhập (mật khẩu `password`) cho người đang ở: chủ hộ → Owner (chuhoN@gmail.com, khai trong scenario()),
+     * còn lại → Member (thanhvienN@gmail.com, đánh số theo thứ tự phòng).
      *
      * @return void
      */
     private function seedAccounts(): void
     {
+        $memberNumber = 0;
         foreach ($this->contracts as $entry) {
-            foreach ($entry['people'] as $position => $person) {
-                $tenant = $person['tenant'];
-                $blocked = !empty($person['options']['blocked']);
-                $eligible = $entry['ended'] ? $blocked : !$person['pending'] && empty($person['options']['no_account']);
-                if (!$eligible || $tenant->user_id || $tenant->date_of_birth->diffInYears($this->today) < self::ADULT_AGE) {
-                    continue;
-                }
-
+            foreach ($entry['ended'] ? [] : $entry['people'] as $position => $tenant) {
                 $user = $this->create(User::class, [
                     'name' => $tenant->full_name,
-                    'email' => $tenant->email ?? $this->emailFromName($tenant->full_name),
+                    'email' => $tenant->email ?? 'thanhvien'.++$memberNumber.'@gmail.com',
                     'phone' => $tenant->phone,
                     'password' => self::ACCOUNT_PASSWORD,
                     'role' => ($position === 0 ? UserRole::Owner : UserRole::Member)->value,
-                    'status' => ($blocked ? UserStatus::Blocked : UserStatus::Active)->value,
+                    'status' => UserStatus::Active->value,
                     'must_change_password' => false
                 ], $entry['start']->copy()->addDay()->setTime(11, 0));
 
@@ -306,19 +312,6 @@ class ReportDemoSeeder extends Seeder
                 $tenant->update(['user_id' => $user->id]);
             }
         }
-    }
-
-    /**
-     * Email kiểu "tên.họ" (Bùi Thị Lan → lan.bui@example.com).
-     *
-     * @param string $fullName
-     * @return string
-     */
-    private function emailFromName(string $fullName): string
-    {
-        $words = explode(' ', $fullName);
-
-        return Str::slug(end($words)).'.'.Str::slug($words[0]).'@example.com';
     }
 
     /**
@@ -330,9 +323,12 @@ class ReportDemoSeeder extends Seeder
         $entry = $this->contracts[$key];
         $spec = $entry['spec'];
         $room = $entry['room'];
-        $pending = ($spec['document'] ?? 'approved') === 'pending';
-        $residents = array_values(array_filter($entry['people'], fn ($person) => !$person['pending']));
-        $parties = array_map(fn ($person) => $this->party($person['tenant']), $residents);
+        $status = $spec['document'] ?? ContractDocumentStatus::Approved->value;
+        if ($status === self::NO_DOCUMENT) {
+            return;
+        }
+        $approved = ContractDocumentStatus::isApproved($status);
+        $parties = array_map(fn ($tenant) => $this->party($tenant), $entry['people']);
         $members = array_map(fn ($party) => array_intersect_key($party, array_flip(ContractDocumentService::MEMBER_FIELDS)), array_slice($parties, 1));
         $signed = $entry['start']->copy()->subDays(1);
         $rent = (int) $room->base_rent;
@@ -342,7 +338,7 @@ class ReportDemoSeeder extends Seeder
             'property_address' => $room->property->address,
             'room_name' => $room->name,
             'room_area' => $room->area,
-            'max_occupants' => count($residents),
+            'max_occupants' => count($entry['people']),
             'equipment_items' => $room->furniture
         ];
         $profile = [];
@@ -353,7 +349,8 @@ class ReportDemoSeeder extends Seeder
         $document = $this->create(ContractDocument::class, $snapshot + [
             'contract_id' => $entry['model']->id,
             'code' => (string) $entry['model']->id,
-            'status' => ($pending ? ContractDocumentStatus::Pending : ContractDocumentStatus::Approved)->value,
+            'status' => $status,
+            'extra_terms' => $spec['extra_terms'] ?? null,
             'signed_date' => $signed->toDateString(),
             'signed_place' => $room->property->address,
             'start_date' => $entry['start']->toDateString(),
@@ -361,14 +358,14 @@ class ReportDemoSeeder extends Seeder
             'landlord' => self::LANDLORD,
             'profile_snapshot' => $profile + array_diff_key($snapshot, ['tenant' => 1]),
             'rent' => $rent,
-            'deposit' => $rent * ContractDocumentService::DEFAULT_DEPOSIT_MONTHS,
+            'deposit' => $rent * ($spec['deposit_months'] ?? ContractDocumentService::DEFAULT_DEPOSIT_MONTHS),
             'electric_price' => self::ELECTRIC_PRICE,
             'water_price' => self::WATER_PRICE,
             'services' => ContractDocumentService::DEFAULT_SERVICES,
-            'payment_day' => $spec['payment_day'] ?? self::DEFAULT_PAYMENT_DAY,
+            'payment_day' => self::DEFAULT_PAYMENT_DAY,
             'payment_method' => ContractDocumentService::DEFAULT_PAYMENT_METHOD,
-            'submitted_at' => $pending ? $this->today->copy()->subDays(3)->setTime(15, 20) : $signed->copy()->setTime(10, 0),
-            'approved_at' => $pending ? null : $signed->copy()->setTime(18, 30),
+            'submitted_at' => ContractDocumentStatus::isDraft($status) ? null : $signed->copy()->setTime(10, 0),
+            'approved_at' => $approved ? $signed->copy()->setTime(18, 30) : null,
             'created_by' => $this->admin->id
         ], $signed->copy()->setTime(9, 0));
 
@@ -387,13 +384,14 @@ class ReportDemoSeeder extends Seeder
             // Tính cả tháng hiện tại: chỉ số đã chốt tới hôm nay để trang Thu tiền / Tổng quan kỳ hiện tại không trống.
             for ($offset = self::FIRST_OFFSET; $offset <= 0; $offset++) {
                 $occupancy = $this->occupancy($roomName, $offset);
-                if (!$occupancy || ($offset === 0 && in_array($roomName, self::UNREAD_CURRENT_ROOMS, true))) {
+                if (!$occupancy) {
                     continue;
                 }
 
                 $period = $this->monthStart($offset)->format(MeterReading::PERIOD_FORMAT);
-                $takenAt = ($offset < 0 ? $this->monthStart($offset + 1) : $this->today->copy())->setTime(8, 0);
-                foreach ([MeterType::Electric->value, MeterType::Water->value] as $type) {
+                $takenAt = min($this->monthStart($offset + 1), $this->today->copy())->setTime(8, 0);
+                $unread = $offset === 0 ? (self::UNREAD_CURRENT[$roomName] ?? []) : [];
+                foreach (array_diff([MeterType::Electric->value, MeterType::Water->value], $unread) as $type) {
                     $this->readings[$roomName][$period][$type] = $this->readMeter($roomName, $type, $period, $offset, $occupancy, $takenAt);
                 }
             }
@@ -407,7 +405,7 @@ class ReportDemoSeeder extends Seeder
      * @param int $offset
      * @param array{persons: int, fraction: float} $occupancy
      * @param Carbon $takenAt
-     * @return array<int, array{0: float, 1: float}> các đoạn chỉ số [trước, sau] (2 đoạn khi thay đồng hồ giữa kỳ)
+     * @return array{0: float, 1: float} chỉ số [trước, sau]
      */
     private function readMeter(string $roomName, string $type, string $period, int $offset, array $occupancy, Carbon $takenAt): array
     {
@@ -418,36 +416,11 @@ class ReportDemoSeeder extends Seeder
             : max(0.5, round(self::WATER_PER_PERSON * $occupancy['persons'] * $jitter * $occupancy['fraction'], 1));
 
         $state = &$this->meterState[$roomName][$type];
-        $replacement = self::METER_REPLACEMENT;
-        $segments = [];
-
-        if ($replacement['room'] === $roomName && $replacement['type'] === $type && $replacement['at'][0] === $offset) {
-            $replacedAt = $this->at($replacement['at']);
-            $partial = max(1, (int) round($usage * $replacedAt->day / $replacedAt->daysInMonth));
-            $oldFinal = round($state['last'] + $partial, 3);
-            $segments[] = $this->saveReading($state['meter'], $period, $state['last'], $oldFinal, $takenAt);
-            $state['meter']->update(['replaced_at' => $replacedAt->toDateString()]);
-
-            $newMeter = $this->create(RoomMeter::class, [
-                'room_id' => $state['meter']->room_id,
-                'type' => $type,
-                'integer_digits' => $state['meter']->integer_digits,
-                'decimal_digits' => $state['meter']->decimal_digits,
-                'initial_reading' => 0,
-                'installed_at' => $replacedAt->toDateString()
-            ], $replacedAt);
-            $rest = max(1, $usage - $partial);
-            $segments[] = $this->saveReading($newMeter, $period, 0, $rest, $takenAt);
-            $state = ['meter' => $newMeter, 'last' => (float) $rest];
-
-            return $segments;
-        }
-
         $newLast = round($state['last'] + $usage, 3);
-        $segments[] = $this->saveReading($state['meter'], $period, $state['last'], $newLast, $takenAt);
+        $reading = $this->saveReading($state['meter'], $period, $state['last'], $newLast, $takenAt);
         $state['last'] = $newLast;
 
-        return $segments;
+        return $reading;
     }
 
     /**
@@ -484,18 +457,14 @@ class ReportDemoSeeder extends Seeder
                 continue;
             }
 
-            for ($offset = self::FIRST_OFFSET; $offset <= self::LAST_OFFSET; $offset++) {
+            $lastOffset = isset(self::UNREAD_CURRENT[$entry['spec']['room']]) ? self::LAST_OFFSET : 0;
+            for ($offset = self::FIRST_OFFSET; $offset <= $lastOffset; $offset++) {
                 if (!$this->overlaps($entry, $offset)) {
                     continue;
                 }
 
                 $spec = $this->invoiceSpec($key, $offset);
-                $voidOffset = $entry['spec']['void_invoice'] ?? null;
-                if ($voidOffset === $offset) {
-                    $this->invoiceSpecs[] = $this->voidedCopy($spec);
-                    $spec['issued_at'] = $spec['issued_at']->copy()->addDay();
-                }
-                $spec['payments'] = $this->planPayments($entry, $spec, $offset);
+                $spec['payments'] = $this->planPayments($entry['spec'], $spec, $offset);
                 $this->invoiceSpecs[] = $spec;
             }
         }
@@ -519,27 +488,27 @@ class ReportDemoSeeder extends Seeder
 
         $items = [$this->rentItem($document->rent, $from, $to, $periodStart, $periodEnd)];
         foreach ([MeterType::Electric, MeterType::Water] as $type) {
-            $segments = $this->readings[$room->name][$period][$type->value];
-            $usage = array_sum(array_map(fn ($segment) => $segment[1] - $segment[0], $segments));
-            $detail = 'Chỉ số '.implode(' + ', array_map(fn ($segment) => $this->trim($segment[0]).' → '.$this->trim($segment[1]), $segments));
+            [$previous, $reading] = $this->readings[$room->name][$period][$type->value];
+            $detail = 'Chỉ số '.$this->trim($previous).' → '.$this->trim($reading);
             $isElectric = $type === MeterType::Electric;
-            $items[] = $this->item($type->value, 'Tiền '.($isElectric ? 'điện' : 'nước'), $detail, round($usage, 3), $isElectric ? 'kWh' : 'm³', $isElectric ? $document->electric_price : $document->water_price);
+            $items[] = $this->item($type->value, 'Tiền '.($isElectric ? 'điện' : 'nước'), $detail, round($reading - $previous, 3), $isElectric ? 'kWh' : 'm³', $isElectric ? $document->electric_price : $document->water_price);
         }
-        $persons = $this->countResidents($entry['people'], $from, $to);
         foreach ($document->services as $service) {
             $perPerson = mb_stripos($service['unit'], 'người') !== false;
-            $items[] = $this->item(InvoiceItemType::Service->value, $service['name'], null, $perPerson ? max(1, $persons) : 1, $service['unit'], $service['amount']);
+            $items[] = $this->item(InvoiceItemType::Service->value, $service['name'], null, $perPerson ? count($entry['people']) : 1, $service['unit'], $service['amount']);
         }
 
         $endedInPeriod = $entry['ended'] && $entry['ended']->lessThanOrEqualTo($periodEnd);
         $nextMonth = $periodEnd->copy()->addDay();
         $due = $endedInPeriod ? $entry['ended']->copy() : $nextMonth->copy()->day(min($document->payment_day, $nextMonth->daysInMonth));
         $issuedAt = $endedInPeriod ? $entry['ended']->copy()->setTime(17, 0) : $nextMonth->copy()->addDays(mt_rand(0, 2))->setTime(9, 0);
+        if ($offset === 0) {
+            $issuedAt = min($nextMonth, $this->today)->copy()->setTime(9, 0);
+        }
 
         return [
             'contract' => $key, 'period' => $period, 'offset' => $offset, 'room' => $room->name, 'start' => $from, 'end' => $to, 'due' => $due,
-            'issued_at' => $issuedAt, 'items' => $items, 'total' => array_sum(array_column($items, 'amount')), 'status' => InvoiceStatus::Issued->value,
-            'void_reason' => null, 'payments' => []
+            'issued_at' => $issuedAt, 'items' => $items, 'total' => array_sum(array_column($items, 'amount')), 'payments' => []
         ];
     }
 
@@ -564,92 +533,32 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * Phiếu lập sai (nhập nhầm chỉ số điện) đã hủy trước khi lập lại đúng.
+     * Khách trả đủ trong vài ngày sau khi có phiếu. Chỉ phiếu ở kỳ `unpaid` của hợp đồng là chưa thu.
      *
-     * @param array<string, mixed> $spec
-     * @return array<string, mixed>
-     */
-    private function voidedCopy(array $spec): array
-    {
-        $extraKwh = 40;
-        foreach ($spec['items'] as &$item) {
-            if ($item['type'] === InvoiceItemType::Electric->value) {
-                $item['quantity'] += $extraKwh;
-                $item['amount'] = (int) round($item['quantity'] * $item['unit_price']);
-            }
-        }
-        unset($item);
-
-        $spec['total'] = array_sum(array_column($spec['items'], 'amount'));
-        $spec['status'] = InvoiceStatus::Void->value;
-        $spec['void_reason'] = 'Nhập sai chỉ số điện, hủy để lập lại.';
-        $spec['voided_at'] = $spec['issued_at']->copy()->addDay()->setTime(14, 0);
-
-        return $spec;
-    }
-
-    /**
-     * Hành vi trả tiền theo hồ sơ khách: đúng hạn, trả chậm, chia hai đợt; khoản dự kiến sau hôm nay thì chưa có.
-     *
-     * @param array<string, mixed> $entry
+     * @param array<string, mixed> $contractSpec
      * @param array<string, mixed> $spec
      * @param int $offset
      * @return array<int, array<string, mixed>>
      */
-    private function planPayments(array $entry, array &$spec, int $offset): array
+    private function planPayments(array $contractSpec, array $spec, int $offset): array
     {
-        $contractSpec = $entry['spec'];
-        if (($contractSpec['draft_invoice'] ?? null) === $offset) {
-            $spec['status'] = InvoiceStatus::Draft->value;
-            $spec['issued_at'] = null;
-
+        if ($offset === ($contractSpec['unpaid'] ?? null)) {
             return [];
         }
-        if ($offset >= ($contractSpec['unpaid_from'] ?? PHP_INT_MAX)) {
-            return [];
+        if ($offset === 0 && !empty($contractSpec['sepay'])) {
+            return [['amount' => $spec['total'], 'paid_at' => $this->today->copy(), 'method' => PaymentMethod::Transfer->value,
+                'note' => 'SePay tự động, mã GD '.self::SEPAY_REFERENCE, 'external_ref' => 'sepay:ref:'.self::SEPAY_REFERENCE]];
         }
 
-        $total = $spec['total'];
-        $plan = [];
-        switch ($contractSpec['profile'] ?? 'punctual') {
-            case 'late':
-                $plan[] = [$total, $spec['due']->copy()->addDays(mt_rand(2, 18))];
-                break;
-            case 'installments':
-                $first = (int) (round($total * self::INSTALLMENT_FIRST_RATIO / 1000) * 1000);
-                $plan[] = [$first, $spec['due']->copy()->subDays(mt_rand(0, 3))];
-                $plan[] = [$total - $first, $spec['due']->copy()->addDays(mt_rand(5, 20))];
-                break;
-            default:
-                // Phiếu cuối của hợp đồng đã trả phòng (hạn = ngày trả) thu ngay hôm đó, không trễ hơn ngày tất toán.
-                $issuedDay = $spec['issued_at']->copy()->startOfDay();
-                $plan[] = [$total, $issuedDay->copy()->addDays(mt_rand(0, min(3, max(0, (int) $issuedDay->diffInDays($spec['due'], false)))))];
-        }
+        // Phiếu cuối của hợp đồng đã trả phòng (hạn = ngày trả) thu ngay hôm đó, không trễ hơn ngày tất toán.
+        $issuedDay = $spec['issued_at']->copy()->startOfDay();
+        $paidAt = $issuedDay->copy()->addDays(mt_rand(0, min(3, max(0, (int) $issuedDay->diffInDays($spec['due'], false)))));
 
-        $payments = [];
-        foreach ($plan as $index => [$amount, $paidAt]) {
-            if ($paidAt->greaterThan($this->today)) {
-                continue;
-            }
-            $payments[] = [
-                'amount' => $amount, 'paid_at' => $paidAt, 'method' => $this->pickMethod($contractSpec['method'] ?? 'mixed'),
-                'note' => count($plan) > 1 ? 'Thu đợt '.($index + 1).'/'.count($plan) : null, 'voided' => false
-            ];
-        }
-
-        if ($payments && ($contractSpec['void_payment'] ?? null) === $offset) {
-            $wrong = $payments[0];
-            $wrong['amount'] = $total - 500000;
-            $wrong['voided'] = true;
-            $wrong['note'] = 'Nhập nhầm số tiền, hủy và thu lại.';
-            array_unshift($payments, $wrong);
-        }
-
-        return $payments;
+        return [['amount' => $spec['total'], 'paid_at' => min($paidAt, $this->today->copy()), 'method' => $this->pickMethod($contractSpec['method'] ?? 'mixed'), 'note' => null]];
     }
 
     /**
-     * Tất toán cọc khi trả phòng, giống SettlementService: trừ nợ cũ nhất trước, rồi hư hỏng, còn lại hoàn; thiếu thì ghi shortfall.
+     * Tất toán cọc của khách đã trả phòng: hết nợ, trừ hư hỏng, còn lại hoàn.
      *
      * @return void
      */
@@ -661,45 +570,17 @@ class ReportDemoSeeder extends Seeder
             }
 
             $deposit = (int) $entry['document']->deposit;
-            $invoiceKeys = [];
-            foreach ($this->invoiceSpecs as $index => $spec) {
-                if ($spec['contract'] === $key && in_array($spec['status'], [InvoiceStatus::Issued->value], true)) {
-                    $invoiceKeys[] = $index;
-                }
-            }
-            usort($invoiceKeys, fn ($a, $b) => strcmp($this->invoiceSpecs[$a]['period'], $this->invoiceSpecs[$b]['period']));
-
-            $debt = 0;
-            foreach ($invoiceKeys as $index) {
-                $debt += $this->remainingOf($this->invoiceSpecs[$index]);
-            }
-            $damage = (int) ($entry['spec']['damage'] ?? 0);
-            $debtDeducted = min($deposit, $debt);
-            $damageDeducted = min($damage, $deposit - $debtDeducted);
-            $settledAt = $entry['ended']->copy()->addDays(2)->setTime(10, 0);
-
-            $toDeduct = $debtDeducted;
-            foreach ($invoiceKeys as $index) {
-                $part = min($toDeduct, $this->remainingOf($this->invoiceSpecs[$index]));
-                if ($part > 0) {
-                    $this->invoiceSpecs[$index]['payments'][] = [
-                        'amount' => $part, 'paid_at' => $settledAt->copy()->startOfDay(), 'method' => PaymentMethod::Deposit->value,
-                        'note' => 'Trừ vào tiền cọc khi tất toán', 'voided' => false
-                    ];
-                    $toDeduct -= $part;
-                }
-            }
-
+            $damage = $entry['spec']['damage'];
             $this->contracts[$key]['settlement'] = [
                 'contract_id' => $entry['model']->id,
                 'deposit_amount' => $deposit,
-                'debt_deducted' => $debtDeducted,
+                'debt_deducted' => 0,
                 'damage_amount' => $damage,
-                'damage_deducted' => $damageDeducted,
-                'damage_note' => $entry['spec']['damage_note'] ?? null,
-                'refund_amount' => $deposit - $debtDeducted - $damageDeducted,
-                'shortfall' => ($debt - $debtDeducted) + ($damage - $damageDeducted),
-                'settled_at' => $settledAt,
+                'damage_deducted' => $damage,
+                'damage_note' => $entry['spec']['damage_note'],
+                'refund_amount' => $deposit - $damage,
+                'shortfall' => 0,
+                'settled_at' => $entry['ended']->copy()->addDays(2)->setTime(10, 0),
                 'settled_by' => $this->admin->id
             ];
         }
@@ -712,17 +593,13 @@ class ReportDemoSeeder extends Seeder
      */
     private function persistBilling(): void
     {
-        usort($this->invoiceSpecs, fn ($a, $b) => [$a['period'], $a['room'], $a['status'] === InvoiceStatus::Void->value ? 0 : 1] <=> [$b['period'], $b['room'], $b['status'] === InvoiceStatus::Void->value ? 0 : 1]);
+        usort($this->invoiceSpecs, fn ($a, $b) => [$a['period'], $a['room']] <=> [$b['period'], $b['room']]);
 
         $payments = [];
-        foreach ($this->invoiceSpecs as $index => &$spec) {
+        foreach ($this->invoiceSpecs as &$spec) {
             $contract = $this->contracts[$spec['contract']]['model'];
-            $paid = array_sum(array_map(fn ($payment) => $payment['voided'] ? 0 : $payment['amount'], $spec['payments']));
-            $status = $spec['status'];
-            if ($status === InvoiceStatus::Issued->value && $paid >= $spec['total']) {
-                $status = InvoiceStatus::Paid->value;
-            }
-            $createdAt = $spec['issued_at'] ?? $this->monthStart($spec['offset'] + 1)->setTime(9, 0);
+            $paid = array_sum(array_column($spec['payments'], 'amount'));
+            $createdAt = $spec['issued_at'];
 
             $invoice = $this->create(Invoice::class, [
                 'contract_id' => $contract->id,
@@ -731,12 +608,10 @@ class ReportDemoSeeder extends Seeder
                 'period_start' => $spec['start']->toDateString(),
                 'period_end' => $spec['end']->toDateString(),
                 'due_date' => $spec['due']->toDateString(),
-                'status' => $status,
+                'status' => ($paid >= $spec['total'] ? InvoiceStatus::Paid : InvoiceStatus::Issued)->value,
                 'total' => $spec['total'],
                 'paid_amount' => $paid,
                 'issued_at' => $spec['issued_at'],
-                'voided_at' => $spec['voided_at'] ?? null,
-                'void_reason' => $spec['void_reason'],
                 'created_by' => $this->admin->id
             ], $createdAt);
             $invoice->update(['code' => 'HD'.str_replace('-', '', $spec['period']).'-'.str_pad((string) $invoice->id, 4, '0', STR_PAD_LEFT)]);
@@ -761,10 +636,8 @@ class ReportDemoSeeder extends Seeder
                 'method' => $payment['method'],
                 'paid_at' => $payment['paid_at']->toDateString(),
                 'note' => $payment['note'],
-                'received_by' => $this->admin->id,
-                'voided_at' => $payment['voided'] ? $at->copy()->addHours(2) : null,
-                'voided_by' => $payment['voided'] ? $this->admin->id : null,
-                'void_reason' => $payment['voided'] ? 'Nhập nhầm số tiền' : null
+                'external_ref' => $payment['external_ref'] ?? null,
+                'received_by' => isset($payment['external_ref']) ? null : $this->admin->id
             ], $at);
             $row->update(['code' => 'PT'.str_pad((string) $row->id, 6, '0', STR_PAD_LEFT)]);
         }
@@ -783,39 +656,34 @@ class ReportDemoSeeder extends Seeder
      */
     private function seedReminders(): void
     {
-        $failedOnce = false;
-
         foreach ($this->invoiceSpecs as $spec) {
             $entry = $this->contracts[$spec['contract']];
-            $primary = $entry['people'][0]['tenant'];
-            $remaining = $this->remainingOf($spec);
-            if (!$primary->email || $spec['status'] !== InvoiceStatus::Issued->value || $remaining <= 0) {
+            $primary = $entry['people'][0];
+            if ($spec['payments']) {
                 continue;
             }
 
             $code = Invoice::query()->whereKey($spec['id'])->value('code');
             $overdueDays = (int) $spec['due']->diffInDays($this->today, false);
-            if ($spec['offset'] >= self::LAST_OFFSET - 1 && $overdueDays >= -ReminderService::DUE_SOON_DAYS) {
-                $this->remind(ReminderType::DueSoon, "due_soon:{$spec['id']}", $entry, $primary, $spec['id'], "Phiếu thu {$code} sắp đến hạn", $spec['due']->copy()->subDays(ReminderService::DUE_SOON_DAYS), false);
+            if ($overdueDays >= -ReminderService::DUE_SOON_DAYS) {
+                $this->remind(ReminderType::DueSoon, "due_soon:{$spec['id']}", $entry, $primary, $spec['id'], "Phiếu thu {$code} sắp đến hạn", $spec['due']->copy()->subDays(ReminderService::DUE_SOON_DAYS));
             }
             for ($bucket = 0; $overdueDays > 0 && $bucket <= intdiv($overdueDays - 1, ReminderService::OVERDUE_REPEAT_DAYS); $bucket++) {
                 $lateDays = 1 + $bucket * ReminderService::OVERDUE_REPEAT_DAYS;
-                $failed = !$failedOnce && $bucket === 0;
-                $failedOnce = $failedOnce || $failed;
-                $this->remind(ReminderType::Overdue, "overdue:{$spec['id']}:{$bucket}", $entry, $primary, $spec['id'], "Phiếu thu {$code} đã quá hạn {$lateDays} ngày", $spec['due']->copy()->addDays($lateDays), $failed);
+                $this->remind(ReminderType::Overdue, "overdue:{$spec['id']}:{$bucket}", $entry, $primary, $spec['id'], "Phiếu thu {$code} đã quá hạn {$lateDays} ngày", $spec['due']->copy()->addDays($lateDays));
             }
         }
 
         foreach ($this->contracts as $entry) {
             $end = $entry['model']->end_date;
-            $primary = $entry['people'][0]['tenant'];
-            if ($entry['ended'] || !$end || !$primary->email) {
+            $primary = $entry['people'][0];
+            if ($entry['ended'] || !$end) {
                 continue;
             }
             foreach (ReminderService::EXPIRING_DAYS as $days) {
                 $sentAt = $end->copy()->subDays($days);
                 if ($sentAt->lessThanOrEqualTo($this->today)) {
-                    $this->remind(ReminderType::ContractExpiring, "contract_expiring:{$entry['model']->id}:{$end->format('Ymd')}:{$days}", $entry, $primary, null, "Hợp đồng phòng {$entry['room']->name} sắp hết hạn", $sentAt, false);
+                    $this->remind(ReminderType::ContractExpiring, "contract_expiring:{$entry['model']->id}:{$end->format('Ymd')}:{$days}", $entry, $primary, null, "Hợp đồng phòng {$entry['room']->name} sắp hết hạn", $sentAt);
                 }
             }
         }
@@ -829,10 +697,9 @@ class ReportDemoSeeder extends Seeder
      * @param int|null $invoiceId
      * @param string $subject
      * @param Carbon $sentAt
-     * @param bool $failed
      * @return void
      */
-    private function remind(ReminderType $type, string $key, array $entry, Tenant $tenant, ?int $invoiceId, string $subject, Carbon $sentAt, bool $failed): void
+    private function remind(ReminderType $type, string $key, array $entry, Tenant $tenant, ?int $invoiceId, string $subject, Carbon $sentAt): void
     {
         $this->create(Reminder::class, [
             'dedupe_key' => $key,
@@ -842,9 +709,8 @@ class ReportDemoSeeder extends Seeder
             'tenant_id' => $tenant->id,
             'channel' => Reminder::CHANNEL_EMAIL,
             'recipient' => $tenant->email,
-            'status' => $failed ? Reminder::STATUS_FAILED : Reminder::STATUS_SENT,
-            'subject' => $subject,
-            'error' => $failed ? 'Máy chủ thư từ chối kết nối, sẽ thử lại ở lần chạy sau.' : null
+            'status' => Reminder::STATUS_SENT,
+            'subject' => $subject
         ], $sentAt->copy()->setTime(8, 0));
     }
 
@@ -855,7 +721,7 @@ class ReportDemoSeeder extends Seeder
     {
         foreach ($this->rooms as $room) {
             $active = Contract::query()->where('room_id', $room->id)->where('status', ContractStatus::Active->value)->exists();
-            $maintenance = $room->name === 'A203';
+            $maintenance = $room->name === self::MAINTENANCE_ROOM;
             $room->update([
                 'status' => ($active ? RoomStatus::Occupied : ($maintenance ? RoomStatus::Maintenance : RoomStatus::Vacant))->value,
                 'note' => $maintenance ? 'Đang sửa chống thấm trần, dự kiến xong đầu tháng sau.' : null
@@ -874,21 +740,27 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * @param array<int, mixed> $person [tên, ngày sinh, giới tính M/F, tỉnh, nghề, email|null, options]
+     * Khách đã có hồ sơ nhưng chưa ở phòng nào, để demo cho thuê phòng trống mà không phải nhập hồ sơ.
+     *
+     * @return void
+     */
+    private function seedProspect(): void
+    {
+        $this->makeTenant(['Phùng Thu Trang', '1999-11-03', 'F', 'Hải Phòng', 'Lễ tân khách sạn', 'chuho13@gmail.com'], $this->today);
+    }
+
+    /**
+     * @param array<int, mixed> $person [tên, ngày sinh, giới tính M/F, tỉnh, nghề, email|null]
      * @param Carbon $since ngày bắt đầu ở, hồ sơ được tạo / duyệt quanh mốc này
      * @return Tenant
      */
     private function makeTenant(array $person, Carbon $since): Tenant
     {
-        [$name, $birth, $gender, $province, $job, $email] = array_pad($person, 6, null);
-        $options = $person[6] ?? [];
+        [$name, $birth, $gender, $province, $job, $email] = $person;
         $this->personSeq++;
         $year = (int) substr($birth, 0, 4);
         $genderDigit = ($year >= 2000 ? 2 : 0) + ($gender === 'F' ? 1 : 0);
-        $hasProfile = !isset($options['no_id']);
-        $status = $options['status'] ?? TenantInfoStatus::Verified;
         $issued = Carbon::parse($birth)->addYears(14);
-        $recent = in_array($status, [TenantInfoStatus::Submitted, TenantInfoStatus::Rejected], true);
 
         return $this->create(Tenant::class, [
             'user_id' => null,
@@ -897,16 +769,15 @@ class ReportDemoSeeder extends Seeder
             'email' => $email,
             'date_of_birth' => $birth,
             'gender' => $gender === 'F' ? 'female' : 'male',
-            'id_number' => $hasProfile ? sprintf('%03d%d%02d%06d', self::PROVINCE_CODES[$province], $genderDigit, $year % 100, $this->personSeq * 7919 % 1000000) : null,
-            'id_issued_date' => $hasProfile ? $issued->toDateString() : null,
-            'id_issued_place' => $hasProfile ? 'Cục Cảnh sát QLHC về TTXH' : null,
-            'permanent_address' => $hasProfile ? self::ADDRESSES[$province][$this->personSeq % count(self::ADDRESSES[$province])] : null,
+            'id_number' => sprintf('%03d%d%02d%06d', self::PROVINCE_CODES[$province], $genderDigit, $year % 100, $this->personSeq * 7919 % 1000000),
+            'id_issued_date' => $issued->toDateString(),
+            'id_issued_place' => 'Cục Cảnh sát QLHC về TTXH',
+            'permanent_address' => self::ADDRESSES[$province][$this->personSeq % count(self::ADDRESSES[$province])],
             'occupation' => $job,
-            'info_status' => $status->value,
-            'info_reject_reason' => $status === TenantInfoStatus::Rejected ? 'Ảnh CCCD bị mờ, vui lòng chụp lại.' : null,
-            'info_verified_at' => $status === TenantInfoStatus::Verified ? $since->copy()->addDay()->setTime(10, 0) : null,
-            'info_verified_by' => $status === TenantInfoStatus::Verified ? $this->admin->id : null
-        ], $since->copy()->subDays(3)->setTime(9, 0), $recent ? $this->today->copy()->subDays(3)->setTime(15, 20) : $since->copy()->addDay()->setTime(10, 0));
+            'info_status' => TenantInfoStatus::Verified->value,
+            'info_verified_at' => $since->copy()->addDay()->setTime(10, 0),
+            'info_verified_by' => $this->admin->id
+        ], $since->copy()->subDays(3)->setTime(9, 0), $since->copy()->addDay()->setTime(10, 0));
     }
 
     /**
@@ -936,7 +807,7 @@ class ReportDemoSeeder extends Seeder
     private function occupancy(string $roomName, int $offset): ?array
     {
         $monthStart = $this->monthStart($offset);
-        $monthEnd = $offset < 0 ? $monthStart->copy()->endOfMonth()->startOfDay() : $this->today->copy();
+        $monthEnd = min($monthStart->copy()->endOfMonth()->startOfDay(), $this->today->copy());
 
         foreach ($this->contracts as $entry) {
             if ($entry['room']->name !== $roomName || !$this->overlaps($entry, $offset)) {
@@ -946,7 +817,7 @@ class ReportDemoSeeder extends Seeder
             $to = $entry['ended'] && $entry['ended']->lessThan($monthEnd) ? $entry['ended'] : $monthEnd;
 
             return [
-                'persons' => max(1, $this->countResidents($entry['people'], $from, $to)),
+                'persons' => count($entry['people']),
                 'fraction' => ((int) $from->diffInDays($to) + 1) / $monthStart->daysInMonth
             ];
         }
@@ -964,26 +835,6 @@ class ReportDemoSeeder extends Seeder
         $monthStart = $this->monthStart($offset);
 
         return $entry['start']->lessThanOrEqualTo($monthStart->copy()->endOfMonth()) && (!$entry['ended'] || $entry['ended']->greaterThanOrEqualTo($monthStart));
-    }
-
-    /**
-     * @param array<int, array<string, mixed>> $people
-     * @param Carbon $from
-     * @param Carbon $to
-     * @return int
-     */
-    private function countResidents(array $people, Carbon $from, Carbon $to): int
-    {
-        return count(array_filter($people, fn ($person) => !$person['pending'] && $person['joined']->lessThanOrEqualTo($to) && (!$person['left'] || $person['left']->greaterThanOrEqualTo($from))));
-    }
-
-    /**
-     * @param array<string, mixed> $spec
-     * @return int
-     */
-    private function remainingOf(array $spec): int
-    {
-        return $spec['total'] - array_sum(array_map(fn ($payment) => $payment['voided'] ? 0 : $payment['amount'], $spec['payments']));
     }
 
     /**
@@ -1025,19 +876,26 @@ class ReportDemoSeeder extends Seeder
 
     /**
      * @param int $offset
-     * @return Carbon ngày đầu của tháng (offset 0 = tháng hiện tại)
+     * @return Carbon ngày đầu của tháng (offset 0 = kỳ hiện tại)
      */
     private function monthStart(int $offset): Carbon
     {
-        return $this->today->copy()->startOfMonth()->addMonthsNoOverflow($offset);
+        return $this->currentMonth->copy()->addMonthsNoOverflow($offset);
     }
 
     /**
-     * @param array{0: int, 1: int} $point [offset tháng, ngày]
+     * @param array{0: int, 1: int}|int|string $point [offset tháng, ngày] | số ngày so với hôm nay | 'recent' (hợp đồng mới ký)
      * @return Carbon
      */
-    private function at(array $point): Carbon
+    private function at(array|int|string $point): Carbon
     {
+        if ($point === 'recent') {
+            return $this->today->isSameMonth($this->currentMonth) ? $this->today->copy()->subDays(self::RECENT_DAYS) : $this->at([0, self::RECENT_FALLBACK_DAY]);
+        }
+        if (is_int($point)) {
+            return $this->today->copy()->addDays($point);
+        }
+
         $month = $this->monthStart($point[0]);
 
         return $month->copy()->day(min($point[1], $month->daysInMonth));
@@ -1065,10 +923,8 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * Kịch bản 15 phòng. Offset tháng so với tháng hiện tại (0), [offset, ngày].
-     * Khách: [tên, ngày sinh, M/F, tỉnh, nghề, email, options]; người đầu tiên là chủ hộ.
-     * Options: pending (chờ duyệt vào ở), no_account (chưa cấp tài khoản), blocked (đã trả phòng, tài khoản bị khóa), status, no_id, joined.
-     * Hồ sơ trả tiền: punctual (đúng hạn), late (trễ), installments (2 đợt); unpaid_from = từ kỳ này không trả.
+     * Hợp đồng của từng phòng, mốc thời gian theo at(). Khách: [tên, ngày sinh, M/F, tỉnh, nghề, email]; người đầu tiên là chủ hộ.
+     * document: bỏ trống = đã duyệt, 'draft' hoặc NO_DOCUMENT. unpaid: đúng một kỳ chưa thu (offset), sepay: kỳ hiện tại trả qua SePay.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -1076,104 +932,85 @@ class ReportDemoSeeder extends Seeder
     {
         return [
             'a101' => [
-                'room' => 'A101', 'start' => [-15, 1], 'profile' => 'punctual', 'method' => 'transfer',
+                'room' => 'A101', 'start' => [-15, 1], 'method' => 'transfer', 'sepay' => true,
                 'people' => [
-                    ['Nguyễn Văn An', '1995-05-20', 'M', 'Hà Nội', 'Nhân viên văn phòng', 'an.nguyen@example.com'],
+                    ['Nguyễn Văn An', '1995-05-20', 'M', 'Hà Nội', 'Nhân viên văn phòng', 'chuho1@gmail.com'],
                     ['Trần Thị Bích', '1996-08-02', 'F', 'Hà Nội', 'Kế toán', null]
                 ]
             ],
-            'a201' => [
-                'room' => 'A201', 'start' => [-14, 1], 'profile' => 'punctual', 'method' => 'cash', 'void_invoice' => -6, 'draft_invoice' => -1,
-                'people' => [
-                    ['Vũ Thị Hoa', '1990-04-12', 'F', 'Thái Bình', 'Giáo viên', 'hoa.vu@example.com'],
-                    ['Phạm Văn Đức', '1988-11-30', 'M', 'Thái Bình', 'Lái xe công nghệ', null],
-                    ['Phạm Gia Bảo', '2020-06-15', 'M', 'Hà Nội', 'Trẻ em', null, ['no_id' => true, 'status' => TenantInfoStatus::Draft]]
-                ]
-            ],
+            // Quá hạn đúng một phiếu, là phiếu gần nhất.
             'a102' => [
-                'room' => 'A102', 'start' => [-11, 11], 'end' => [1, 10], 'profile' => 'late', 'method' => 'mixed', 'unpaid_from' => -2,
+                'room' => 'A102', 'start' => [-11, 11], 'unpaid' => -1,
                 'people' => [
-                    ['Lê Văn Cường', '1992-03-10', 'M', 'Nam Định', 'Thợ điện', 'cuong.le@example.com'],
-                    ['Nguyễn Thị Dung', '1993-09-05', 'F', 'Nam Định', 'Buôn bán nhỏ', null, ['no_account' => true]],
-                    ['Lê Hoàng Nam', '2001-01-18', 'M', 'Nam Định', 'Sinh viên', null, ['pending' => true, 'joined' => [0, 17], 'no_id' => true, 'status' => TenantInfoStatus::Draft]]
+                    ['Lê Văn Cường', '1992-03-10', 'M', 'Nam Định', 'Thợ điện', 'chuho3@gmail.com'],
+                    ['Nguyễn Thị Dung', '1993-09-05', 'F', 'Nam Định', 'Buôn bán nhỏ', null]
                 ]
             ],
-            'a103x' => [
-                'room' => 'A103', 'start' => [-12, 1], 'ended' => [-6, 30], 'profile' => 'punctual', 'method' => 'cash',
-                'damage' => 300000, 'damage_note' => 'Hỏng khóa cửa phòng.',
-                'people' => [['Hoàng Minh Tuấn', '1998-07-22', 'M', 'Thanh Hóa', 'Lập trình viên', 'tuan.hoang@example.com']]
+            'a103' => [
+                'room' => 'A103', 'start' => [-8, 15], 'method' => 'transfer',
+                'people' => [['Đặng Thu Hà', '1994-02-14', 'F', 'Hải Phòng', 'Nhân viên ngân hàng', 'chuho4@gmail.com']]
             ],
-            'a103y' => [
-                'room' => 'A103', 'start' => [-4, 15], 'end' => [8, 14], 'profile' => 'punctual', 'method' => 'transfer',
-                'people' => [
-                    ['Đặng Thu Hà', '1994-02-14', 'F', 'Hải Phòng', 'Nhân viên ngân hàng', 'ha.dang@example.com', ['status' => TenantInfoStatus::Rejected]],
-                    ['Phan Văn Long', '1993-12-01', 'M', 'Hải Phòng', 'Kỹ sư xây dựng', null]
-                ]
+            'a201' => [
+                'room' => 'A201', 'start' => [-14, 1], 'method' => 'cash', 'unpaid' => 0,
+                'people' => [['Vũ Thị Hoa', '1990-04-12', 'F', 'Thái Bình', 'Giáo viên', 'chuho5@gmail.com']]
             ],
+            // Đã trả phòng và tất toán xong, phòng đang trống.
             'a202' => [
-                'room' => 'A202', 'start' => [-10, 1], 'ended' => [-3, 30], 'profile' => 'punctual', 'method' => 'transfer', 'unpaid_from' => -3,
-                'note' => 'Khách bỏ cọc trừ nợ, còn thiếu một phần tiền phòng cuối.',
-                'people' => [['Vũ Đức Anh', '1999-10-09', 'M', 'Nghệ An', 'Nhân viên bán hàng', 'anh.vu@example.com', ['blocked' => true]]]
-            ],
-            'a203' => [
-                'room' => 'A203', 'start' => [-12, 1], 'ended' => [-8, 30], 'profile' => 'punctual', 'method' => 'mixed',
-                'people' => [
-                    ['Bùi Quang Huy', '1991-06-25', 'M', 'Hà Nam', 'Thợ cơ khí', 'huy.bui@example.com'],
-                    ['Nguyễn Thị Nga', '1992-01-08', 'F', 'Hà Nam', 'Công nhân may', null]
-                ]
+                'room' => 'A202', 'start' => [-10, 1], 'ended' => [-3, 31], 'method' => 'transfer', 'damage' => 300000, 'damage_note' => 'Hỏng khóa cửa phòng.',
+                'people' => [['Vũ Đức Anh', '1999-10-09', 'M', 'Nghệ An', 'Nhân viên bán hàng', 'chuho14@gmail.com']]
             ],
             'a301' => [
-                'room' => 'A301', 'start' => [-13, 1], 'profile' => 'punctual', 'method' => 'transfer',
+                'room' => 'A301', 'start' => [-13, 1], 'method' => 'transfer',
                 'people' => [
-                    ['Đinh Công Minh', '1993-01-26', 'M', 'Hà Nam', 'Kỹ sư phần mềm', 'minh.dinh@example.com'],
-                    ['Hồ Thị Phương', '1994-06-17', 'F', 'Hà Nam', 'Nhân viên marketing', null, ['no_account' => true]]
+                    ['Đinh Công Minh', '1993-01-26', 'M', 'Hà Nam', 'Kỹ sư phần mềm', 'chuho6@gmail.com'],
+                    ['Hồ Thị Phương', '1994-06-17', 'F', 'Hà Nam', 'Nhân viên marketing', null]
                 ]
             ],
+            // Khách vừa vào, chưa lập hợp đồng.
+            'a302' => [
+                'room' => 'A302', 'start' => 'recent', 'end' => [12, 28], 'document' => self::NO_DOCUMENT,
+                'people' => [['Tạ Đình Phong', '1997-09-14', 'M', 'Bắc Giang', 'Đầu bếp', 'chuho7@gmail.com']]
+            ],
+            // Phòng của mạch demo chính: hợp đồng nháp đã nhập đủ, chỉ còn thiếu chỉ số điện (đọc từ ảnh).
             'a303' => [
-                'room' => 'A303', 'start' => [-6, 5], 'profile' => 'installments', 'method' => 'mixed',
+                'room' => 'A303', 'start' => [0, 1], 'end' => [11, 31], 'document' => 'draft',
+                'extra_terms' => 'Bên B được nuôi một mèo, tự chịu chi phí vệ sinh khi trả phòng.',
                 'people' => [
-                    ['Kiều Anh Tuấn', '1986-11-11', 'M', 'Nam Định', 'Chủ cửa hàng tạp hóa', 'tuan.kieu@example.com'],
-                    ['Lê Mai Hương', '1988-02-23', 'F', 'Nam Định', 'Buôn bán nhỏ', null, ['no_account' => true]],
-                    ['Kiều Gia Hân', '2014-09-02', 'F', 'Nam Định', 'Học sinh', null, ['no_id' => true, 'status' => TenantInfoStatus::Draft]],
-                    ['Kiều Gia Huy', '2019-04-19', 'M', 'Nam Định', 'Trẻ em', null, ['no_id' => true, 'status' => TenantInfoStatus::Draft]]
+                    ['Kiều Anh Tuấn', '1986-11-11', 'M', 'Nam Định', 'Chủ cửa hàng tạp hóa', 'chuho2@gmail.com'],
+                    ['Lê Mai Hương', '1988-02-23', 'F', 'Nam Định', 'Buôn bán nhỏ', null]
                 ]
             ],
             'b101' => [
-                'room' => 'B101', 'start' => [-9, 1], 'payment_day' => 10, 'profile' => 'punctual', 'method' => 'mixed', 'void_payment' => -8,
+                'room' => 'B101', 'start' => [-9, 1],
                 'people' => [
-                    ['Trịnh Quốc Bảo', '1989-09-19', 'M', 'Bắc Giang', 'Kinh doanh online', 'bao.trinh@example.com'],
+                    ['Trịnh Quốc Bảo', '1989-09-19', 'M', 'Bắc Giang', 'Kinh doanh online', 'chuho8@gmail.com'],
                     ['Bùi Thị Lan', '1991-03-03', 'F', 'Bắc Giang', 'Nội trợ', null]
                 ]
             ],
+            // Sắp hết hạn, để demo trả phòng. Cọc 2 tháng nên trừ phiếu cuối xong vẫn còn hoàn.
             'b102' => [
-                'room' => 'B102', 'start' => [-12, 15], 'end' => [0, 31], 'profile' => 'installments', 'method' => 'transfer',
+                'room' => 'B102', 'start' => [-12, 15], 'end' => 5, 'deposit_months' => 2, 'method' => 'transfer', 'unpaid' => 0,
                 'people' => [
-                    ['Ngô Thị Mai', '2003-05-27', 'F', 'Thanh Hóa', 'Sinh viên', 'mai.ngo@example.com'],
-                    ['Lý Khánh Linh', '2003-08-16', 'F', 'Thanh Hóa', 'Sinh viên', null],
-                    ['Vương Thảo Nhi', '2004-02-11', 'F', 'Nghệ An', 'Sinh viên', null, ['no_account' => true]]
-                ]
-            ],
-            'b103' => [
-                'room' => 'B103', 'start' => [-10, 1], 'ended' => [-4, 31], 'profile' => 'punctual', 'method' => 'cash',
-                'people' => [
-                    ['Đỗ Văn Hải', '1987-04-04', 'M', 'Nam Định', 'Thợ xây', 'hai.do@example.com'],
-                    ['Trần Thị Yến', '1989-10-21', 'F', 'Nam Định', 'Buôn bán nhỏ', null],
-                    ['Đỗ Minh Khang', '2018-09-09', 'M', 'Nam Định', 'Trẻ em', null, ['no_id' => true, 'status' => TenantInfoStatus::Draft]]
+                    ['Ngô Thị Mai', '2003-05-27', 'F', 'Thanh Hóa', 'Sinh viên', 'chuho9@gmail.com'],
+                    ['Lý Khánh Linh', '2003-08-16', 'F', 'Thanh Hóa', 'Sinh viên', null]
                 ]
             ],
             'b201' => [
-                'room' => 'B201', 'start' => [-3, 1], 'prev' => 'b103', 'same_people_as' => 'b103', 'profile' => 'installments', 'method' => 'cash',
-                'note' => 'Chuyển từ phòng B103 sang.'
+                'room' => 'B201', 'start' => [-10, 1], 'method' => 'cash',
+                'people' => [
+                    ['Đỗ Văn Hải', '1987-04-04', 'M', 'Nam Định', 'Thợ xây', 'chuho10@gmail.com'],
+                    ['Trần Thị Yến', '1989-10-21', 'F', 'Nam Định', 'Buôn bán nhỏ', null]
+                ]
             ],
             'b202' => [
-                'room' => 'B202', 'start' => [-7, 10], 'profile' => 'late', 'method' => 'transfer', 'unpaid_from' => -1,
-                'people' => [['Cao Thị Thanh', '1997-12-12', 'F', 'Hà Nội', 'Nhân viên spa', 'thanh.cao@example.com']]
+                'room' => 'B202', 'start' => [-6, 1], 'method' => 'transfer',
+                'people' => [['Cao Thị Thanh', '1997-12-12', 'F', 'Hà Nội', 'Nhân viên spa', 'chuho11@gmail.com']]
             ],
             'b203' => [
-                'room' => 'B203', 'start' => [0, 15], 'document' => 'pending', 'profile' => 'punctual', 'method' => 'transfer',
+                'room' => 'B203', 'start' => [-5, 1],
                 'people' => [
-                    ['Mai Xuân Trường', '1996-03-28', 'M', 'Thái Bình', 'Nhân viên IT', 'truong.mai@example.com', ['status' => TenantInfoStatus::Submitted, 'no_account' => true]],
-                    ['Lương Thị Hoa', '1997-07-07', 'F', 'Thái Bình', 'Thiết kế đồ họa', null, ['status' => TenantInfoStatus::Submitted, 'no_account' => true]]
+                    ['Mai Xuân Trường', '1996-03-28', 'M', 'Thái Bình', 'Nhân viên IT', 'chuho12@gmail.com'],
+                    ['Lương Thị Hoa', '1997-07-07', 'F', 'Thái Bình', 'Thiết kế đồ họa', null]
                 ]
             ]
         ];

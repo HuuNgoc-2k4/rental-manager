@@ -148,7 +148,7 @@ Doanh thu theo tháng và theo khu, tỉ lệ lấp phòng, tiêu thụ điện 
 
 **Đã làm — menu "Báo cáo"** (`manage.reports.*`; thẻ "Thực thu tháng này" và "Còn phải thu" ở Tổng quan):
 
-- Bộ lọc khu / năm / kỳ điện nước (giá trị sai tự về mặc định). Doanh thu 12 tháng: **phải thu theo kỳ phiếu thu** (không tính nháp, đã hủy) và **thực thu theo ngày thu** (bỏ biên lai đã hủy và phần trừ cọc) — hai số lệch nhau là bình thường vì kỳ M thu vào tháng M+1. Tỉ lệ lấp đầy hiện tại (tổng và theo khu), tiêu thụ điện / nước theo phòng của kỳ, đường dẫn sang bảng công nợ theo tuổi nợ. Biểu đồ bằng thanh CSS, không thêm thư viện. Xuất doanh thu theo tháng ra CSV.
+- Bộ lọc khu / tháng / năm (giá trị sai tự về mặc định). Mặc định "Cả năm", khi đó kỳ điện nước chọn riêng. Chọn một tháng thì thẻ thực thu, biến động, cơ cấu nguồn thu, bảng so sánh khu, điện nước và file CSV theo tháng đó, hai biểu đồ 12 tháng giữ nguyên và tô đậm tháng đang chọn. Tỉ lệ thu hồi của một tháng tính trên chính phiếu kỳ đó. Lấp đầy, tiền cọc, nợ luôn là số hiện tại. Doanh thu 12 tháng: **phải thu theo kỳ phiếu thu** (không tính nháp, đã hủy) và **thực thu theo ngày thu** (bỏ biên lai đã hủy và phần trừ cọc) — hai số lệch nhau là bình thường vì kỳ M thu vào tháng M+1. Tỉ lệ lấp đầy hiện tại (tổng và theo khu), tiêu thụ điện / nước theo phòng của kỳ, đường dẫn sang bảng công nợ theo tuổi nợ. Biểu đồ bằng thanh CSS, không thêm thư viện. Xuất doanh thu theo tháng ra CSV.
 - **Phân quyền giữ 3 vai trò** (admin / chủ hộ / thành viên): admin quản lý toàn bộ; chủ hộ và thành viên chỉ vào cổng hộ thuê, xem phiếu thu đã chốt của hộ mình; mọi route `manage.*` (kể cả công nợ, nhắc, báo cáo) trả 403 cho họ. Không có vai trò quản lý theo khu.
 
 ## 4. Phần AI — mô hình YOLO tự huấn luyện, hai tầng

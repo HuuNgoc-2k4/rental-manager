@@ -334,19 +334,20 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
-     * Tổng tiền theo loại khoản mục (tiền phòng, điện, nước, dịch vụ, phát sinh) của phiếu đã phát hành trong năm.
+     * Tổng tiền theo loại khoản mục (tiền phòng, điện, nước, dịch vụ, phát sinh) của phiếu đã phát hành trong năm hoặc trong một kỳ.
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @param int|null $propertyId
      * @return array<string, int>
      */
-    public function sumItemsByTypeInYear(int $year, ?int $propertyId = null): array
+    public function sumItemsByType(int $year, ?int $month = null, ?int $propertyId = null): array
     {
         return InvoiceItem::query()
             ->join('invoices', 'invoices.id', '=', 'invoice_items.invoice_id')
             ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
             ->whereIn('invoices.status', InvoiceStatus::billedValues())
-            ->where('invoices.period', 'like', $year.'-%')
+            ->where('invoices.period', 'like', $this->periodPattern($year, $month))
             ->when($propertyId, fn ($q) => $q->where('rooms.property_id', $propertyId))
             ->selectRaw('invoice_items.type, SUM(invoice_items.amount) as total')
             ->groupBy('invoice_items.type')
@@ -356,22 +357,35 @@ class InvoiceRepository extends BaseRepository implements InvoiceRepositoryInter
     }
 
     /**
-     * Tổng phải thu theo khu trọ trong một năm.
+     * Tổng phải thu và phần đã thu của chính các phiếu đó theo khu trọ, trong năm hoặc trong một kỳ.
      *
      * @param int $year
-     * @return array<int, int>
+     * @param int|null $month 1-12, null = cả năm
+     * @return array<int, array{billed: int, paid: int}>
      */
-    public function sumBilledByPropertyInYear(int $year): array
+    public function sumBilledByProperty(int $year, ?int $month = null): array
     {
         return $this->newQuery()
             ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
             ->whereIn('invoices.status', InvoiceStatus::billedValues())
-            ->where('invoices.period', 'like', $year.'-%')
-            ->selectRaw('rooms.property_id, SUM(invoices.total) as total')
+            ->where('invoices.period', 'like', $this->periodPattern($year, $month))
+            ->selectRaw('rooms.property_id, SUM(invoices.total) as billed, SUM(invoices.paid_amount) as paid')
             ->groupBy('rooms.property_id')
-            ->pluck('total', 'property_id')
-            ->map(fn ($total) => (int) $total)
+            ->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->property_id => ['billed' => (int) $row->billed, 'paid' => (int) $row->paid]])
             ->all();
+    }
+
+    /**
+     * Mẫu LIKE cho cột period (Y-m): cả năm hoặc đúng một tháng.
+     *
+     * @param int $year
+     * @param int|null $month
+     * @return string
+     */
+    private function periodPattern(int $year, ?int $month): string
+    {
+        return $month ? sprintf('%d-%02d', $year, $month) : $year.'-%';
     }
 
     /**

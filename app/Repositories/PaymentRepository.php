@@ -36,19 +36,24 @@ class PaymentRepository extends BaseRepository implements PaymentRepositoryInter
     }
 
     /**
-     * Tiền thực thu theo từng khu trọ trong một năm (bỏ phiếu đã hủy và bỏ phần trừ cọc).
+     * Tiền thực thu theo từng khu trọ trong một năm hoặc một tháng (bỏ phiếu đã hủy và bỏ phần trừ cọc).
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @return array<int, int>
      */
-    public function sumCollectedByPropertyInYear(int $year): array
+    public function sumCollectedByProperty(int $year, ?int $month = null): array
     {
+        $from = Carbon::create($year, $month ?? 1);
+        $until = $month ? $from->copy()->addMonth() : $from->copy()->addYear();
+
         return $this->newQuery()
             ->join('invoices', 'invoices.id', '=', 'payments.invoice_id')
             ->join('rooms', 'rooms.id', '=', 'invoices.room_id')
             ->whereNull('payments.voided_at')
             ->where('payments.method', '!=', PaymentMethod::Deposit->value)
-            ->whereBetween('payments.paid_at', [$year.'-01-01', $year.'-12-31'])
+            ->where('payments.paid_at', '>=', $from->toDateString())
+            ->where('payments.paid_at', '<', $until->toDateString())
             ->selectRaw('rooms.property_id, SUM(payments.amount) as total')
             ->groupBy('rooms.property_id')
             ->pluck('total', 'property_id')

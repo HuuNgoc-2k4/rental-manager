@@ -44,10 +44,10 @@ class ReportService
     ) {}
 
     /**
-     * Bộ lọc hợp lệ (giá trị sai thì về mặc định: năm nay, kỳ chốt số mặc định, mọi khu).
+     * Bộ lọc hợp lệ (giá trị sai thì về mặc định: năm nay, cả năm, kỳ chốt số mặc định, mọi khu). Chọn tháng thì kỳ điện nước đi theo tháng đó.
      *
-     * @param array $input year, period, property_id từ request
-     * @return array{year: int, period: string, property_id: int|null}
+     * @param array $input year, month, period, property_id từ request
+     * @return array{year: int, month: int|null, period: string, property_id: int|null}
      */
     public function resolveFilters(array $input): array
     {
@@ -62,9 +62,14 @@ class ReportService
             $propertyId = null;
         }
 
+        $year = $errors->has('year') ? $currentYear : (int) $input['year'];
+        $month = !$errors->has('month') && !empty($input['month']) ? (int) $input['month'] : null;
+        $period = $errors->has('period') ? $this->readingService->defaultPeriod() : $input['period'];
+
         return [
-            'year' => $errors->has('year') ? $currentYear : (int) $input['year'],
-            'period' => $errors->has('period') ? $this->readingService->defaultPeriod() : $input['period'],
+            'year' => $year,
+            'month' => $month,
+            'period' => $month ? sprintf('%d-%02d', $year, $month) : $period,
             'property_id' => $propertyId
         ];
     }
@@ -315,15 +320,16 @@ class ReportService
     }
 
     /**
-     * Cơ cấu nguồn thu trong năm (tiền phòng, điện, nước, dịch vụ, phát sinh).
+     * Cơ cấu nguồn thu trong năm hoặc trong một kỳ (tiền phòng, điện, nước, dịch vụ, phát sinh).
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @param int|null $propertyId
      * @return array{items: array<int, array{type: string, label: string, color: string, amount: int, share: int}>, total: int}
      */
-    public function getRevenueBreakdown(int $year, ?int $propertyId = null): array
+    public function getRevenueBreakdown(int $year, ?int $month = null, ?int $propertyId = null): array
     {
-        $sums = $this->invoiceRepository->sumItemsByTypeInYear($year, $propertyId);
+        $sums = $this->invoiceRepository->sumItemsByType($year, $month, $propertyId);
         $meta = [
             InvoiceItemType::Rent->value => ['Tiền phòng', '#0f766e'],
             InvoiceItemType::Electric->value => ['Tiền điện', '#f59e0b'],
@@ -361,28 +367,31 @@ class ReportService
     }
 
     /**
-     * Bảng so sánh hiệu quả vận hành và tài chính từng khu trọ trong năm.
+     * Bảng so sánh hiệu quả vận hành và tài chính từng khu trọ trong năm hoặc trong một tháng.
+     * Tỷ lệ thu hồi của một tháng tính trên chính phiếu kỳ đó, vì tiền kỳ M thường nộp ở tháng M+1 nên không so với thực thu trong tháng được.
      *
      * @param int $year
-     * @param int|null $propertyId
+     * @param int|null $month 1-12, null = cả năm
      * @param array<string, mixed> $portfolio
      * @param array<int, int> $debtByProperty
      * @return Collection
      */
-    public function getPropertyPerformance(int $year, ?int $propertyId, array $portfolio, array $debtByProperty): Collection
+    public function getPropertyPerformance(int $year, ?int $month, array $portfolio, array $debtByProperty): Collection
     {
-        $billedByProperty = $this->invoiceRepository->sumBilledByPropertyInYear($year);
-        $collectedByProperty = $this->paymentRepository->sumCollectedByPropertyInYear($year);
+        $billedByProperty = $this->invoiceRepository->sumBilledByProperty($year, $month);
+        $collectedByProperty = $this->paymentRepository->sumCollectedByProperty($year, $month);
 
-        return $portfolio['properties']->map(function (array $row) use ($billedByProperty, $collectedByProperty, $debtByProperty) {
+        return $portfolio['properties']->map(function (array $row) use ($month, $billedByProperty, $collectedByProperty, $debtByProperty) {
             $id = $row['property']->id;
-            $billed = (int) ($billedByProperty[$id] ?? 0);
-            $collected = (int) ($collectedByProperty[$id] ?? 0);
+            ['billed' => $billed, 'paid' => $paid] = $billedByProperty[$id] ?? ['billed' => 0, 'paid' => 0];
+            $collected = $collectedByProperty[$id] ?? 0;
+            $recovered = $month ? $paid : $collected;
 
             return $row + [
-                'billed_year' => $billed,
-                'collected_year' => $collected,
-                'collection_rate' => $billed > 0 ? (int) round($collected * 100 / $billed) : null,
+                'billed' => $billed,
+                'collected' => $collected,
+                'recovered' => $recovered,
+                'collection_rate' => $billed > 0 ? (int) round($recovered * 100 / $billed) : null,
                 'debt_remaining' => (int) ($debtByProperty[$id] ?? 0)
             ];
         });
@@ -408,20 +417,23 @@ class ReportService
     }
 
     /**
-     * Dòng CSV doanh thu theo tháng.
+     * Dòng CSV doanh thu: 12 tháng kèm dòng cả năm, hoặc chỉ tháng đang lọc.
      *
      * @param int $year
+     * @param int|null $month 1-12, null = cả năm
      * @param int|null $propertyId
      * @return array<int, array<int, string|int>>
      */
-    public function exportRevenueRows(int $year, ?int $propertyId = null): array
+    public function exportRevenueRows(int $year, ?int $month = null, ?int $propertyId = null): array
     {
         $revenue = $this->getRevenue($year, $propertyId);
         $rows = [['Tháng', 'Phải thu theo kỳ', 'Thực thu']];
-        foreach ($revenue['rows'] as $row) {
+        foreach ($month ? [$revenue['rows'][$month - 1]] : $revenue['rows'] as $row) {
             $rows[] = [Carbon::parse($row['month'].'-01')->format('m/Y'), $row['billed'], $row['collected']];
         }
-        $rows[] = ['Cả năm', $revenue['totals']['billed'], $revenue['totals']['collected']];
+        if (!$month) {
+            $rows[] = ['Cả năm', $revenue['totals']['billed'], $revenue['totals']['collected']];
+        }
 
         return $rows;
     }

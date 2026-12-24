@@ -84,7 +84,7 @@ Văn bản là **bản chụp**: đổi hồ sơ khách hay giá phòng về sau
 ### 04. Chốt chỉ số
 Mỗi kỳ, mỗi phòng: chỉ số điện và nước đầu kỳ / cuối kỳ, tiêu thụ tự tính. Kèm ảnh đồng hồ làm bằng chứng.
 
-Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (mấy chữ số nguyên, mấy chữ số thập phân — đồng hồ nước cơ thường 5 số đen + vòng đỏ). Đây là chốt chặn quan trọng nhất: mô hình đọc ra số chữ số không khớp khai báo thì chặn ngay, và thế là diệt được nhóm lỗi lệch bậc 10× / 100×.
+Khai báo **số chữ số của từng đồng hồ** ngay khi setup phòng (mấy chữ số nguyên, mấy chữ số thập phân — đồng hồ nước cơ thường 5 số đen + vài số đỏ, **chỉ khai số đen, số lẻ để 0** vì model bỏ qua số đỏ và tiền nước tính theo m³ chẵn). Đây là chốt chặn quan trọng nhất: mô hình đọc ra số chữ số không khớp khai báo thì chặn ngay, và thế là diệt được nhóm lỗi lệch bậc 10× / 100×.
 
 **Đã làm — menu "Chốt chỉ số"** (`manage.meter-readings.index`, tab "Chốt số" ở thanh dưới mobile):
 

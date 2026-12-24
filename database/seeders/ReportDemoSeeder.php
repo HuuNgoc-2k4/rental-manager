@@ -214,7 +214,8 @@ class ReportDemoSeeder extends Seeder
                 $this->rooms[$name] = $room;
                 $index++;
 
-                foreach ([MeterType::Electric->value => [0, mt_rand(800, 3000)], MeterType::Water->value => [1, mt_rand(400, 2200) / 10]] as $meterType => [$decimals, $initial]) {
+                // Chỉ khai số đen: model quét ảnh bỏ qua số đỏ, khai thêm số lẻ thì ảnh nào cũng bị từ chối.
+                foreach ([MeterType::Electric->value => mt_rand(800, 3000), MeterType::Water->value => mt_rand(40, 220)] as $meterType => $initial) {
                     if ($name === self::PHOTO_ROOM && $meterType === MeterType::Electric->value) {
                         $initial = self::PHOTO_ROOM_INITIAL;
                     }
@@ -222,7 +223,7 @@ class ReportDemoSeeder extends Seeder
                         'room_id' => $room->id,
                         'type' => $meterType,
                         'integer_digits' => 5,
-                        'decimal_digits' => $decimals,
+                        'decimal_digits' => 0,
                         'initial_reading' => $initial,
                         'installed_at' => $this->today->copy()->subYear()->toDateString()
                     ], $this->today->copy()->subYear());
@@ -416,7 +417,7 @@ class ReportDemoSeeder extends Seeder
         $jitter = mt_rand(850, 1150) / 1000;
         $usage = $type === MeterType::Electric->value
             ? max(5, (int) round((self::ELECTRIC_BASE + self::ELECTRIC_PER_PERSON * $occupancy['persons']) * self::SEASON[$month] * $jitter * $occupancy['fraction']))
-            : max(0.5, round(self::WATER_PER_PERSON * $occupancy['persons'] * $jitter * $occupancy['fraction'], 1));
+            : max(1, (int) round(self::WATER_PER_PERSON * $occupancy['persons'] * $jitter * $occupancy['fraction']));
 
         $state = &$this->meterState[$roomName][$type];
         $newLast = round($state['last'] + $usage, 3);

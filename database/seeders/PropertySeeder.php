@@ -54,12 +54,13 @@ class PropertySeeder extends Seeder
             return;
         }
 
-        foreach ([MeterType::Electric->value => 0, MeterType::Water->value => 1] as $type => $decimalDigits) {
+        // Chỉ khai số đen: model quét ảnh bỏ qua số đỏ, khai thêm số lẻ thì ảnh nào cũng bị từ chối.
+        foreach ([MeterType::Electric->value, MeterType::Water->value] as $type) {
             RoomMeter::query()->create([
                 'room_id' => $room->id,
                 'type' => $type,
                 'integer_digits' => 5,
-                'decimal_digits' => $decimalDigits,
+                'decimal_digits' => 0,
                 'initial_reading' => 0,
                 'installed_at' => now()->subYear()->toDateString()
             ]);

@@ -936,8 +936,9 @@ class ReportDemoSeeder extends Seeder
     private function scenario(): array
     {
         return [
+            // Còn thiếu 50.000 đ, để chuyển khoản thật bằng mã QR lúc demo.
             'a101' => [
-                'room' => 'A101', 'start' => [-15, 1], 'method' => 'transfer', 'sepay' => true,
+                'room' => 'A101', 'start' => [-15, 1], 'method' => 'transfer', 'unpaid' => 0, 'remaining' => self::LIVE_TRANSFER_AMOUNT,
                 'people' => [
                     ['Nguyễn Văn An', '1995-05-20', 'M', 'Hà Nội', 'Nhân viên văn phòng', 'chuho1@gmail.com'],
                     ['Trần Thị Bích', '1996-08-02', 'F', 'Hà Nội', 'Kế toán', null]
@@ -955,9 +956,8 @@ class ReportDemoSeeder extends Seeder
                 'room' => 'A103', 'start' => [-8, 15], 'method' => 'transfer',
                 'people' => [['Đặng Thu Hà', '1994-02-14', 'F', 'Hải Phòng', 'Nhân viên ngân hàng', 'chuho4@gmail.com']]
             ],
-            // Còn thiếu 50.000 đ, để chuyển khoản thật bằng mã QR lúc demo.
             'a201' => [
-                'room' => 'A201', 'start' => [-14, 1], 'method' => 'cash', 'unpaid' => 0, 'remaining' => self::LIVE_TRANSFER_AMOUNT,
+                'room' => 'A201', 'start' => [-14, 1], 'method' => 'transfer', 'sepay' => true,
                 'people' => [['Vũ Thị Hoa', '1990-04-12', 'F', 'Thái Bình', 'Giáo viên', 'chuho5@gmail.com']]
             ],
             // Đã trả phòng và tất toán xong, phòng đang trống.

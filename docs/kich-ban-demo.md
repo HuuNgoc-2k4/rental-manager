@@ -9,12 +9,13 @@ php artisan demo:reset
 ```
 
 - Lệnh **xóa toàn bộ dữ liệu** của database trong `.env` rồi dựng lại dữ liệu demo, có hỏi lại trước khi chạy (`--force` để bỏ qua). Tài khoản nhận tiền đã cài được giữ nguyên. Chạy lại trước mỗi buổi demo.
-- Mở sẵn và đăng nhập trước 2 cửa sổ, mật khẩu chung là `password`:
+- Mở sẵn và đăng nhập trước 3 cửa sổ, mật khẩu chung là `password`:
 
 | Cửa sổ | Tài khoản | Trang mở sẵn |
 | --- | --- | --- |
 | Thường | `admin@gmail.com` | Tổng quan |
 | Ẩn danh | `chuho2@gmail.com` (Kiều Anh Tuấn, chủ hộ A303) | Hợp đồng |
+| Trình duyệt khác | `chuho1@gmail.com` (Nguyễn Văn An, chủ hộ A101) | Phiếu thu |
 
 - Để sẵn ảnh công tơ `meter-reader/data/eval-real/vn3.jpg` trên máy trình chiếu. Quét thử một lần trước buổi demo rồi đóng lại, không lưu.
 
@@ -42,13 +43,13 @@ Sang cửa sổ ẩn danh, tải lại trang **Hợp đồng** → **Đồng ý 
 ### 4. Khách xem và trả tiền (1 phút)
 - Cửa sổ ẩn danh: **Phiếu thu** → mở phiếu vừa lập, có chi tiết điện nước và mã QR chuyển khoản.
 - Admin: **Sổ phiếu thu** → mở phiếu A303 → ghi nhận tiền mặt, **Lưu khoản thu**. Phiếu chuyển sang đã thu.
-- Chuyển khoản thật, chỉ **50.000 đ**: **Thu tiền tháng** → phòng **A201** (khách đã trả tiền mặt, còn thiếu 50.000) → mở mã QR, quét bằng app ngân hàng rồi chuyển. Đợi vài giây, tải lại trang: SePay tự gạch, phiếu chuyển sang đã thu đủ.
-- Không tiện chuyển thì mở phiếu A101, khoản này đã được SePay tự gạch sẵn.
+- Chuyển khoản thật, chỉ **50.000 đ**: cửa sổ `chuho1` → mở phiếu tháng này của **A101** (đã trả gần đủ, còn thiếu 50.000) → quét mã QR bằng app ngân hàng rồi chuyển. Đợi vài giây, tải lại trang: SePay tự gạch, phiếu chuyển sang đã thu đủ.
+- Không tiện chuyển thì mở phiếu A201 ở cửa sổ admin, khoản này đã được SePay tự gạch sẵn.
 
 ### 5. Công nợ và trả phòng (1 phút)
 - **Công nợ & Tất toán**: chỉ **A102** quá hạn, đúng một phiếu gần nhất. Hệ thống tự gửi nhắc.
 - Phòng **B102** sắp hết hạn: Thao tác → **Trả phòng và tất toán** → **Tính lại đến ngày ...** → nhập hư hỏng `200000` → **Tất toán và trả phòng**. Cọc tự trừ phiếu cuối và hư hỏng, còn lại hoàn cho khách.
-- Demo từ ngày 1 đến 10: chọn ngày trả là ngày cuối tháng trước. Từ ngày 6 đến 10 thì phiếu của A201 và B102 cũng vừa quá hạn.
+- Demo từ ngày 1 đến 10: chọn ngày trả là ngày cuối tháng trước. Từ ngày 6 đến 10 thì phiếu của A101 và B102 cũng vừa quá hạn.
 
 ### 6. Kết (15 giây)
 Quay lại **Tổng quan**: tiền thu và số phòng trống đã thay đổi theo những gì vừa làm.

@@ -122,25 +122,6 @@ class PaymentController extends Controller
     }
 
     /**
-     * Đồng bộ thủ công các giao dịch chuyển khoản mới nhất từ SePay để gạch nợ ngay.
-     *
-     * @param Request $request
-     * @return RedirectResponse|JsonResponse
-     */
-    public function syncSepay(Request $request)
-    {
-        // 1. Gọi Service kéo giao dịch từ SePay
-        $result = $this->sepayService->syncRecentTransactions($request->user());
-
-        // 2. Phản hồi
-        if ($request->expectsJson()) {
-            return response()->json($result, $result['status'] ? 200 : 422);
-        }
-
-        return back()->with($result['status'] ? 'success' : 'error', $result['message']);
-    }
-
-    /**
      * Kiểm tra giao dịch trên SePay cho đúng một phiếu thu (giới hạn 5 giây mỗi lần bấm).
      *
      * @param Request $request

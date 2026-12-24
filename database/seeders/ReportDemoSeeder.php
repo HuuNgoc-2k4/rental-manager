@@ -88,6 +88,9 @@ class ReportDemoSeeder extends Seeder
 
     private const SEPAY_REFERENCE = 'FT26DEMO0001';
 
+    /** Số tiền còn thiếu của phiếu dùng để chuyển khoản thật lúc demo, mã QR sinh ra đúng số này. */
+    private const LIVE_TRANSFER_AMOUNT = 50000;
+
     /** Hai toà, mỗi phòng: [diện tích m², giá thuê, loại phòng]. */
     private const BUILDINGS = [
         ['name' => 'Toà A', 'address' => 'Ngõ 12 Nguyễn Trãi, Thanh Xuân, Hà Nội', 'note' => 'Toà 3 tầng, có thang bộ, chỗ để xe tầng trệt.', 'rooms' => [
@@ -533,7 +536,7 @@ class ReportDemoSeeder extends Seeder
     }
 
     /**
-     * Khách trả đủ trong vài ngày sau khi có phiếu. Chỉ phiếu ở kỳ `unpaid` của hợp đồng là chưa thu.
+     * Khách trả đủ trong vài ngày sau khi có phiếu. Chỉ phiếu ở kỳ `unpaid` của hợp đồng là chưa thu, hoặc còn thiếu `remaining`.
      *
      * @param array<string, mixed> $contractSpec
      * @param array<string, mixed> $spec
@@ -543,7 +546,9 @@ class ReportDemoSeeder extends Seeder
     private function planPayments(array $contractSpec, array $spec, int $offset): array
     {
         if ($offset === ($contractSpec['unpaid'] ?? null)) {
-            return [];
+            return isset($contractSpec['remaining'])
+                ? [['amount' => $spec['total'] - $contractSpec['remaining'], 'paid_at' => $spec['issued_at']->copy()->startOfDay(), 'method' => $this->pickMethod($contractSpec['method']), 'note' => null]]
+                : [];
         }
         if ($offset === 0 && !empty($contractSpec['sepay'])) {
             return [['amount' => $spec['total'], 'paid_at' => $this->today->copy(), 'method' => PaymentMethod::Transfer->value,
@@ -659,7 +664,7 @@ class ReportDemoSeeder extends Seeder
         foreach ($this->invoiceSpecs as $spec) {
             $entry = $this->contracts[$spec['contract']];
             $primary = $entry['people'][0];
-            if ($spec['payments']) {
+            if (array_sum(array_column($spec['payments'], 'amount')) >= $spec['total']) {
                 continue;
             }
 
@@ -924,7 +929,7 @@ class ReportDemoSeeder extends Seeder
 
     /**
      * Hợp đồng của từng phòng, mốc thời gian theo at(). Khách: [tên, ngày sinh, M/F, tỉnh, nghề, email]; người đầu tiên là chủ hộ.
-     * document: bỏ trống = đã duyệt, 'draft' hoặc NO_DOCUMENT. unpaid: đúng một kỳ chưa thu (offset), sepay: kỳ hiện tại trả qua SePay.
+     * document: bỏ trống = đã duyệt, 'draft' hoặc NO_DOCUMENT. unpaid: đúng một kỳ chưa thu (offset), remaining: kỳ đó đã trả gần đủ, chỉ còn thiếu số này, sepay: kỳ hiện tại trả qua SePay.
      *
      * @return array<string, array<string, mixed>>
      */
@@ -950,8 +955,9 @@ class ReportDemoSeeder extends Seeder
                 'room' => 'A103', 'start' => [-8, 15], 'method' => 'transfer',
                 'people' => [['Đặng Thu Hà', '1994-02-14', 'F', 'Hải Phòng', 'Nhân viên ngân hàng', 'chuho4@gmail.com']]
             ],
+            // Còn thiếu 50.000 đ, để chuyển khoản thật bằng mã QR lúc demo.
             'a201' => [
-                'room' => 'A201', 'start' => [-14, 1], 'method' => 'cash', 'unpaid' => 0,
+                'room' => 'A201', 'start' => [-14, 1], 'method' => 'cash', 'unpaid' => 0, 'remaining' => self::LIVE_TRANSFER_AMOUNT,
                 'people' => [['Vũ Thị Hoa', '1990-04-12', 'F', 'Thái Bình', 'Giáo viên', 'chuho5@gmail.com']]
             ],
             // Đã trả phòng và tất toán xong, phòng đang trống.

@@ -119,7 +119,6 @@ Route::middleware(['auth', 'check.status', 'password.changed'])->group(function 
         Route::post('contracts/{contract}/invoices', [InvoiceController::class, 'store'])->name('contracts.invoices.store');
         Route::post('invoices/{invoice}/payments', [PaymentController::class, 'store'])->name('invoices.payments.store');
         Route::post('invoices/{invoice}/verify-payment', [PaymentController::class, 'verifySepay'])->name('invoices.verify-payment');
-        Route::post('payments/sync-sepay', [PaymentController::class, 'syncSepay'])->name('payments.sync-sepay');
         Route::post('payments/{payment}/void', [PaymentController::class, 'void'])->name('payments.void');
         Route::get('payments/{payment}/receipt', [PaymentController::class, 'receipt'])->name('payments.receipt');
         Route::prefix('payment-accounts')->name('payment-accounts.')->group(function () {

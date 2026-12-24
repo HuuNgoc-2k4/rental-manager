@@ -130,10 +130,9 @@ class SepayService
     /**
      * Kéo danh sách giao dịch tiền vào gần nhất từ SePay User API v2 và tự động gạch nợ phiếu thu khớp mã.
      *
-     * @param User|null $actor
      * @return array{status: bool, message: string, matched: int, skipped: int}
      */
-    public function syncRecentTransactions(?User $actor = null): array
+    public function syncRecentTransactions(): array
     {
         $fetched = $this->fetchIncomingTransactions();
         if (!$fetched['status']) {
@@ -144,7 +143,7 @@ class SepayService
         $skipped = 0;
 
         foreach ($fetched['transactions'] as $tx) {
-            $result = $this->processTransaction($tx, $actor);
+            $result = $this->processTransaction($tx);
 
             if ($result['matched']) {
                 $matched++;

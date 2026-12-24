@@ -57,16 +57,6 @@
                 <i data-lucide="scan-line" class="w-4 h-4"></i> Quét camera
             </button>
         @endif
-        @if($rows->isNotEmpty())
-            <button type="button" id="field-walk-toggle" onclick="window.toggleFieldWalkMode()" class="btn btn-outline flex-1 sm:flex-none">
-                <i data-lucide="smartphone" class="w-4 h-4"></i> Đi ghi số
-            </button>
-        @endif
-        @if($sepaySyncEnabled)
-            <button type="button" id="sepay-sync-btn" data-url="{{ route('manage.payments.sync-sepay') }}" class="btn btn-outline flex-1 sm:flex-none">
-                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Đồng bộ SePay
-            </button>
-        @endif
         <a href="{{ route('manage.invoices.export', ['period' => $period]) }}" class="btn btn-outline flex-1 sm:flex-none">
             <i data-lucide="download" class="w-4 h-4"></i> Xuất Excel
         </a>
@@ -154,29 +144,11 @@
                 </div>
             </div>
 
-            {{-- Thanh điều hướng chế độ Đi ghi số từng phòng (Field-Walk Mode) --}}
-            <div id="field-walk-bar" class="hidden card border-teal-200 bg-teal-50/70 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div class="flex items-center gap-2 min-w-0">
-                    <span class="w-7 h-7 rounded-lg bg-teal-700 text-white flex items-center justify-center shrink-0">
-                        <i data-lucide="scan-line" class="w-4 h-4"></i>
-                    </span>
-                    <div class="min-w-0">
-                        <p id="field-walk-position" class="text-sm font-bold text-teal-950 truncate">Chế độ đi ghi số</p>
-                        <p class="text-xs text-teal-800/80">Chụp ảnh hoặc nhập chỉ số, sau đó bấm Lưu và sang phòng kế tiếp.</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                    <button type="button" id="field-walk-prev" onclick="window.stepFieldWalk(-1)" class="btn btn-outline btn-sm">Trước</button>
-                    <button type="button" id="field-walk-save-next" onclick="window.saveAndNextFieldWalk()" class="btn btn-primary btn-sm flex-1 sm:flex-none">Lưu &amp; Tiếp</button>
-                    <button type="button" id="field-walk-next" onclick="window.stepFieldWalk(1)" class="btn btn-outline btn-sm">Sau</button>
-                </div>
-            </div>
-
             <form id="sheet-form" method="POST" action="{{ route('manage.meter-readings.store') }}" enctype="multipart/form-data" data-sepay-mode="{{ $sepayMode }}">
                 @csrf
                 <input type="hidden" name="period" value="{{ $period }}">
 
-                <div id="sheet-card" class="card overflow-hidden">
+                <div id="sheet-card" class="card overflow-hidden lg:overflow-x-auto">
                     <div class="hidden lg:grid lg:grid-cols-[minmax(9rem,1fr)_minmax(19.5rem,1.4fr)_minmax(19.5rem,1.4fr)_minmax(14rem,1.2fr)] gap-4 px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 text-xs font-medium text-slate-500">
                         <span>Phòng</span>
                         <span class="flex items-center gap-1.5"><i data-lucide="zap" class="w-3.5 h-3.5 text-amber-500"></i>Điện (kWh)</span>

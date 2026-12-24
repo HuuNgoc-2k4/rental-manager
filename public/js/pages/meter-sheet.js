@@ -1,49 +1,10 @@
 /**
  * Bảng chốt chỉ số điện nước & thu tiền theo kỳ:
  * - Nhập nhanh chỉ số, cảnh báo bất thường so với trung bình, AI đọc số từ ảnh (YOLO)
- * - Chế độ "Đi ghi số từng phòng" (Field-Walk Mode) tối ưu cầm 1 tay trên điện thoại
  * - Xem nhanh phiếu thu + mã VietQR + đối soát SePay & ghi nhận thanh toán
  */
 (function () {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
-    const sepaySyncBtn = document.getElementById('sepay-sync-btn');
-    if (sepaySyncBtn) {
-        sepaySyncBtn.addEventListener('click', async () => {
-            if (sepaySyncBtn.disabled) return;
-            const icon = sepaySyncBtn.querySelector('svg');
-            sepaySyncBtn.disabled = true;
-            icon?.classList.add('animate-spin');
-            try {
-                const response = await fetch(sepaySyncBtn.dataset.url, {
-                    method: 'POST',
-                    headers: { 'Accept': 'application/json', 'X-CSRF-TOKEN': csrfToken }
-                });
-                const result = await response.json();
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        toast: true,
-                        position: 'top-end',
-                        icon: result.status ? (result.matched > 0 ? 'success' : 'info') : 'error',
-                        title: result.message || 'Đã kiểm tra giao dịch SePay.',
-                        showConfirmButton: false,
-                        timer: 2600,
-                        customClass: { popup: 'rounded-xl' }
-                    });
-                }
-                if (result.status && result.matched > 0) {
-                    setTimeout(() => window.location.reload(), 900);
-                }
-            } catch (e) {
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({ toast: true, position: 'top-end', icon: 'error', title: 'Lỗi kết nối, vui lòng thử lại.', showConfirmButton: false, timer: 2400, customClass: { popup: 'rounded-xl' } });
-                }
-            } finally {
-                sepaySyncBtn.disabled = false;
-                icon?.classList.remove('animate-spin');
-            }
-        });
-    }
-
     const form = document.getElementById('sheet-form');
     if (!form) return;
 
@@ -70,16 +31,6 @@
     const propertySelect = document.getElementById('property-filter');
     const noMatch = document.getElementById('no-match');
 
-    // Chế độ đi ghi số từng phòng (Field-Walk Mode)
-    const walkToggleBtn = document.getElementById('field-walk-toggle');
-    const walkBar = document.getElementById('field-walk-bar');
-    const walkPositionEl = document.getElementById('field-walk-position');
-    const walkPrevBtn = document.getElementById('field-walk-prev');
-    const walkNextBtn = document.getElementById('field-walk-next');
-    const walkSaveNextBtn = document.getElementById('field-walk-save-next');
-
-    let fieldWalkMode = false;
-    let walkIndex = 0;
     let currentFilter = 'all';
     let saving = false;
     let modalVerifyTimer = null;
@@ -162,14 +113,18 @@
             return;
         }
 
+        // Desktop: nút nằm trong cột rộng cố định để số tiền và nút thẳng hàng giữa các phòng
+        const actionCol = 'flex items-center justify-end gap-1.5 shrink-0 lg:w-32';
+        const fullBtn = 'lg:w-full lg:px-2';
+
         if (stage === 'paid' && inv) {
             slot.innerHTML = `
                 <div class="flex items-center justify-between lg:justify-end gap-3">
                     <div class="lg:text-right">
-                        <p class="text-sm font-semibold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
+                        <p class="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">${window.formatVnd(inv.total)}</p>
                         <p class="text-[11px] font-medium text-emerald-600">Đã thu đủ</p>
                     </div>
-                    <button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm">Chi tiết</button>
+                    <div class="${actionCol}"><button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm ${fullBtn}">Chi tiết</button></div>
                 </div>`;
             return;
         }
@@ -179,13 +134,13 @@
                 ? `<p class="text-[11px] text-slate-500 tabular-nums">Còn / ${window.formatVnd(inv.total)}</p>`
                 : `<p class="text-[11px] text-slate-400">Hạn ${esc(inv.due_date)}</p>`;
             const actionButtons = sepayMode !== 'off'
-                ? `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-primary btn-sm px-3" title="Xem mã QR và thu tiền">
+                ? `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-primary btn-sm ${fullBtn}" title="Xem mã QR và thu tiền">
                         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> ${sepayMode === 'api' ? 'QR &amp; Xác nhận' : 'QR &amp; Thu tiền'}
                    </button>`
-                : `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm px-2.5" title="Xem mã QR và chi tiết">
-                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> QR
+                : `<button type="button" onclick="window.openInvoiceModal(${roomId})" class="btn btn-outline btn-sm px-2.5 lg:w-9 lg:px-0" title="Xem mã QR và chi tiết" aria-label="Xem mã QR và chi tiết">
+                        <i data-lucide="qr-code" class="w-3.5 h-3.5"></i><span class="lg:hidden">QR</span>
                    </button>
-                   <button type="button" onclick="window.confirmQuickPay(${roomId})" class="btn btn-success btn-sm px-2.5">
+                   <button type="button" onclick="window.confirmQuickPay(${roomId})" class="btn btn-success btn-sm px-2.5 lg:flex-1">
                         <i data-lucide="check" class="w-3.5 h-3.5"></i> Đã thu
                    </button>`;
             slot.innerHTML = `
@@ -194,17 +149,17 @@
                         <p class="text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">${window.formatVnd(inv.remaining)}</p>
                         ${partialNote}
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">${actionButtons}</div>
+                    <div class="${actionCol}">${actionButtons}</div>
                 </div>`;
             return;
         }
 
         if (!hasDoc) {
             slot.innerHTML = `
-                <div class="flex items-center justify-between lg:justify-end gap-2">
+                <div class="flex items-center justify-between lg:justify-end gap-2 lg:gap-3">
                     <span class="hidden lg:inline-flex badge bg-amber-50 text-amber-800 ring-amber-600/20">Chưa duyệt HĐ</span>
                     <span class="text-xs text-slate-500 lg:hidden">Cần duyệt hợp đồng để tạo QR</span>
-                    <a href="${roomUrl}" class="btn btn-outline btn-sm">Mở phòng</a>
+                    <div class="${actionCol}"><a href="${roomUrl}" class="btn btn-outline btn-sm ${fullBtn}">Mở phòng</a></div>
                 </div>`;
             return;
         }
@@ -213,12 +168,12 @@
             slot.innerHTML = `
                 <div class="flex items-center justify-between lg:justify-end gap-3">
                     <div class="lg:text-right">
-                        <p class="text-sm font-semibold text-slate-900 tabular-nums">${window.formatVnd(inv.total)}</p>
+                        <p class="text-sm font-semibold text-slate-900 tabular-nums whitespace-nowrap">${window.formatVnd(inv.total)}</p>
                         <p class="text-[11px] text-slate-400">Bản nháp cũ</p>
                     </div>
-                    <button type="button" onclick="window.issueOldDraft(${roomId}, this)" class="btn btn-soft btn-sm">
+                    <div class="${actionCol}"><button type="button" onclick="window.issueOldDraft(${roomId}, this)" class="btn btn-soft btn-sm ${fullBtn}">
                         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Tạo QR
-                    </button>
+                    </button></div>
                 </div>`;
             return;
         }
@@ -228,16 +183,17 @@
             slot.innerHTML = `
                 <div class="flex items-center justify-between lg:justify-end gap-2">
                     <span class="text-xs text-slate-400 lg:hidden">Đã đủ chỉ số</span>
-                    <button type="button" onclick="window.generateRoomInvoice(${roomId}, this)" class="btn btn-soft btn-sm">
+                    <div class="${actionCol}"><button type="button" onclick="window.generateRoomInvoice(${roomId}, this)" class="btn btn-soft btn-sm ${fullBtn}">
                         <i data-lucide="qr-code" class="w-3.5 h-3.5"></i> Tạo phiếu &amp; QR
-                    </button>
+                    </button></div>
                 </div>`;
             return;
         }
 
         slot.innerHTML = `
-            <div class="flex items-center justify-between lg:justify-end">
+            <div class="flex items-center justify-between lg:justify-end lg:gap-3">
                 <span class="text-xs text-slate-400">Chờ nhập đủ số</span>
+                <div class="hidden lg:block lg:w-32 shrink-0"></div>
             </div>`;
     };
 
@@ -293,8 +249,8 @@
 
         dirtyCountEl.textContent = dirtyMeters;
         if (dirtyRoomsEl) dirtyRoomsEl.textContent = dirtyRooms;
-        saveBar.classList.toggle('hidden', dirtyMeters === 0 || fieldWalkMode);
-        saveBar.classList.toggle('flex', dirtyMeters > 0 && !fieldWalkMode);
+        saveBar.classList.toggle('hidden', dirtyMeters === 0);
+        saveBar.classList.toggle('flex', dirtyMeters > 0);
     };
 
     const refreshMeter = (box) => {
@@ -816,47 +772,6 @@
         if (img && img.src) window.openPhotoLightbox(img.src, box.dataset.caption);
     };
 
-    // Chế độ đi ghi số từng phòng (Field-Walk Mode)
-    function getFilteredRooms() {
-        const keyword = searchInput.value.trim().toLowerCase();
-        const property = propertySelect ? propertySelect.value : '';
-        return rooms.filter((roomEl) => (currentFilter === 'all' || roomEl.dataset.stage === currentFilter)
-            && (keyword === '' || roomEl.dataset.search.includes(keyword))
-            && (property === '' || roomEl.closest('[data-property]').dataset.property === property));
-    }
-
-    window.toggleFieldWalkMode = function () {
-        fieldWalkMode = !fieldWalkMode;
-        walkIndex = 0;
-        if (walkToggleBtn) {
-            walkToggleBtn.classList.toggle('btn-primary', fieldWalkMode);
-            walkToggleBtn.classList.toggle('btn-outline', !fieldWalkMode);
-        }
-        walkBar?.classList.toggle('hidden', !fieldWalkMode);
-        applyFilter();
-        updateSummary();
-    };
-
-    window.stepFieldWalk = function (delta) {
-        const list = getFilteredRooms();
-        if (!list.length) return;
-        walkIndex = Math.max(0, Math.min(list.length - 1, walkIndex + delta));
-        applyFilter();
-        list[walkIndex]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    };
-
-    window.saveAndNextFieldWalk = async function () {
-        const list = getFilteredRooms();
-        const currentRoom = list[walkIndex];
-        if (!currentRoom) return;
-        const roomMeters = Array.from(currentRoom.querySelectorAll('[data-meter]'));
-        const ok = await saveBoxes(roomMeters, walkSaveNextBtn);
-        if (ok && walkIndex < list.length - 1) {
-            walkIndex++;
-            applyFilter();
-        }
-    };
-
     meters.forEach((box) => {
         const input = box.querySelector('[data-reading-input]');
         const fileInput = box.querySelector('[data-image-input]');
@@ -911,14 +826,12 @@
     });
 
     const applyFilter = () => {
-        const matched = getFilteredRooms();
-        if (walkIndex >= matched.length) walkIndex = Math.max(0, matched.length - 1);
-
-        const activeRoom = fieldWalkMode ? matched[walkIndex] : null;
-        rooms.forEach((roomEl) => {
-            const visible = fieldWalkMode ? roomEl === activeRoom : matched.includes(roomEl);
-            roomEl.classList.toggle('hidden', !visible);
-        });
+        const keyword = searchInput.value.trim().toLowerCase();
+        const property = propertySelect ? propertySelect.value : '';
+        const matched = rooms.filter((roomEl) => (currentFilter === 'all' || roomEl.dataset.stage === currentFilter)
+            && (keyword === '' || roomEl.dataset.search.includes(keyword))
+            && (property === '' || roomEl.closest('[data-property]').dataset.property === property));
+        rooms.forEach((roomEl) => roomEl.classList.toggle('hidden', !matched.includes(roomEl)));
 
         form.querySelectorAll('[data-property]').forEach((section) => {
             section.classList.toggle('hidden', !section.querySelector('[data-room]:not(.hidden)'));
@@ -926,15 +839,6 @@
 
         sheetCard?.classList.toggle('hidden', matched.length === 0);
         noMatch.classList.toggle('hidden', matched.length > 0);
-
-        if (fieldWalkMode && walkBar) {
-            walkBar.classList.toggle('hidden', matched.length === 0);
-            if (walkPositionEl && matched.length > 0) {
-                walkPositionEl.textContent = `Phòng ${matched[walkIndex].dataset.roomName} (${walkIndex + 1}/${matched.length})`;
-            }
-            if (walkPrevBtn) walkPrevBtn.disabled = walkIndex <= 0;
-            if (walkNextBtn) walkNextBtn.disabled = walkIndex >= matched.length - 1;
-        }
 
         chips.forEach((chip) => {
             const active = chip.dataset.filter === currentFilter;
@@ -944,9 +848,9 @@
         });
     };
 
-    chips.forEach((chip) => chip.addEventListener('click', () => { currentFilter = chip.dataset.filter; walkIndex = 0; applyFilter(); }));
-    searchInput.addEventListener('input', () => { walkIndex = 0; applyFilter(); });
-    if (propertySelect) propertySelect.addEventListener('change', () => { walkIndex = 0; applyFilter(); });
+    chips.forEach((chip) => chip.addEventListener('click', () => { currentFilter = chip.dataset.filter; applyFilter(); }));
+    searchInput.addEventListener('input', applyFilter);
+    if (propertySelect) propertySelect.addEventListener('change', applyFilter);
     applyFilter();
 
     const firstError = form.querySelector('[data-error]:not(.hidden)');

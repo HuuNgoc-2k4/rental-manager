@@ -42,7 +42,8 @@ Sang cửa sổ ẩn danh, tải lại trang **Hợp đồng** → **Đồng ý 
 ### 4. Khách xem và trả tiền (1 phút)
 - Cửa sổ ẩn danh: **Phiếu thu** → mở phiếu vừa lập, có chi tiết điện nước và mã QR chuyển khoản.
 - Admin: **Sổ phiếu thu** → mở phiếu A303 → ghi nhận tiền mặt, **Lưu khoản thu**. Phiếu chuyển sang đã thu.
-- Mở phiếu A101: khoản này do SePay tự gạch khi khách chuyển khoản.
+- Chuyển khoản thật, chỉ **50.000 đ**: **Thu tiền tháng** → phòng **A201** (khách đã trả tiền mặt, còn thiếu 50.000) → mở mã QR, quét bằng app ngân hàng rồi chuyển. Đợi vài giây, tải lại trang: SePay tự gạch, phiếu chuyển sang đã thu đủ.
+- Không tiện chuyển thì mở phiếu A101, khoản này đã được SePay tự gạch sẵn.
 
 ### 5. Công nợ và trả phòng (1 phút)
 - **Công nợ & Tất toán**: chỉ **A102** quá hạn, đúng một phiếu gần nhất. Hệ thống tự gửi nhắc.
@@ -69,5 +70,6 @@ Quay lại **Tổng quan**: tiền thu và số phòng trống đã thay đổi 
 - Làm đúng thứ tự 2 → 3 → 4: hợp đồng A303 chưa được duyệt thì phiếu thu không tự lập.
 - Email `chuho...@gmail.com`, `thanhvien...@gmail.com` có thể là hộp thư thật của người khác, nên **bắt buộc để `MAIL_MAILER=log`**, kể cả trên VPS vì lịch nhắc nợ tự gửi lúc 08:00.
 - Trên VPS cần chép riêng ảnh `vn3.jpg` và hai file trong `meter-reader/models/`, chúng không nằm trong git.
+- Chuyển khoản thật phải demo trên VPS: SePay gửi webhook về domain, máy local không nhận được. Trên VPS cài sẵn đúng tài khoản nhận tiền đã liên kết SePay.
 - SePay chế độ API: nếu lần demo trước đã chuyển khoản thật, sau khi reset giao dịch cũ có thể tự gạch vào phiếu mới trùng mã. Chế độ webhook không bị.
 - Dữ liệu nằm ở `database/seeders/ReportDemoSeeder.php`, hàm `scenario()`.

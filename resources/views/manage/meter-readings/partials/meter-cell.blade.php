@@ -33,21 +33,24 @@
                 @if($meter->replaced_at)<span class="font-normal text-slate-400"> · đồng hồ cũ</span>@endif
             </p>
             <p class="text-[11px] text-slate-400 break-words">
-                {{ $item['lock_reason'] === 'billed' ? 'Đã thu tiền' : 'Đã có kỳ sau nên không sửa được' }}
+                @if($item['lock_reason'] === 'billed') Đã thu tiền @else Đã có kỳ sau<span class="lg:hidden"> nên không sửa được</span> @endif
             </p>
         </div>
 
-        <div class="basis-full lg:basis-auto lg:order-2 inline-flex items-center justify-between lg:justify-start gap-1.5 rounded-lg bg-slate-50 border border-slate-200/70 px-3 lg:px-2.5 min-h-[44px] lg:min-h-0 lg:h-9 text-sm tabular-nums shrink-0">
-            <span class="inline-flex items-center gap-1.5">
-                <span class="text-xs text-slate-400">{{ $item['previous'] }}</span>
-                <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 shrink-0"></i>
-                <span class="font-semibold text-slate-800">{{ $reading ? $reading->reading : '-' }}</span>
+        {{-- Desktop: rộng và chia ô như cụm nhập bên dưới để số cũ, số mới, tiêu thụ thẳng cột giữa các phòng --}}
+        <div class="basis-full lg:basis-auto lg:order-2 lg:w-56 flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200/70 px-3 lg:px-0 min-h-[44px] lg:min-h-0 text-sm tabular-nums shrink-0">
+            <span class="inline-flex items-center gap-1.5 lg:gap-0 lg:h-9">
+                <span class="inline-flex items-center lg:justify-between gap-1.5 lg:gap-1 lg:pl-2.5 lg:pr-2 lg:min-w-[4.75rem] text-xs text-slate-400 whitespace-nowrap">
+                    {{ $item['previous'] }}
+                    <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 shrink-0"></i>
+                </span>
+                <span class="lg:pl-2.5 font-semibold text-slate-800">{{ $reading ? $reading->reading : '-' }}</span>
             </span>
             @if($savedImageUrl)
                 <button type="button" onclick="window.openPhotoLightbox(@js($savedImageUrl), @js($meterCaption))"
                         aria-label="Xem ảnh {{ $meterCaption }}" title="Xem ảnh đồng hồ"
-                        class="inline-flex items-center justify-center min-w-[36px] min-h-[36px] lg:min-w-0 lg:min-h-0 -mr-1.5 lg:mr-0 lg:ml-1 lg:pl-1.5 lg:border-l border-slate-200 text-teal-700 hover:text-teal-800">
-                    <i data-lucide="image" class="w-4 h-4 lg:w-3.5 lg:h-3.5"></i>
+                        class="inline-flex items-center justify-center w-11 h-11 lg:w-9 lg:h-9 -mr-3 lg:mr-0 shrink-0 lg:border-l border-slate-200/70 text-teal-700 hover:text-teal-800">
+                    <i data-lucide="image" class="w-4 h-4"></i>
                 </button>
             @endif
         </div>
@@ -89,10 +92,10 @@
             {{-- Cụm nhập liền mạch: [ Số cũ -> | Ô nhập mới | Ảnh / Camera ] --}}
             <div data-input-group
                  class="basis-full lg:basis-auto lg:order-2 flex items-center lg:flex-none lg:w-56 rounded-lg border bg-white transition-colors focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/15 {{ $errors->has($field) ? 'border-rose-400' : 'border-slate-200 hover:border-slate-300' }}">
-                <span class="inline-flex items-center gap-1 pl-2.5 pr-2 h-11 lg:h-9 text-xs text-slate-400 bg-slate-50/90 border-r border-slate-200/80 rounded-l-[7px] tabular-nums whitespace-nowrap shrink-0 select-none"
+                <span class="inline-flex items-center justify-between gap-1 pl-2.5 pr-2 lg:min-w-[4.75rem] h-11 lg:h-9 text-xs text-slate-400 bg-slate-50/90 border-r border-slate-200/80 rounded-l-[7px] tabular-nums whitespace-nowrap shrink-0 select-none"
                       title="Chỉ số kỳ trước">
                     {{ $item['previous'] }}
-                    <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300"></i>
+                    <i data-lucide="arrow-right" class="w-3 h-3 text-slate-300 shrink-0"></i>
                 </span>
 
                 <label for="r-{{ $meter->id }}" class="sr-only">Chỉ số {{ $typeLabel }} phòng {{ $room->name }}</label>

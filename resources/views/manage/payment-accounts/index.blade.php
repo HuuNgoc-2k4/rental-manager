@@ -92,7 +92,7 @@
                         <dl class="divide-y divide-slate-100 text-sm">
                             <div class="flex justify-between gap-3 py-2 first:pt-0">
                                 <dt class="text-slate-500">Đồng bộ API</dt>
-                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? ($sepayMode === 'webhook' ? 'Chỉ khi bấm tay' : 'Mỗi 2 phút') : 'Chưa cài token' }}</dd>
+                                <dd class="font-semibold {{ $sepayEnabled ? 'text-emerald-700' : 'text-slate-400' }}">{{ $sepayEnabled ? ($sepayMode === 'webhook' ? 'Không dùng' : 'Mỗi 2 phút') : 'Chưa cài token' }}</dd>
                             </div>
                             <div class="flex justify-between gap-3 py-2">
                                 <dt class="text-slate-500">Webhook tức thì</dt>
@@ -106,14 +106,6 @@
                                 </dd>
                             </div>
                         </dl>
-                        @if($sepayEnabled)
-                            <form method="POST" action="{{ route('manage.payments.sync-sepay') }}" onsubmit="window.showGlobalLoading()" class="pt-3 mt-3 border-t border-slate-100">
-                                @csrf
-                                <button type="submit" class="btn btn-outline w-full">
-                                    <i data-lucide="refresh-cw" class="w-4 h-4"></i> Kiểm tra giao dịch SePay ngay
-                                </button>
-                            </form>
-                        @endif
                     </x-ui.card>
                 </div>
             </div>

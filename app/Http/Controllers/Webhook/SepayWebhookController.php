@@ -45,11 +45,7 @@ class SepayWebhookController extends Controller
             return response()->json(['success' => false, 'message' => 'Processing error'], 500);
         }
 
-        // 3. Phản hồi theo chuẩn SePay Webhook
-        return response()->json([
-            'success' => true,
-            'matched' => $result['matched'],
-            'reason' => $result['reason']
-        ]);
+        // 3. Phản hồi: SePay chỉ tính thành công khi body đúng y nguyên {"success": true}, lý do không khớp xem ở log
+        return response()->json(['success' => true]);
     }
 }
